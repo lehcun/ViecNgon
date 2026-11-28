@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useSyncExternalStore } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -51,8 +51,7 @@ export default function CandidateCVTemplatePage() {
     showSkillYears: false,
   });
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const profileCompletion = calculateProfileCompletion(profile);
   const isEligibleForCv =
@@ -60,7 +59,7 @@ export default function CandidateCVTemplatePage() {
 
   const activeTemplate =
     CV_TEMPLATES.find((t) => t.id === activeTemplateId) || CV_TEMPLATES[0];
-  const ActiveCVComponent = activeTemplate.component;
+  const ActivePdfComponent = activeTemplate.pdfComponent;
 
   const handleSelectTemplate = (tpl: CvTemplateDefinition) => {
     setActiveTemplateId(tpl.id);
@@ -70,48 +69,15 @@ export default function CandidateCVTemplatePage() {
     }));
   };
 
-  useEffect(() => {
-    if (!profile || !isMounted || !isEligibleForCv) return;
-
-    let isCancelled = false;
-    let objectUrl: string | null = null;
-
-    const generatePreview = async () => {
-      setIsPreviewLoading(true);
-      try {
-        const doc = (
-          <ActiveCVComponent data={profile} customization={customization} />
-        );
-        const blob = await pdf(doc).toBlob();
-        if (!isCancelled) {
-          objectUrl = URL.createObjectURL(blob);
-          setPreviewUrl(objectUrl);
-        }
-      } catch (error) {
-        console.error("Lỗi khi tạo bản xem trước PDF:", error);
-      } finally {
-        if (!isCancelled) setIsPreviewLoading(false);
-      }
-    };
-
-    void generatePreview();
-
-    return () => {
-      isCancelled = true;
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
-    };
-  }, [
-    profile,
-    activeTemplateId,
-    customization,
-    isMounted,
-    isEligibleForCv,
-    ActiveCVComponent,
-  ]);
-
-  const effectivePreviewUrl = isEligibleForCv ? previewUrl : null;
+  const buildPdfBlob = async (): Promise<Blob> => {
+    const doc = (
+      <ActivePdfComponent
+        data={profile ?? null}
+        customization={customization}
+      />
+    );
+    return pdf(doc).toBlob();
+  };
 
   const handleSetDefault = async () => {
     if (!isEligibleForCv) {
@@ -122,13 +88,7 @@ export default function CandidateCVTemplatePage() {
     }
 
     try {
-      const doc = (
-        <ActiveCVComponent
-          data={profile ?? null}
-          customization={customization}
-        />
-      );
-      const blob = await pdf(doc).toBlob();
+      const blob = await buildPdfBlob();
       const fileName = `CV_ViecNgon_${activeTemplate.name}_${profile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
       const file = new File([blob], fileName, { type: "application/pdf" });
 
@@ -146,23 +106,31 @@ export default function CandidateCVTemplatePage() {
     }
   };
 
-  const handlePdfAction = (action: "preview" | "download") => {
-    if (!isEligibleForCv || !effectivePreviewUrl) {
-      toast.error("Bản xem trước CV chưa sẵn sàng.");
+  const handleDownloadPdf = async () => {
+    if (!isEligibleForCv) {
+      toast.error(
+        `Cần hoàn thiện hồ sơ tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% để tải xuống PDF.`,
+      );
       return;
     }
 
-    if (action === "preview") {
-      window.open(effectivePreviewUrl, "_blank");
-      return;
+    setIsDownloading(true);
+    try {
+      const blob = await buildPdfBlob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `CV_${activeTemplate.name}_${profile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`Đã tải xuống CV mẫu ${activeTemplate.name}!`);
+    } catch {
+      toast.error("Không thể tạo file PDF. Vui lòng thử lại.");
+    } finally {
+      setIsDownloading(false);
     }
-
-    const link = document.createElement("a");
-    link.href = effectivePreviewUrl;
-    link.download = `CV_${activeTemplate.name}_${profile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   // Full-viewport Skeleton Loading
@@ -183,7 +151,7 @@ export default function CandidateCVTemplatePage() {
               />
             ))}
           </div>
-          <div className="flex-1 bg-text-muted/70 p-8 flex justify-center">
+          <div className="flex-1 bg-text-muted/75 p-8 flex justify-center">
             <div className="w-full max-w-[820px] h-full bg-white/90 rounded animate-pulse" />
           </div>
         </div>
@@ -228,22 +196,19 @@ export default function CandidateCVTemplatePage() {
 
       {/* Main Split Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
-        {/* Left: 2-column Template Gallery */}
         <CvTemplateSidebar
           templates={CV_TEMPLATES}
           activeTemplateId={activeTemplateId}
           onSelectTemplate={handleSelectTemplate}
         />
 
-        {/* Right: A4 Preview Canvas + Floating Customize Popover + Bottom Action Bar */}
         <section className="relative flex-1 flex flex-col min-w-0 min-h-0">
           <CvPreviewCanvas
             isEligibleForCv={isEligibleForCv}
             profileCompletion={profileCompletion}
-            isPreviewLoading={isPreviewLoading}
-            previewUrl={effectivePreviewUrl}
-            templateName={activeTemplate.name}
-            onOpenFullPreview={() => handlePdfAction("preview")}
+            profile={profile ?? null}
+            customization={customization}
+            PreviewComponent={activeTemplate.previewComponent}
           />
 
           <CvCustomizePopover
@@ -272,13 +237,17 @@ export default function CandidateCVTemplatePage() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                disabled={!isEligibleForCv || isPreviewLoading || !effectivePreviewUrl}
-                onClick={() => handlePdfAction("download")}
+                disabled={!isEligibleForCv || isDownloading}
+                onClick={handleDownloadPdf}
                 title="Tải xuống PDF"
                 aria-label="Tải xuống PDF"
                 className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-primary/20 hover:bg-primary/35 border border-primary/50 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
-                <Download size={17} />
+                {isDownloading ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Download size={17} />
+                )}
               </button>
 
               <button

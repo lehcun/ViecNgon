@@ -5,6 +5,8 @@ import {
   Text,
   View,
   Image,
+  Svg,
+  Polygon,
   StyleSheet,
 } from "@react-pdf/renderer";
 import Html from "react-pdf-html";
@@ -29,19 +31,31 @@ const s = StyleSheet.create({
     paddingBottom: 30,
     lineHeight: 1.42,
   },
-  topSplit: { flexDirection: "row", minHeight: 145 },
+  topSplit: { position: "relative", flexDirection: "row", minHeight: 162 },
+  topBgSvg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: 595,
+    height: 175,
+  },
   topLeft: {
-    width: "38%",
-    padding: 22,
+    width: "40%",
+    paddingTop: 22,
+    paddingLeft: 24,
+    paddingRight: 28,
+    paddingBottom: 28,
     justifyContent: "center",
   },
   topRight: {
-    width: "62%",
-    backgroundColor: "#f3f5f8",
-    padding: 20,
+    width: "60%",
+    paddingTop: 20,
+    paddingRight: 24,
+    paddingLeft: 10,
+    paddingBottom: 20,
     flexDirection: "row",
     gap: 14,
-    alignItems: "center",
+    alignItems: "flex-start",
   },
   name: { fontSize: 18, fontWeight: 700, color: "#ffffff" },
   role: { fontSize: 10, color: "#cbd5e1", marginTop: 3, marginBottom: 10 },
@@ -93,9 +107,13 @@ export default function CvTemplateModern({
   return (
     <Document>
       <Page size="A4" style={s.page}>
-        {/* Asymmetric Split Header */}
+        {/* Asymmetric Diagonal Polygon Header */}
         <View style={s.topSplit}>
-          <View style={[s.topLeft, { backgroundColor: accent }]}>
+          <Svg style={s.topBgSvg} viewBox="0 0 595 175">
+            <Polygon points="0,0 595,0 595,126 0,145" fill="#f3f5f8" />
+            <Polygon points="0,0 245,0 212,146 32,162 0,175" fill={accent} />
+          </Svg>
+          <View style={s.topLeft}>
             <Text style={s.name}>{profile.candidateName}</Text>
             {profile.profession && (
               <Text style={s.role}>{profile.profession}</Text>

@@ -2,10 +2,7 @@
 
 import React from "react";
 import { X, Check } from "lucide-react";
-import type {
-  CvCustomizationOptions,
-  CvLanguage,
-} from "./cvTemplateRegistry";
+import type { CvCustomizationOptions, CvLanguage } from "./cvTemplateRegistry";
 
 interface CvCustomizePopoverProps {
   open: boolean;
@@ -68,7 +65,9 @@ export default function CvCustomizePopover({
                   }`}
                   style={{ backgroundColor: hex }}
                 >
-                  {selected && <Check size={12} className="text-white" strokeWidth={3} />}
+                  {selected && (
+                    <Check size={12} className="text-white" strokeWidth={3} />
+                  )}
                 </button>
               );
             })}
@@ -104,10 +103,10 @@ export default function CvCustomizePopover({
           </div>
         </div>
 
-        {/* Hiện số năm kinh nghiệm của kỹ năng */}
+        {/* Hiện độ thông thạo của kỹ năng */}
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs font-semibold text-text-primary">
-            Hiện số năm kinh nghiệm của kỹ năng
+            Hiện độ thông thạo của kỹ năng
           </span>
           <button
             type="button"

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { pdf } from "@react-pdf/renderer";
-import CVTemplate from "./cv-template/CVTemplate";
+import CVTemplate from "./cv-template/CvTemplateFormal";
 import { CandidateProfileResponse } from "@viecngon/types";
 
 export default function CVActionButtons({
