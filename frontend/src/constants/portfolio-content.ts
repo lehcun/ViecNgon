@@ -1,15 +1,17 @@
+export type PortfolioTemplateId =
+  | "formal"
+  | "classic"
+  | "modern"
+  | "creative"
+  | "minimal";
+
 export interface PortfolioTemplateItem {
-  id: "truyen_thong" | "hien_dai" | "toi_gian";
+  id: PortfolioTemplateId;
   name: string;
   badge: string;
   levelFit: string;
   summary: string;
   highlights: string[];
-  accentBg: string;
-  accentText: string;
-  sampleRole: string;
-  sampleName: string;
-  sampleSkills: string[];
 }
 
 export interface CvTipCategory {
@@ -27,58 +29,69 @@ export interface PortfolioFaqItem { question: string; answer: string; }
 
 export const PORTFOLIO_TEMPLATES: PortfolioTemplateItem[] = [
   {
-    id: "truyen_thong",
-    name: "Truyền thống",
-    badge: "Chuẩn ATS",
-    levelFit: "Fresher · Junior · Mid-level",
+    id: "formal",
+    name: "Formal",
+    badge: "Thanh lịch",
+    levelFit: "Fresher · Junior · Mid",
     summary:
-      "Bố cục 1 cột mạch lạc, phân tầng rõ Kinh nghiệm — Kỹ năng — Học vấn giúp máy lọc ATS và HR đọc lướt trong 15 giây.",
+      "Header sáng kèm khối giới thiệu nền xám nhạt, tiêu đề mục gắn icon đồng bộ và thanh kinh nghiệm 3 cột rành mạch.",
     highlights: [
-      "Tỷ lệ vượt vòng lọc ATS cao nhất",
-      "Nhấn mạnh mốc thời gian và số liệu dự án",
-      "Phù hợp ứng tuyển công ty Product & Enterprise",
+      "Tỷ lệ vượt vòng lọc ATS cao",
+      "Hiển thị rõ ràng kỹ năng & mốc dự án",
+      "Phù hợp ứng tuyển công ty Product & Outsourcing",
     ],
-    accentBg: "bg-primary",
-    accentText: "text-primary",
-    sampleRole: "Backend Engineer (Java / Spring)",
-    sampleName: "Nguyễn Minh Khôi",
-    sampleSkills: ["Java 21", "Spring Boot", "PostgreSQL", "Docker"],
   },
   {
-    id: "hien_dai",
-    name: "Hiện đại",
+    id: "classic",
+    name: "Classic",
+    badge: "Editorial",
+    levelFit: "Mid · Senior",
+    summary:
+      "Banner đầu trang nền đậm kèm ảnh đại diện vuông, phần thân chia 2 cột 22% / 78% với đường kẻ ngang tinh tế.",
+    highlights: [
+      "Nhấn mạnh thông tin liên hệ ngay đầu trang",
+      "Phân tách từng mục theo dòng rất dễ đọc lướt",
+      "Hỗ trợ song ngữ Việt / Anh mạch lạc",
+    ],
+  },
+  {
+    id: "modern",
+    name: "Modern",
     badge: "Khuyên dùng",
     levelFit: "Mid · Senior · Fullstack",
     summary:
-      "Cấu trúc 2 cột cân bằng với cột kỹ năng & chứng chỉ nổi bật bên trái, tạo điểm nhấn chuyên nghiệp cho kỹ sư nhiều dự án.",
+      "Khối đầu trang cắt vát chéo bất đối xứng chuẩn ITviec kết hợp 2 cột cân bằng, làm nổi bật Tech Stack và kinh nghiệm.",
     highlights: [
-      "Hiển thị trực quan Tech Stack & liên kết GitHub",
-      "Dễ gom nhóm 3–5 dự án nổi bật trong 1–2 trang",
-      "Tối ưu trải nghiệm đọc trực tuyến lẫn in PDF",
+      "Thiết kế cắt chéo polygon sắc nét, khác biệt",
+      "Cột trái gom Học vấn, Kỹ năng, Ngoại ngữ, Chứng chỉ",
+      "Đồng bộ cắt chéo SVG cả khi xuất PDF",
     ],
-    accentBg: "bg-info",
-    accentText: "text-info-text",
-    sampleRole: "Senior Fullstack Developer",
-    sampleName: "Trần Hải Đăng",
-    sampleSkills: ["Next.js", "NestJS", "TypeScript", "AWS"],
   },
   {
-    id: "toi_gian",
-    name: "Tối giản",
-    badge: "Tinh gọn",
+    id: "creative",
+    name: "Creative",
+    badge: "Nổi bật",
+    levelFit: "Frontend · Mobile · Product",
+    summary:
+      "Dải đầu trang xám sáng cùng avatar tròn hiện đại, thân chia 2 cột ngăn cách bởi đường kẻ dọc và tiêu đề màu nhấn.",
+    highlights: [
+      "Tạo ấn tượng thị giác tốt cho vị trí UI/FE/Product",
+      "Cân đối hoàn hảo giữa hồ sơ cá nhân và kinh nghiệm",
+      "Tùy biến màu sắc nhấn tức thì",
+    ],
+  },
+  {
+    id: "minimal",
+    name: "Minimal",
+    badge: "Chuẩn ATS",
     levelFit: "Senior · Tech Lead · Architect",
     summary:
-      "Phong cách Typography tối giản không thừa chi tiết, dồn toàn bộ sự chú ý vào kiến trúc hệ thống và tác động kinh doanh.",
+      "Phong cách 1 cột căn giữa tối giản với đường gạch chân đậm dưới từng mục, dồn toàn bộ sự chú ý vào thành tựu kỹ thuật.",
     highlights: [
       "Khoảng trắng rộng, chuẩn gu Tech Lead & CTO",
-      "Trình bày sắc nét thành tựu & quy mô hệ thống",
-      "Hỗ trợ song ngữ Việt / Anh mạch lạc",
+      "Tối ưu đọc máy ATS và in ấn trắng đen",
+      "Hiển thị sắc nét trên 1–2 trang A4",
     ],
-    accentBg: "bg-primary-dark",
-    accentText: "text-text-primary",
-    sampleRole: "Staff Software Engineer",
-    sampleName: "Lê Quang Vinh",
-    sampleSkills: ["System Design", "Go", "Kubernetes", "Kafka"],
   },
 ];
 

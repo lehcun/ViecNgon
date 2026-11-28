@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import PortfolioFloatingHeader from "@/components/portfolio/PortfolioFloatingHeader";
 import PortfolioHero from "@/components/portfolio/PortfolioHero";
-import PortfolioTemplatesShowcase from "@/components/portfolio/PortfolioTemplatesShowcase";
 import PortfolioFeatures from "@/components/portfolio/PortfolioFeatures";
 import PortfolioSteps from "@/components/portfolio/PortfolioSteps";
 import PortfolioTipsSection from "@/components/portfolio/PortfolioTipsSection";
@@ -22,7 +21,6 @@ export default function PortfolioLandingPage() {
       <EmployerSmoothScroll />
       <PortfolioFloatingHeader />
       <PortfolioHero />
-      <PortfolioTemplatesShowcase />
       <PortfolioFeatures />
       <PortfolioSteps />
       <PortfolioTipsSection />

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { Suspense, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
   Download,
@@ -31,7 +32,12 @@ import CvPreviewCanvas from "@/components/candidate/cv-template/CvPreviewCanvas"
 
 const emptySubscribe = () => () => {};
 
-export default function CandidateCVTemplatePage() {
+function CandidateCVTemplateStudio() {
+  const searchParams = useSearchParams();
+  const initialTemplateParam = searchParams.get("template");
+  const initialTemplate =
+    CV_TEMPLATES.find((t) => t.id === initialTemplateParam) || CV_TEMPLATES[0];
+
   const { candidateProfile: profile, isLoading } = useCandidateProfile();
   const { mutateAsync: uploadCv, isPending: isUploading } =
     useUploadGeneratedCv();
@@ -43,10 +49,10 @@ export default function CandidateCVTemplatePage() {
   );
 
   const [activeTemplateId, setActiveTemplateId] = useState<string>(
-    CV_TEMPLATES[0].id,
+    initialTemplate.id,
   );
   const [customization, setCustomization] = useState<CvCustomizationOptions>({
-    accentColor: CV_TEMPLATES[0].accentColors[0],
+    accentColor: initialTemplate.accentColors[0],
     language: "vi",
     showSkillYears: false,
   });
@@ -54,8 +60,7 @@ export default function CandidateCVTemplatePage() {
   const [isDownloading, setIsDownloading] = useState(false);
 
   const profileCompletion = calculateProfileCompletion(profile);
-  const isEligibleForCv =
-    profileCompletion >= MIN_PROFILE_COMPLETION_FOR_CV;
+  const isEligibleForCv = profileCompletion >= MIN_PROFILE_COMPLETION_FOR_CV;
 
   const activeTemplate =
     CV_TEMPLATES.find((t) => t.id === activeTemplateId) || CV_TEMPLATES[0];
@@ -164,7 +169,7 @@ export default function CandidateCVTemplatePage() {
       {/* Top Studio Header */}
       <header className="h-14 px-4 sm:px-6 bg-linear-to-r from-primary-dark from-65% via-primary-active via-88% to-primary border-b border-white/10 flex items-center justify-between gap-4 shrink-0">
         <Link
-          href="/profile"
+          href="/cv-profile"
           className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white/85 hover:text-white transition-colors"
         >
           <ChevronLeft size={16} />
@@ -257,12 +262,26 @@ export default function CandidateCVTemplatePage() {
                 className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs sm:text-sm font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98] cursor-pointer"
               >
                 {isUploading && <Loader2 size={15} className="animate-spin" />}
-                <span>{isUploading ? "Đang lưu CV..." : "Dùng mẫu CV này"}</span>
+                <span>
+                  {isUploading ? "Đang lưu CV..." : "Dùng mẫu CV này"}
+                </span>
               </button>
             </div>
           </footer>
         </section>
       </div>
     </div>
+  );
+}
+
+export default function CandidateCVTemplatePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-screen bg-primary-dark animate-pulse" />
+      }
+    >
+      <CandidateCVTemplateStudio />
+    </Suspense>
   );
 }
