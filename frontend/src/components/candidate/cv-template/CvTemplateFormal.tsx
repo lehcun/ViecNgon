@@ -120,7 +120,7 @@ export default function CvTemplateFormal({
   const dob = formatCvDob(profile.dateOfBirth);
 
   return (
-    <Document>
+    <Document title={`${data?.candidateName || "Ung vien"} - CV`}>
       <Page size="A4" style={s.page}>
         {/* Header */}
         <View style={s.topHeader}>

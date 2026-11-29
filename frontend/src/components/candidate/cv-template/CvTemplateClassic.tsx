@@ -96,7 +96,7 @@ export default function CvTemplateClassic({
   const dob = formatCvDob(profile.dateOfBirth);
 
   return (
-    <Document>
+    <Document title={`${data?.candidateName || "Ung vien"} - CV`}>
       <Page size="A4" style={s.page}>
         {/* Full-width dark banner header */}
         <View style={[s.header, { backgroundColor: accent }]}>

@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
   Download,
@@ -21,6 +21,7 @@ import {
   calculateProfileCompletion,
   MIN_PROFILE_COMPLETION_FOR_CV,
 } from "@/lib/candidate-completion";
+import { formatCleanCvFileName } from "@/lib/formatters";
 import {
   CV_TEMPLATES,
   type CvCustomizationOptions,
@@ -33,6 +34,7 @@ import CvPreviewCanvas from "@/components/candidate/cv-template/CvPreviewCanvas"
 const emptySubscribe = () => () => {};
 
 function CandidateCVTemplateStudio() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialTemplateParam = searchParams.get("template");
   const initialTemplate =
@@ -94,14 +96,18 @@ function CandidateCVTemplateStudio() {
 
     try {
       const blob = await buildPdfBlob();
-      const fileName = `CV_ViecNgon_${activeTemplate.name}_${profile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
+      const fileName = formatCleanCvFileName(
+        profile?.candidateName,
+        activeTemplate.name,
+      );
       const file = new File([blob], fileName, { type: "application/pdf" });
 
       const formData = new FormData();
       formData.append("file", file);
 
       await uploadCv(formData);
-      toast.success(`Đã lưu mẫu CV ${activeTemplate.name} làm mặc định!`);
+      toast.success(`Đã cập nhật mẫu CV ${activeTemplate.name} làm CV chính!`);
+      router.push("/cv/personalCV");
     } catch (error: unknown) {
       const msg =
         error instanceof Error
@@ -125,7 +131,10 @@ function CandidateCVTemplateStudio() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `CV_${activeTemplate.name}_${profile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
+      link.download = formatCleanCvFileName(
+        profile?.candidateName,
+        activeTemplate.name,
+      );
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

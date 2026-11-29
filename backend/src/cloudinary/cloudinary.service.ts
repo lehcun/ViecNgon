@@ -8,6 +8,40 @@ export interface UploadedBinaryFile {
   originalname?: string;
 }
 
+/**
+ * Chuẩn hóa tên file sang ASCII sạch đẹp (không dấu, chỉ gồm chữ, số, _, -)
+ * và sửa lỗi mojibake Latin-1 từ Multer nếu có.
+ */
+export function sanitizeCvFileName(rawName?: string): string {
+  const fallback = 'CV_ViecNgon.pdf';
+  if (!rawName || !rawName.trim()) return fallback;
+
+  let decoded = rawName.trim();
+  if (/[ÃÄÅÆÂ][\x80-\xBF]|áº|á»/.test(decoded)) {
+    try {
+      const utf8Candidate = Buffer.from(decoded, 'latin1').toString('utf8');
+      if (!utf8Candidate.includes('\uFFFD')) {
+        decoded = utf8Candidate;
+      }
+    } catch {
+      // Giữ nguyên chuỗi gốc nếu không decode được
+    }
+  }
+
+  const withoutExt = decoded.replace(/\.pdf$/i, '');
+  const ascii = withoutExt
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  const safeBase = (ascii || 'CV_ViecNgon').slice(0, 120);
+  return `${safeBase}.pdf`;
+}
+
 @Injectable()
 export class CloudinaryService {
   constructor() {
@@ -22,16 +56,24 @@ export class CloudinaryService {
   /**
    * Hàm upload file (nhận vào buffer từ Multer và trả về URL)
    */
-  async uploadCvPdf(file: any): Promise<string> {
+  async uploadCvPdf(file: UploadedBinaryFile): Promise<string> {
     try {
       // Chuyển đổi file buffer (nhị phân) sang định dạng Base64 để đẩy lên Cloudinary
       const b64 = Buffer.from(file.buffer).toString('base64');
       const dataURI = `data:${file.mimetype};base64,${b64}`;
 
-      // Gọi API của Cloudinary để upload
+      const cleanBaseName = sanitizeCvFileName(file.originalname).replace(
+        /\.pdf$/i,
+        '',
+      );
+      const shortSuffix = Date.now().toString(36).slice(-4);
+      const publicId = `${cleanBaseName}_${shortSuffix}`;
+
+      // Gọi API của Cloudinary để upload với public_id rõ ràng
       const result = await cloudinary.uploader.upload(dataURI, {
-        folder: 'viecngon_cvs', // Tên thư mục nó sẽ tự tạo trên Cloudinary
-        resource_type: 'auto', // Tự động nhận diện định dạng (PDF, PNG, JPG...)
+        folder: 'viecngon_cvs',
+        public_id: publicId,
+        resource_type: 'auto',
       });
 
       // Trả về đường link bảo mật (HTTPS)

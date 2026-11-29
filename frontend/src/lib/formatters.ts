@@ -125,3 +125,61 @@ export function sanitizeRichHtml(html: string | null | undefined): string {
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
     .replace(/javascript:/gi, "");
 }
+
+/**
+ * Tạo tên file CV chuẩn ASCII đẹp, không dấu, tránh lỗi mã hóa Multer/Cloudinary.
+ * Ví dụ: ("Đặng Tuấn Kiệt", "Formal") -> "Dang_Tuan_Kiet_CV_Formal.pdf"
+ */
+export function formatCleanCvFileName(
+  candidateName?: string | null,
+  templateName?: string | null,
+): string {
+  const toAsciiSlug = (input: string): string =>
+    input
+      .trim()
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_+|_+$/g, "");
+
+  const nameSlug = candidateName ? toAsciiSlug(candidateName) : "Ung_Vien";
+  const tplSlug = templateName ? toAsciiSlug(templateName) : "";
+
+  return tplSlug ? `${nameSlug}_CV_${tplSlug}.pdf` : `${nameSlug}_CV.pdf`;
+}
+
+/**
+ * Xác định ứng viên có đang là sinh viên chưa tốt nghiệp dựa trên danh sách học vấn.
+ * Trả về true nếu có học vấn chưa có ngày tốt nghiệp (đang học) hoặc ngày tốt nghiệp > tháng hiện tại.
+ */
+export function isCandidateUndergraduate(
+  educations?: Array<{ endDate?: string | null }> | null,
+): boolean {
+  if (!educations || educations.length === 0) return false;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
+  return educations.some((edu) => {
+    const raw = (edu.endDate || "").trim();
+    if (!raw) return true;
+
+    const match = raw.match(/^(\d{1,2})\/(\d{4})$/);
+    if (match) {
+      const month = Number(match[1]);
+      const year = Number(match[2]);
+      return year > currentYear || (year === currentYear && month > currentMonth);
+    }
+
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.getTime() > now.getTime();
+    }
+
+    return false;
+  });
+}

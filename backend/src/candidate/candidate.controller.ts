@@ -230,6 +230,30 @@ export class CandidateController {
     return await this.candidateService.uploadGeneratedCv(user.id, file);
   }
 
+  @Post('cv/upload-file')
+  @UseGuards(RolesGuard)
+  @Roles('UNGVIEN')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, callback) => {
+        if (file.mimetype !== 'application/pdf') {
+          return callback(
+            new BadRequestException('Chỉ chấp nhận định dạng file PDF.'),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  async uploadDirectCvFile(
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+    @UploadedFile() file: any,
+  ) {
+    return await this.candidateService.uploadDirectCvFile(user.id, file);
+  }
+
   @Post('cv/apply-parsed-data')
   async applyParsedCvData(
     @CurrentUser() user: jwtAuthGuard.AuthUser,

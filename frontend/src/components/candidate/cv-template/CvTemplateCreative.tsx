@@ -115,7 +115,7 @@ export default function CvTemplateCreative({
   const dob = formatCvDob(profile.dateOfBirth);
 
   return (
-    <Document>
+    <Document title={`${data?.candidateName || "Ung vien"} - CV`}>
       <Page size="A4" style={s.page}>
         {/* Light Grey Header with Circular Avatar */}
         <View style={s.headerBand}>

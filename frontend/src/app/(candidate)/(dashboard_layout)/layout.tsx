@@ -1,5 +1,6 @@
 import React from "react";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/layout/Footer";
 import CandidateSidebar from "@/components/candidate/CandidateSidebar";
 
 export default function CandidateLayout({
@@ -18,6 +19,7 @@ export default function CandidateLayout({
           </div>
         </div>
       </div>
+      <Footer />
     </div>
   );
 }

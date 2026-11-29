@@ -1,249 +1,289 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import Link from "next/link";
-import {
-  Info,
-  UploadCloud,
-  Edit3,
-  AlertCircle,
-  FileText,
-  ExternalLink,
-  Lock,
-} from "lucide-react";
+import { Info, Upload, FileText, Sparkles, Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/authStore";
 import { useCandidateProfile } from "@/hooks/candidate/useCandidateProfile";
+import { useUploadDirectCv } from "@/hooks/candidate/useUploadGeneratedCv";
 import {
   calculateProfileCompletion,
   MIN_PROFILE_COMPLETION_FOR_CV,
 } from "@/lib/candidate-completion";
-import { formatDateTimeVN } from "@/lib/formatters";
-import { ProfileHeaderSkeleton } from "@/components/ui/StateViews";
+import {
+  formatCleanCvFileName,
+  formatDateVN,
+  isCandidateUndergraduate,
+} from "@/lib/formatters";
+import {
+  ManageCvProfileSummary,
+  ManageCvSkeleton,
+} from "@/components/candidate/ManageCvProfileSummary";
+
+const MAX_CV_FILE_SIZE = 5 * 1024 * 1024;
 
 const CandidatePersonCVContent = () => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { candidateProfile, isLoading } = useCandidateProfile();
+  const { mutateAsync: uploadDirectCv, isPending: isUploading } =
+    useUploadDirectCv();
   const { user } = useAuthStore();
 
   const profileCompletion = calculateProfileCompletion(candidateProfile);
   const isEligibleForCv =
     profileCompletion >= MIN_PROFILE_COMPLETION_FOR_CV;
 
+  const handleOpenFilePicker = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const isPdf =
+      file.type === "application/pdf" ||
+      file.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      toast.error("Vui lòng chọn file định dạng .pdf.");
+      return;
+    }
+
+    if (file.size > MAX_CV_FILE_SIZE) {
+      toast.error("Dung lượng file vượt quá 5MB. Vui lòng chọn file nhỏ hơn.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      await uploadDirectCv(formData);
+      toast.success("Đã tải CV lên và đặt làm CV chính!");
+    } catch (error: unknown) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : "Không thể tải CV lên. Vui lòng thử lại.";
+      toast.error(msg);
+    }
+  };
+
   if (isLoading) {
-    return (
-      <div className="w-full flex flex-col gap-6">
-        <ProfileHeaderSkeleton />
-        <div className="h-44 bg-surface-card rounded-xl border border-border-default animate-pulse" />
-      </div>
-    );
+    return <ManageCvSkeleton />;
   }
 
   const defaultCv = candidateProfile?.defaultCvFile;
-  const hasCv = Boolean(defaultCv?.fileUrl || candidateProfile?.cvUrl);
-  const cvUrl = defaultCv?.fileUrl || candidateProfile?.cvUrl || "#";
+  const fallbackCv = candidateProfile?.uploadedCvs?.[0];
+  const activeCv = defaultCv ?? fallbackCv ?? null;
+  const hasCv = Boolean(activeCv?.fileUrl || candidateProfile?.cvUrl);
+  const cvUrl = activeCv?.fileUrl || candidateProfile?.cvUrl || "#";
   const cvName =
-    defaultCv?.fileName ||
-    `CV_ViecNgon_${candidateProfile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
+    activeCv?.fileName ||
+    formatCleanCvFileName(candidateProfile?.candidateName);
+  const lastUpdatedText = activeCv?.uploadedAt
+    ? formatDateVN(activeCv.uploadedAt)
+    : null;
+  const isGeneratedCv = candidateProfile?.defaultCvType === "ONLINE";
+  const isUndergraduate = isCandidateUndergraduate(
+    candidateProfile?.educations,
+  );
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <div className="bg-success-light border border-success-border rounded-xl p-4 flex gap-3 shadow-xs">
-        <div className="mt-0.5 shrink-0">
-          <div className="w-6 h-6 rounded-full bg-surface-card flex items-center justify-center text-success-text border border-success-border">
-            <Info size={14} />
-          </div>
+      <section className="bg-surface-card rounded-xl border border-border-default shadow-xs p-6 sm:p-7">
+        <h1 className="text-xl sm:text-2xl font-bold text-text-main tracking-tight">
+          Quản lý CV
+        </h1>
+
+        <div className="mt-3 flex items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-ai text-white"
+          >
+            <Sparkles size={12} />
+          </span>
+          <p className="text-sm text-text-secondary leading-relaxed">
+            <span className="font-bold text-ai">Bạn nên biết: </span>
+            ViecNgon luôn gửi CV gần nhất cho nhà tuyển dụng khi bạn ứng tuyển
+            hoặc chấp nhận chia sẻ CV qua Lời mời công việc.
+          </p>
         </div>
-        <p className="text-sm text-text-secondary leading-relaxed">
-          <span className="font-bold text-success-text">Bạn nên biết: </span>
-          ViecNgon luôn ưu tiên gửi CV chính gần nhất cho nhà tuyển dụng khi bạn
-          ứng tuyển nhanh trên hệ thống.
-        </p>
-      </div>
 
-      <div className="bg-surface-card rounded-xl border border-border-default shadow-xs p-6 sm:p-7">
-        <h2 className="text-lg font-bold text-text-main mb-4">CV của bạn</h2>
+        <div className="mt-5 rounded-xl border border-border-default bg-surface-card overflow-hidden">
+          <div className="p-5 sm:p-6">
+            <h2 className="text-base font-bold text-text-main mb-4">
+              CV của bạn
+            </h2>
 
-        <div className="border border-border-default rounded-xl p-6 bg-surface-subtle/60">
-          {hasCv ? (
-            <div className="space-y-4">
-              {!isEligibleForCv && (
-                <div className="rounded-xl border border-warning-border bg-warning-light px-4 py-3 text-xs text-warning-text flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 font-medium">
-                    <Lock size={14} className="shrink-0" />
-                    Hồ sơ hiện đạt {profileCompletion}%. Bạn cần hoàn thiện tối
-                    thiểu {MIN_PROFILE_COMPLETION_FOR_CV}% hồ sơ để mở xem và
-                    dùng CV này ứng tuyển.
-                  </span>
-                  <Link
-                    href="/cv-profile"
-                    className="font-semibold text-primary hover:underline shrink-0"
+            {hasCv ? (
+              <div className="flex items-start gap-3.5">
+                <div
+                  aria-hidden="true"
+                  className="w-10 h-11 rounded-md bg-danger-soft text-danger-text border border-danger-border/60 flex items-center justify-center shrink-0"
+                >
+                  <FileText size={20} />
+                </div>
+                <div className="min-w-0 pt-0.5">
+                  <a
+                    href={cvUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-sm sm:text-[15px] font-medium text-text-main underline decoration-text-main/70 underline-offset-4 hover:text-primary hover:decoration-primary transition-colors break-all"
                   >
-                    Hoàn thiện hồ sơ
-                  </Link>
+                    {cvName}
+                  </a>
+                  <p className="text-xs sm:text-[13px] text-text-muted mt-1">
+                    {lastUpdatedText
+                      ? `Cập nhật lần cuối: ${lastUpdatedText}`
+                      : "Đang được đặt làm CV chính"}
+                  </p>
                 </div>
-              )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 py-1">
+                <div
+                  aria-hidden="true"
+                  className="w-10 h-11 rounded-md bg-surface-muted text-text-subtle flex items-center justify-center shrink-0"
+                >
+                  <FileText size={20} />
+                </div>
+                <p className="text-sm text-text-muted font-medium">
+                  Bạn chưa có CV nào được lưu trên hệ thống.
+                </p>
+              </div>
+            )}
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-lg bg-danger-soft text-danger-text border border-danger-border flex items-center justify-center shrink-0">
-                    <FileText size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-text-main text-sm truncate">
-                      {cvName}
-                    </p>
-                    {defaultCv?.uploadedAt && (
-                      <p className="text-xs text-text-muted mt-0.5">
-                        Cập nhật: {formatDateTimeVN(defaultCv.uploadedAt)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {isEligibleForCv ? (
-                    <a
-                      href={cvUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border-default bg-surface-card text-sm font-semibold text-text-main hover:border-primary hover:text-primary transition-colors"
-                    >
-                      <ExternalLink size={15} />
-                      Mở file
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border-default bg-surface-muted text-sm font-semibold text-text-muted opacity-60 cursor-not-allowed"
-                    >
-                      <Lock size={15} />
-                      Mở file
-                    </button>
+            <div className="my-5 border-t border-dashed border-border-default" />
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={handleOpenFilePicker}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border border-primary text-primary font-semibold text-sm hover:bg-primary-light transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isUploading ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Upload size={16} />
+              )}
+              <span>{isUploading ? "Đang tải lên..." : "Tải CV lên"}</span>
+            </button>
+
+            <p className="text-xs sm:text-[13px] text-text-secondary mt-3">
+              Hỗ trợ định dạng .pdf, dưới 5MB và không chứa mật khẩu bảo vệ
+            </p>
+          </div>
+
+          <div className="bg-surface-subtle border-t border-border-subtle px-5 sm:px-6 py-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-sm font-semibold text-text-main">
+                Trạng thái:
+              </span>
+              {isUndergraduate ? (
+                <>
+                  <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-primary text-white text-xs font-semibold">
+                    Chưa tốt nghiệp
+                  </span>
+                  {hasCv && (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-card border border-border-default text-text-secondary text-xs font-medium">
+                      {isGeneratedCv ? "Đồng bộ từ Mẫu CV" : "CV tải lên (PDF)"}
+                    </span>
                   )}
-                  <Link
-                    href="/cv-profile"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold transition-colors"
-                  >
-                    <UploadCloud size={15} />
-                    Cập nhật bằng AI
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-3 mb-5">
-                <FileText className="text-text-subtle" size={28} />
-                <span className="text-text-muted font-medium text-sm">
-                  Bạn chưa đính kèm CV nào
-                </span>
-              </div>
-
-              <Link
-                href="/cv-profile"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 border border-primary text-primary font-semibold text-sm rounded-lg hover:bg-primary-light transition-colors w-max"
-              >
-                <UploadCloud size={18} />
-                Tải CV PDF &amp; Bóc tách AI
-              </Link>
-
-              <p className="text-xs text-text-muted mt-3">
-                Hỗ trợ định dạng PDF dưới 5MB và không chứa mật khẩu bảo vệ.
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-surface-card rounded-xl border border-border-default shadow-xs p-6 sm:p-7">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-text-main">Thông tin cơ bản</h2>
-          <Link
-            href="/cv-profile"
-            className="text-primary hover:bg-primary-light p-2 rounded-lg transition-colors"
-            title="Chỉnh sửa trong Hồ sơ ViecNgon"
-          >
-            <Edit3 size={18} />
-          </Link>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-1 sm:gap-4 border-b border-border-subtle pb-4">
-            <span className="text-sm text-text-muted font-medium">
-              Họ và tên
-            </span>
-            <span className="text-sm font-semibold text-text-main">
-              {candidateProfile?.candidateName ||
-                candidateProfile?.account?.userName || (
-                  <span className="inline-flex items-center gap-1 text-sm font-medium text-warning-text">
-                    <AlertCircle size={15} /> Chưa cập nhật
+                </>
+              ) : hasCv ? (
+                isEligibleForCv ? (
+                  <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-primary text-white text-xs font-semibold">
+                    {isGeneratedCv ? "Đồng bộ từ Mẫu CV" : "CV tải lên (PDF)"}
                   </span>
+                ) : (
+                  <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-warning text-white text-xs font-semibold">
+                    Hồ sơ {profileCompletion}%
+                  </span>
+                )
+              ) : (
+                <span className="inline-flex items-center px-3 py-0.5 rounded-full bg-text-muted text-white text-xs font-semibold">
+                  Chưa có CV
+                </span>
+              )}
+            </div>
+
+            <p className="mt-2 flex items-start gap-2 text-xs sm:text-[13px] text-text-secondary leading-relaxed">
+              <Info size={15} className="text-text-muted shrink-0 mt-0.5" />
+              <span>
+                {isUndergraduate ? (
+                  <>
+                    CV của bạn được đánh dấu là Chưa tốt nghiệp. Bạn có thể ứng
+                    tuyển vào các công việc có gắn nhãn{" "}
+                    <Link
+                      href="/job-it?keyword=Intern"
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Chấp nhận Internship
+                    </Link>
+                    .
+                  </>
+                ) : hasCv ? (
+                  isEligibleForCv ? (
+                    <>
+                      CV này đang được dùng làm CV chính khi ứng tuyển. Bạn có
+                      thể tạo hoặc đổi giao diện mới bất cứ lúc nào tại{" "}
+                      <Link
+                        href="/cv-template"
+                        className="text-primary font-medium hover:underline"
+                      >
+                        Mẫu CV ViecNgon
+                      </Link>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Hồ sơ trực tuyến hiện đạt {profileCompletion}%. Hoàn thiện
+                      tối thiểu {MIN_PROFILE_COMPLETION_FOR_CV}% tại{" "}
+                      <Link
+                        href="/cv-profile"
+                        className="text-primary font-medium hover:underline"
+                      >
+                        Hồ sơ ViecNgon
+                      </Link>{" "}
+                      để tạo và đồng bộ thêm mẫu CV chuyên nghiệp.
+                    </>
+                  )
+                ) : (
+                  <>
+                    Hãy tải lên file PDF có sẵn hoặc tạo CV chuẩn IT trong 1
+                    phút tại{" "}
+                    <Link
+                      href="/cv-template"
+                      className="text-primary font-medium hover:underline"
+                    >
+                      Mẫu CV ViecNgon
+                    </Link>
+                    .
+                  </>
                 )}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-1 sm:gap-4 border-b border-border-subtle pb-4">
-            <span className="text-sm text-text-muted font-medium">
-              Số điện thoại
-            </span>
-            <span className="text-sm font-semibold text-text-main">
-              {candidateProfile?.account?.phoneNumber || user?.sdt || (
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-warning-text">
-                  <AlertCircle size={15} /> Chưa cập nhật
-                </span>
-              )}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-1 sm:gap-4 pb-1">
-            <span className="text-sm text-text-muted font-medium">
-              Địa chỉ hiện tại
-            </span>
-            <span className="text-sm font-semibold text-text-main">
-              {candidateProfile?.address || (
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-warning-text">
-                  <AlertCircle size={15} /> Chưa cập nhật
-                </span>
-              )}
-            </span>
+              </span>
+            </p>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="bg-surface-card rounded-xl border border-border-default shadow-xs p-6 sm:p-7">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-text-main">Thông tin chung</h2>
-          <Link
-            href="/cv-profile"
-            className="text-primary hover:bg-primary-light p-2 rounded-lg transition-colors"
-            title="Chỉnh sửa trong Hồ sơ ViecNgon"
-          >
-            <Edit3 size={18} />
-          </Link>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-1 sm:gap-4 border-b border-border-subtle pb-4">
-            <span className="text-sm text-text-muted font-medium">
-              Tổng số năm kinh nghiệm
-            </span>
-            <span className="text-sm font-semibold text-text-main">
-              {candidateProfile?.yearsOfExperience !== null &&
-              candidateProfile?.yearsOfExperience !== undefined
-                ? `${candidateProfile.yearsOfExperience} năm`
-                : "Chưa cập nhật"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-1 sm:gap-4 pb-1">
-            <span className="text-sm text-text-muted font-medium">
-              Chuyên môn chính
-            </span>
-            <span className="text-sm font-semibold text-text-main">
-              {candidateProfile?.profession || "Chưa cập nhật"}
-            </span>
-          </div>
-        </div>
-      </div>
+      <ManageCvProfileSummary
+        candidateProfile={candidateProfile}
+        fallbackPhone={user?.sdt}
+      />
     </div>
   );
 };

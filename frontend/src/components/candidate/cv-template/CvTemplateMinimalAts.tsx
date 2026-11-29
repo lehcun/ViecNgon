@@ -88,7 +88,7 @@ export default function CvTemplateMinimalAts({
     .join("   •   ");
 
   return (
-    <Document>
+    <Document title={`${data?.candidateName || "Ung vien"} - CV`}>
       <Page size="A4" style={s.page}>
         {/* Centered Minimal Header */}
         <View style={s.header}>

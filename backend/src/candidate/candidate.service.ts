@@ -21,6 +21,7 @@ import type {
 } from '@viecngon/types';
 import {
   CloudinaryService,
+  sanitizeCvFileName,
   type UploadedBinaryFile,
 } from 'src/cloudinary/cloudinary.service';
 import { formatSalaryDisplay } from 'src/common/utils/format-salary';
@@ -99,7 +100,7 @@ export class CandidateService {
     const defaultCvFile = defaultFileDb
       ? {
           id: defaultFileDb.maFileCv,
-          fileName: defaultFileDb.tenFile,
+          fileName: sanitizeCvFileName(defaultFileDb.tenFile),
           fileUrl: defaultFileDb.fileUrl,
           uploadedAt: defaultFileDb.ngayTaiLen,
         }
@@ -168,7 +169,7 @@ export class CandidateService {
 
       uploadedCvs: profile.danhSachFileCv.map((file) => ({
         id: file.maFileCv,
-        fileName: file.tenFile,
+        fileName: sanitizeCvFileName(file.tenFile),
         fileUrl: file.fileUrl,
         uploadedAt: file.ngayTaiLen,
       })),
@@ -660,7 +661,7 @@ export class CandidateService {
   }
 
   // =========================================================================
-  // 8. TẠO & UPLOAD CV TỪ MẪU WEB (PDF RENDERER)
+  // 8. TẠO & UPLOAD CV TỪ MẪU WEB (PDF RENDERER) & TẢI LÊN TRỰC TIẾP
   // =========================================================================
   async uploadGeneratedCv(maTaiKhoan: string, file: MockMulterFile) {
     if (!file) {
@@ -676,34 +677,59 @@ export class CandidateService {
       );
     }
 
+    return this.saveUploadedCvFile(ungVien.maUngVien, file, 'ONLINE');
+  }
+
+  async uploadDirectCvFile(maTaiKhoan: string, file: MockMulterFile) {
+    if (!file) {
+      throw new BadRequestException('Không tìm thấy file CV.');
+    }
+
+    const candidate = await this.getCandidateByUserId(maTaiKhoan);
+    return this.saveUploadedCvFile(candidate.maUngVien, file, 'PDF');
+  }
+
+  private async saveUploadedCvFile(
+    maUngVien: string,
+    file: MockMulterFile,
+    cvType: 'ONLINE' | 'PDF',
+  ) {
     try {
-      const fileUrl = await this.cloudinaryService.uploadCvPdf(file);
+      const uploadedUrl = await this.cloudinaryService.uploadCvPdf(file);
+      const safeFileUrl = this.truncateText(uploadedUrl, 255) || uploadedUrl;
+      const safeFileName =
+        this.truncateText(sanitizeCvFileName(file.originalname), 255) ||
+        'CV_ViecNgon.pdf';
 
       return await this.prisma.$transaction(async (tx) => {
         const newFileCv = await tx.fileCv.create({
           data: {
-            tenFile: file.originalname || 'CV_ViecNgon.pdf',
-            fileUrl: fileUrl,
-            maUngVien: ungVien.maUngVien,
+            tenFile: safeFileName,
+            fileUrl: safeFileUrl,
+            maUngVien,
           },
         });
 
         await tx.ungVien.update({
-          where: { maUngVien: ungVien.maUngVien },
+          where: { maUngVien },
           data: {
-            loaiCvMacDinh: 'ONLINE',
+            loaiCvMacDinh: cvType,
             maFileCvMacDinh: newFileCv.maFileCv,
+            cvUrl: safeFileUrl,
           },
         });
 
         return {
           message: 'Lưu CV mặc định thành công',
           fileId: newFileCv.maFileCv,
+          fileName: newFileCv.tenFile,
           fileUrl: newFileCv.fileUrl,
+          uploadedAt: newFileCv.ngayTaiLen,
+          defaultCvType: cvType,
         };
       });
     } catch (error) {
-      console.error('Lỗi khi lưu CV tạo từ web:', error);
+      console.error('Lỗi khi lưu CV vào hệ thống:', error);
       throw new InternalServerErrorException(
         'Không thể lưu CV vào hệ thống. Vui lòng thử lại.',
       );
