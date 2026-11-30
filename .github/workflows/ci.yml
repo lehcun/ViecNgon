@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Typecheck, Lint, Jest, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate --schema=backend/prisma/schema.prisma
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit -p backend/tsconfig.json
+
+      - name: ESLint
+        run: npm run lint --workspace=backend
+
+      - name: Run Jest unit tests
+        run: npm test --workspace=backend
+
+      - name: Build NestJS
+        run: npm run build --workspace=backend
+
+  frontend:
+    name: Frontend (Typecheck, Lint, Vitest, Build, E2E Smoke)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit -p frontend/tsconfig.json
+
+      - name: ESLint
+        run: npm run lint --workspace=frontend
+
+      - name: Run Vitest unit tests
+        run: npm test --workspace=frontend
+
+      - name: Build Next.js
+        env:
+          NEXT_PUBLIC_API_URL: https://api.viecngo.id.vn
+          NEXT_PUBLIC_SITE_URL: https://viecngo.id.vn
+        run: npm run build --workspace=frontend
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      - name: Run Playwright E2E smoke suite
+        env:
+          PLAYWRIGHT_USE_START: "1"
+        run: npx playwright test e2e/home-landing.spec.ts
+        working-directory: frontend

@@ -2,17 +2,11 @@
 
 import React from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   Bell,
-  Briefcase,
-  Building2,
   Calendar,
-  ExternalLink,
-  FileText,
   Lock,
   Mail,
-  MapPin,
   Phone,
   Shield,
   Trash2,
@@ -22,6 +16,7 @@ import {
 import type { AdminUserListItem } from "@viecngon/types";
 import { useAdminUserDetail } from "@/hooks/admin/useAdminUsers";
 import { ROLE_META, STATUS_META } from "./AdminUsersTable";
+import AdminUserDetailProfiles from "./AdminUserDetailProfiles";
 
 interface AdminUserDetailDrawerProps {
   userId: string | null;
@@ -65,8 +60,12 @@ export default function AdminUserDetailDrawer({
   onRequestChangeRole,
   onRequestDelete,
 }: AdminUserDetailDrawerProps) {
-  const { data: detail, isLoading, isError, refetch } =
-    useAdminUserDetail(userId);
+  const {
+    data: detail,
+    isLoading,
+    isError,
+    refetch,
+  } = useAdminUserDetail(userId);
 
   if (!userId) return null;
 
@@ -82,7 +81,6 @@ export default function AdminUserDetailDrawer({
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
       <aside className="relative z-10 w-full max-w-lg bg-surface-card h-full shadow-2xl border-l border-border-default flex flex-col">
-        {/* Header */}
         <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-text-primary">
@@ -102,7 +100,6 @@ export default function AdminUserDetailDrawer({
           </button>
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {isLoading ? (
             <div className="space-y-5 animate-pulse">
@@ -135,7 +132,6 @@ export default function AdminUserDetailDrawer({
             </div>
           ) : (
             <>
-              {/* Identity Block */}
               <div className="flex items-start gap-4">
                 {isValidImageSrc(detail.avatarUrl) ? (
                   <div className="relative w-16 h-16 rounded-full overflow-hidden border border-border-default shrink-0 bg-surface-muted">
@@ -181,7 +177,6 @@ export default function AdminUserDetailDrawer({
                 </div>
               </div>
 
-              {/* Thông tin cơ bản */}
               <div className="bg-surface-page border border-border-default rounded-xl p-4 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   Thông tin tài khoản
@@ -207,164 +202,17 @@ export default function AdminUserDetailDrawer({
                 </div>
               </div>
 
-              {/* Hồ sơ Ứng viên */}
-              {detail.candidateProfile && (
-                <div className="bg-surface-card border border-border-default rounded-xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
-                    <Briefcase size={14} className="text-primary" />
-                    <span>Hồ sơ Ứng viên</span>
-                  </div>
-                  <div className="space-y-1.5 text-sm text-text-secondary">
-                    <p>
-                      <span className="text-text-muted">Chuyên môn:</span>{" "}
-                      <strong className="text-text-primary">
-                        {detail.candidateProfile.chuyenMon || "Chưa cập nhật"}
-                      </strong>
-                    </p>
-                    <p className="flex items-center gap-1.5">
-                      <MapPin size={14} className="text-text-muted shrink-0" />
-                      <span>
-                        {detail.candidateProfile.diaChi || "Chưa cập nhật địa chỉ"}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-text-muted">Kinh nghiệm:</span>{" "}
-                      {detail.candidateProfile.soNamKinhNghiem !== null
-                        ? `${detail.candidateProfile.soNamKinhNghiem} năm`
-                        : "Chưa cập nhật"}
-                    </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-text-muted">Trạng thái CV:</span>
-                        {detail.candidateProfile.cvUrl ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success-text border border-success-border">
-                            Đã tải CV PDF
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-surface-muted text-text-muted border border-border-default">
-                            Chưa có CV
-                          </span>
-                        )}
-                      </div>
-                      {detail.candidateProfile.cvUrl && (
-                        <a
-                          href={detail.candidateProfile.cvUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                        >
-                          Xem CV kiểm duyệt
-                          <ExternalLink size={12} />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 pt-2">
-                    <div className="bg-surface-page rounded-lg p-2.5 text-center border border-border-default">
-                      <p className="text-lg font-bold text-text-primary tabular-nums">
-                        {detail.candidateProfile.applicationsCount}
-                      </p>
-                      <p className="text-[11px] text-text-muted">Đơn ứng tuyển</p>
-                    </div>
-                    <div className="bg-surface-page rounded-lg p-2.5 text-center border border-border-default">
-                      <p className="text-lg font-bold text-text-primary tabular-nums">
-                        {detail.candidateProfile.savedJobsCount}
-                      </p>
-                      <p className="text-[11px] text-text-muted">Việc đã lưu</p>
-                    </div>
-                    <div className="bg-surface-page rounded-lg p-2.5 text-center border border-border-default">
-                      <p className="text-lg font-bold text-text-primary tabular-nums">
-                        {detail.candidateProfile.skillsCount}
-                      </p>
-                      <p className="text-[11px] text-text-muted">Kỹ năng</p>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <AdminUserDetailProfiles
+                candidateProfile={detail.candidateProfile}
+                recruiterProfile={detail.recruiterProfile}
+              />
 
-              {/* Hồ sơ Nhà tuyển dụng */}
-              {detail.recruiterProfile && (
-                <div className="bg-surface-card border border-border-default rounded-xl p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
-                    <Building2 size={14} className="text-primary" />
-                    <span>Thông tin Doanh nghiệp</span>
-                  </div>
-                  <div className="space-y-1.5 text-sm text-text-secondary">
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/company/${detail.recruiterProfile.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-semibold text-text-primary hover:text-primary transition-colors"
-                      >
-                        <span>{detail.recruiterProfile.tenCongTy}</span>
-                        <ExternalLink size={13} className="shrink-0 text-primary" />
-                      </Link>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-light text-primary border border-primary-subtle">
-                        {detail.recruiterProfile.vaiTroTrongCongTy}
-                      </span>
-                    </div>
-                    <p>
-                      <span className="text-text-muted">Chức vụ:</span>{" "}
-                      {detail.recruiterProfile.chucVu ||
-                        detail.recruiterProfile.vaiTroTrongCongTy}
-                    </p>
-                    {detail.recruiterProfile.soDienThoai && (
-                      <p>
-                        <span className="text-text-muted">SĐT liên hệ HR:</span>{" "}
-                        {detail.recruiterProfile.soDienThoai}
-                      </p>
-                    )}
-                    <p>
-                      <span className="text-text-muted">Khu vực:</span>{" "}
-                      {detail.recruiterProfile.thanhPho || "Chưa cập nhật"}
-                      {detail.recruiterProfile.diaChi
-                        ? ` · ${detail.recruiterProfile.diaChi}`
-                        : ""}
-                    </p>
-                    {detail.recruiterProfile.website && (
-                      <p className="truncate">
-                        <span className="text-text-muted">Website:</span>{" "}
-                        <a
-                          href={detail.recruiterProfile.website}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary hover:underline"
-                        >
-                          {detail.recruiterProfile.website}
-                        </a>
-                      </p>
-                    )}
-                    {(detail.recruiterProfile.moHinhCongTy ||
-                      detail.recruiterProfile.quyMo) && (
-                      <p>
-                        <span className="text-text-muted">Mô hình / Quy mô:</span>{" "}
-                        {[
-                          detail.recruiterProfile.moHinhCongTy,
-                          detail.recruiterProfile.quyMo,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    )}
-                    <p className="flex items-center gap-1.5">
-                      <FileText size={14} className="text-text-muted" />
-                      <span>
-                        Tổng tin tuyển dụng:{" "}
-                        <strong className="text-text-primary">
-                          {detail.recruiterProfile.jobsCount}
-                        </strong>
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Thông báo hệ thống gần nhất */}
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                   <Bell size={14} />
-                  <span>Thông báo gần đây ({detail.recentNotifications.length})</span>
+                  <span>
+                    Thông báo gần đây ({detail.recentNotifications.length})
+                  </span>
                 </div>
                 {detail.recentNotifications.length === 0 ? (
                   <p className="text-xs text-text-muted bg-surface-page border border-border-default rounded-lg p-3">
@@ -397,7 +245,6 @@ export default function AdminUserDetailDrawer({
           )}
         </div>
 
-        {/* Footer actions */}
         {detail && (
           <div className="px-6 py-4 border-t border-border-default bg-surface-page flex flex-wrap items-center justify-between gap-2.5">
             <button

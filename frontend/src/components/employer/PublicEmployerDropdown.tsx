@@ -42,7 +42,7 @@ export default function PublicEmployerDropdown() {
   const displayName = user?.name || "Minh Anh • TalentHub";
   const displayEmail = user?.email || "minh.anh@talenthub.vn";
   const avatarLetter = displayName.charAt(0).toUpperCase();
-  const remainingCredits = (user as any)?.soLuotDangTin ?? 5;
+  const remainingCredits = (user as { soLuotDangTin?: number } | null)?.soLuotDangTin ?? 5;
 
   return (
     <div className="relative" ref={dropdownRef}>

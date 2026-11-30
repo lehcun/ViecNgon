@@ -5,8 +5,12 @@ import FeaturedEmployerBanner from "./FeaturedEmployerBanner";
 
 describe("FeaturedEmployerBanner", () => {
   beforeEach(() => {
-    window.localStorage.clear();
-    window.sessionStorage.clear();
+    if (typeof window.localStorage?.clear === "function") {
+      window.localStorage.clear();
+    }
+    if (typeof window.sessionStorage?.clear === "function") {
+      window.sessionStorage.clear();
+    }
   });
 
   it("hiển thị banner công ty nổi bật với tagline đã stripHtml tuyến tính", async () => {

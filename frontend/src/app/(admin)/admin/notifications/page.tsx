@@ -5,74 +5,22 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   BellRing,
-  Briefcase,
-  Check,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
-  ExternalLink,
-  Info,
-  MessageSquareQuote,
   RefreshCw,
   Search,
   Trash2,
-  UserPlus,
 } from "lucide-react";
 import type { NotificationItemResponse } from "@viecngon/types";
 import AdminConfirmModal from "@/components/admin/AdminConfirmModal";
+import AdminNotificationRow from "@/components/admin/notifications/AdminNotificationRow";
 import {
   classifyAdminNotification,
-  formatRelativeTimeVi,
   useAdminNotificationMutations,
   useAdminNotificationsList,
-  type AdminNotificationCategory,
   type AdminNotificationFilter,
 } from "@/hooks/admin/useAdminNotifications";
-
-function CategoryBadge({ category }: { category: AdminNotificationCategory }) {
-  const baseClass =
-    "inline-flex items-center justify-center gap-1.5 w-36 h-7 px-2.5 rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap";
-
-  if (category === "employer") {
-    return (
-      <span className={`${baseClass} bg-warning-light text-warning-text`}>
-        <UserPlus size={14} className="shrink-0" />
-        Nhà tuyển dụng
-      </span>
-    );
-  }
-  if (category === "job") {
-    return (
-      <span className={`${baseClass} bg-primary-light text-primary`}>
-        <Briefcase size={14} className="shrink-0" />
-        Tin tuyển dụng
-      </span>
-    );
-  }
-  if (category === "review") {
-    return (
-      <span className={`${baseClass} bg-ai-light text-ai`}>
-        <MessageSquareQuote size={14} className="shrink-0" />
-        Đánh giá
-      </span>
-    );
-  }
-  if (category === "package") {
-    return (
-      <span className={`${baseClass} bg-success-light text-success-text`}>
-        <CreditCard size={14} className="shrink-0" />
-        Gói dịch vụ
-      </span>
-    );
-  }
-  return (
-    <span className={`${baseClass} bg-info-light text-info-text`}>
-      <Info size={14} className="shrink-0" />
-      Hệ thống
-    </span>
-  );
-}
 
 export default function AdminNotificationsPage() {
   const router = useRouter();
@@ -141,7 +89,6 @@ export default function AdminNotificationsPage() {
   return (
     <div className="pb-8">
       <div className="bg-surface-card border border-border-default rounded-xl shadow-xs overflow-hidden">
-        {/* Toolbar */}
         <div className="p-4 border-b border-border-default flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-surface-page border border-border-default">
@@ -229,7 +176,6 @@ export default function AdminNotificationsPage() {
           </div>
         </div>
 
-        {/* Content */}
         {isError ? (
           <div className="p-12 text-center">
             <div className="w-12 h-12 rounded-full bg-danger-soft text-danger-text flex items-center justify-center mx-auto mb-3">
@@ -284,93 +230,21 @@ export default function AdminNotificationsPage() {
               isFetching ? "opacity-75" : "opacity-100"
             }`}
           >
-            {items.map((notif) => {
-              const isUnread = notif.status === "CHUA_DOC";
-              const { category, href } = classifyAdminNotification(notif);
-
-              return (
-                <div
-                  key={notif.id}
-                  className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-                    isUnread
-                      ? "bg-primary-light/35 hover:bg-primary-light/60"
-                      : "bg-surface-card hover:bg-surface-page"
-                  }`}
-                >
-                  <div className="flex items-start gap-4 min-w-0 flex-1">
-                    <CategoryBadge category={category} />
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            isUnread ? "bg-primary" : "bg-transparent"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <p
-                          className={`text-sm truncate ${
-                            isUnread
-                              ? "font-bold text-text-primary"
-                              : "font-semibold text-text-secondary"
-                          }`}
-                        >
-                          {notif.title}
-                        </p>
-                      </div>
-                      <p className="text-xs text-text-secondary mt-1 pl-4 leading-relaxed">
-                        {notif.content}
-                      </p>
-                      <p className="text-[11px] text-text-muted mt-1.5 pl-4">
-                        {formatRelativeTimeVi(notif.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-1.5 sm:w-48 shrink-0 self-end sm:self-center">
-                    {href !== "/admin/notifications" && (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenTarget(notif)}
-                        className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-primary/30 bg-primary-light hover:bg-primary-subtle text-primary text-xs font-semibold transition-colors whitespace-nowrap"
-                      >
-                        Xử lý ngay
-                        <ExternalLink size={12} />
-                      </button>
-                    )}
-
-                    {isUnread && (
-                      <button
-                        type="button"
-                        onClick={() => markAsRead(notif.id)}
-                        title="Đánh dấu đã đọc"
-                        aria-label={`Đánh dấu đã đọc ${notif.title}`}
-                        className="p-2 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-text-secondary hover:text-primary transition-colors shrink-0"
-                      >
-                        <Check size={14} />
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={isDeletingOne}
-                      onClick={() =>
-                        setConfirmState({ type: "deleteOne", notif })
-                      }
-                      title="Xóa thông báo"
-                      aria-label={`Xóa thông báo ${notif.title}`}
-                      className="p-2 rounded-lg border border-danger-border bg-surface-card hover:bg-danger-soft text-danger-text disabled:opacity-40 transition-colors shrink-0"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {items.map((notif) => (
+              <AdminNotificationRow
+                key={notif.id}
+                notif={notif}
+                isDeletingOne={isDeletingOne}
+                onOpenTarget={handleOpenTarget}
+                onMarkAsRead={markAsRead}
+                onRequestDelete={(item) =>
+                  setConfirmState({ type: "deleteOne", notif: item })
+                }
+              />
+            ))}
           </div>
         )}
 
-        {/* Footer */}
         <div className="px-4 py-3 border-t border-border-default bg-surface-page/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-text-muted">
           <span>
             Tổng cộng:{" "}
@@ -388,8 +262,7 @@ export default function AdminNotificationsPage() {
               onClick={() => setPage(page - 1)}
               className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-text-primary font-medium disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <ChevronLeft size={14} />
-              Trước
+              <ChevronLeft size={14} /> Trước
             </button>
             <span className="px-2 font-semibold text-text-primary tabular-nums">
               Trang {page} / {totalPages}
@@ -400,8 +273,7 @@ export default function AdminNotificationsPage() {
               onClick={() => setPage(page + 1)}
               className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-text-primary font-medium disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Sau
-              <ChevronRight size={14} />
+              Sau <ChevronRight size={14} />
             </button>
           </div>
         </div>

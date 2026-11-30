@@ -234,7 +234,7 @@ export default function JobTemplateSelector({
                 Ô soạn thảo đã có nội dung!
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
-                Bạn đang chọn mẫu <strong className="text-slate-800">"{selectedTemplate.title}"</strong>. Vui lòng chọn cách áp dụng bên dưới để tránh mất dữ liệu đã nhập:
+                Bạn đang chọn mẫu <strong className="text-slate-800">&ldquo;{selectedTemplate.title}&rdquo;</strong>. Vui lòng chọn cách áp dụng bên dưới để tránh mất dữ liệu đã nhập:
               </p>
             </div>
 

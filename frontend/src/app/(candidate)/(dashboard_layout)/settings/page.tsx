@@ -187,144 +187,60 @@ export default function SettingsTab() {
           >
             <FormBannerError message={formError} />
 
-            <div>
-              <FormLabel htmlFor="oldPassword" required>
-                Mật khẩu hiện tại
-              </FormLabel>
-              <div className="relative">
-                <input
-                  id="oldPassword"
-                  name="oldPassword"
-                  type={showPassword.old ? "text" : "password"}
-                  value={passwordForm.oldPassword}
-                  onChange={(e) =>
-                    updatePasswordField("oldPassword", e.target.value)
-                  }
-                  onBlur={() =>
-                    handleFieldBlur(
-                      "oldPassword",
-                      passwordForm.oldPassword,
-                      passwordForm,
-                    )
-                  }
-                  className={getInputClassName({
-                    hasError: Boolean(errors.oldPassword),
-                    className: "h-10 px-3.5 pr-10",
-                  })}
-                  {...getFieldA11yProps("oldPassword", errors.oldPassword)}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowPassword({ ...showPassword, old: !showPassword.old })
-                  }
-                  aria-label={
-                    showPassword.old ? "Ẩn mật khẩu" : "Hiện mật khẩu"
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors"
-                >
-                  {showPassword.old ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
+            {(
+              [
+                { id: "oldPassword", key: "old", label: "Mật khẩu hiện tại" },
+                { id: "newPassword", key: "new", label: "Mật khẩu mới" },
+                {
+                  id: "confirmPassword",
+                  key: "confirm",
+                  label: "Xác nhận mật khẩu mới",
+                },
+              ] as const
+            ).map(({ id, key, label }) => (
+              <div key={id}>
+                <FormLabel htmlFor={id} required>
+                  {label}
+                </FormLabel>
+                <div className="relative">
+                  <input
+                    id={id}
+                    name={id}
+                    type={showPassword[key] ? "text" : "password"}
+                    value={passwordForm[id]}
+                    onChange={(e) => updatePasswordField(id, e.target.value)}
+                    onBlur={() =>
+                      handleFieldBlur(id, passwordForm[id], passwordForm)
+                    }
+                    className={getInputClassName({
+                      hasError: Boolean(errors[id]),
+                      className: "h-10 px-3.5 pr-10",
+                    })}
+                    {...getFieldA11yProps(id, errors[id])}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowPassword({
+                        ...showPassword,
+                        [key]: !showPassword[key],
+                      })
+                    }
+                    aria-label={
+                      showPassword[key] ? "Ẩn mật khẩu" : "Hiện mật khẩu"
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors"
+                  >
+                    {showPassword[key] ? (
+                      <EyeOff size={17} />
+                    ) : (
+                      <Eye size={17} />
+                    )}
+                  </button>
+                </div>
+                <FieldError id={`${id}-error`} message={errors[id]} />
               </div>
-              <FieldError id="oldPassword-error" message={errors.oldPassword} />
-            </div>
-
-            <div>
-              <FormLabel htmlFor="newPassword" required>
-                Mật khẩu mới
-              </FormLabel>
-              <div className="relative">
-                <input
-                  id="newPassword"
-                  name="newPassword"
-                  type={showPassword.new ? "text" : "password"}
-                  value={passwordForm.newPassword}
-                  onChange={(e) =>
-                    updatePasswordField("newPassword", e.target.value)
-                  }
-                  onBlur={() =>
-                    handleFieldBlur(
-                      "newPassword",
-                      passwordForm.newPassword,
-                      passwordForm,
-                    )
-                  }
-                  className={getInputClassName({
-                    hasError: Boolean(errors.newPassword),
-                    className: "h-10 px-3.5 pr-10",
-                  })}
-                  {...getFieldA11yProps("newPassword", errors.newPassword)}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowPassword({ ...showPassword, new: !showPassword.new })
-                  }
-                  aria-label={
-                    showPassword.new ? "Ẩn mật khẩu" : "Hiện mật khẩu"
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors"
-                >
-                  {showPassword.new ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
-              <FieldError id="newPassword-error" message={errors.newPassword} />
-            </div>
-
-            <div>
-              <FormLabel htmlFor="confirmPassword" required>
-                Xác nhận mật khẩu mới
-              </FormLabel>
-              <div className="relative">
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showPassword.confirm ? "text" : "password"}
-                  value={passwordForm.confirmPassword}
-                  onChange={(e) =>
-                    updatePasswordField("confirmPassword", e.target.value)
-                  }
-                  onBlur={() =>
-                    handleFieldBlur(
-                      "confirmPassword",
-                      passwordForm.confirmPassword,
-                      passwordForm,
-                    )
-                  }
-                  className={getInputClassName({
-                    hasError: Boolean(errors.confirmPassword),
-                    className: "h-10 px-3.5 pr-10",
-                  })}
-                  {...getFieldA11yProps(
-                    "confirmPassword",
-                    errors.confirmPassword,
-                  )}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowPassword({
-                      ...showPassword,
-                      confirm: !showPassword.confirm,
-                    })
-                  }
-                  aria-label={
-                    showPassword.confirm ? "Ẩn mật khẩu" : "Hiện mật khẩu"
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-primary transition-colors"
-                >
-                  {showPassword.confirm ? (
-                    <EyeOff size={17} />
-                  ) : (
-                    <Eye size={17} />
-                  )}
-                </button>
-              </div>
-              <FieldError
-                id="confirmPassword-error"
-                message={errors.confirmPassword}
-              />
-            </div>
+            ))}
 
             <Button
               type="submit"

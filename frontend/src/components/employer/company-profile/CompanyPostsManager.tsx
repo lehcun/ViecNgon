@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
 import {
@@ -10,8 +10,6 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Upload,
-  X,
 } from "lucide-react";
 import type { CompanyProfilePostItem } from "@viecngon/types";
 import {
@@ -22,6 +20,7 @@ import {
 } from "@/hooks/recruiter/useEmployerProfile";
 import { EmptyState } from "@/components/ui/StateViews";
 import { formatDateVN } from "@/lib/formatters";
+import CompanyPostComposer from "./CompanyPostComposer";
 
 interface CompanyPostsManagerProps {
   posts: CompanyProfilePostItem[];
@@ -34,7 +33,6 @@ export function CompanyPostsManager({ posts }: CompanyPostsManagerProps) {
     useUpdateCompanyPost();
   const { mutate: deletePost, isPending: isDeleting } = useDeleteCompanyPost();
 
-  const coverInputRef = useRef<HTMLInputElement>(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -164,17 +162,6 @@ export function CompanyPostsManager({ posts }: CompanyPostsManagerProps) {
 
   return (
     <div className="space-y-6">
-      <input
-        ref={coverInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif"
-        className="hidden"
-        onChange={(e) => {
-          void handleUploadCover(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
-
       <div className="bg-surface-card rounded-2xl border border-border-default p-6 shadow-2xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashed border-border-default pb-3.5">
           <div className="min-w-0 flex-1">
@@ -199,117 +186,20 @@ export function CompanyPostsManager({ posts }: CompanyPostsManagerProps) {
         </div>
 
         {isComposerOpen && (
-          <form
+          <CompanyPostComposer
+            editingPostId={editingPostId}
+            tieuDe={tieuDe}
+            anhBiaUrl={anhBiaUrl}
+            noiDung={noiDung}
+            isUploadingCover={isUploadingCover}
+            isSavingPost={isSavingPost}
+            onChangeTieuDe={setTieuDe}
+            onChangeAnhBiaUrl={setAnhBiaUrl}
+            onChangeNoiDung={setNoiDung}
+            onUploadCover={handleUploadCover}
             onSubmit={handleSubmitPost}
-            className="rounded-xl border border-primary-subtle bg-surface-page p-5 space-y-4"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-text-primary">
-                {editingPostId ? "Chỉnh sửa bài viết" : "Soạn bài viết mới"}
-              </h4>
-              <button
-                type="button"
-                onClick={resetComposer}
-                aria-label="Đóng khung soạn bài viết"
-                className="p-1 text-text-muted hover:text-text-primary transition"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div>
-              <label
-                htmlFor="company-post-title"
-                className="block text-xs font-semibold text-text-secondary mb-1.5"
-              >
-                Tiêu đề bài viết <span className="text-danger">*</span>
-              </label>
-              <input
-                id="company-post-title"
-                type="text"
-                maxLength={255}
-                value={tieuDe}
-                onChange={(e) => setTieuDe(e.target.value)}
-                placeholder="VD: Hành trình chuyển đổi kiến trúc Microservices tại đội ngũ Engineering..."
-                className="w-full px-3.5 py-2 border border-border-default rounded-lg text-sm bg-surface-card text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              />
-            </div>
-
-            <div>
-              <span className="block text-xs font-semibold text-text-secondary mb-1.5">
-                Ảnh bìa bài viết (Không bắt buộc)
-              </span>
-              {anhBiaUrl ? (
-                <div className="relative h-44 w-full sm:w-80 rounded-xl overflow-hidden border border-border-default bg-surface-muted">
-                  <Image
-                    src={anhBiaUrl}
-                    alt="Ảnh bìa bài viết"
-                    fill
-                    unoptimized
-                    sizes="320px"
-                    className="object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setAnhBiaUrl("")}
-                    aria-label="Xóa ảnh bìa"
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/65 hover:bg-danger text-white transition"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => coverInputRef.current?.click()}
-                  disabled={isUploadingCover}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dashed border-border-strong bg-surface-card hover:border-primary text-xs font-semibold text-text-secondary hover:text-primary transition"
-                >
-                  {isUploadingCover ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <Upload size={14} />
-                  )}
-                  <span>Tải ảnh bìa (tối đa 5MB)</span>
-                </button>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="company-post-content"
-                className="block text-xs font-semibold text-text-secondary mb-1.5"
-              >
-                Nội dung chi tiết <span className="text-danger">*</span>
-              </label>
-              <textarea
-                id="company-post-content"
-                rows={4}
-                value={noiDung}
-                onChange={(e) => setNoiDung(e.target.value)}
-                placeholder="Chia sẻ câu chuyện văn hóa, bài toán kỹ thuật hoặc tin tức sự kiện của công ty..."
-                className="w-full p-3.5 border border-border-default rounded-lg text-sm bg-surface-card text-text-primary leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-y"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={resetComposer}
-                className="px-4 py-2 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-xs font-semibold text-text-secondary transition"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={isSavingPost}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover disabled:bg-primary-disabled text-white text-xs font-semibold transition"
-              >
-                {isSavingPost && <Loader2 size={14} className="animate-spin" />}
-                <span>{editingPostId ? "Cập nhật bài viết" : "Đăng bài viết"}</span>
-              </button>
-            </div>
-          </form>
+            onCancel={resetComposer}
+          />
         )}
 
         {posts.length === 0 ? (

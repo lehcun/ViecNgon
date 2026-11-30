@@ -3,16 +3,11 @@
 import React from "react";
 import Image from "next/image";
 import {
-  AlertCircle,
-  Briefcase,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
-  RefreshCw,
-  RotateCcw,
-  Search,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -21,91 +16,21 @@ import type {
   AdminJobStatus,
   AdminJobSummaryStats,
 } from "@viecngon/types";
+import {
+  JOB_STATUS_META,
+  formatDateVi,
+  formatSalaryRange,
+  isValidImageSrc,
+} from "./adminJobsMeta";
+import {
+  AdminJobsEmptyState,
+  AdminJobsErrorState,
+  AdminJobsTableSkeleton,
+  AdminJobsTableToolbar,
+  FixedJobsColGroup,
+} from "./AdminJobsTableToolbarAndStates";
 
-export const JOB_STATUS_META: Record<
-  AdminJobStatus,
-  { label: string; dotClass: string; badgeClass: string }
-> = {
-  CHO_DUYET: {
-    label: "Chờ duyệt",
-    dotClass: "bg-warning",
-    badgeClass:
-      "bg-warning-soft text-warning-text border border-warning-border",
-  },
-  DA_DUYET: {
-    label: "Đang tuyển",
-    dotClass: "bg-success",
-    badgeClass:
-      "bg-success-soft text-success-text border border-success-border",
-  },
-  TU_CHOI: {
-    label: "Từ chối",
-    dotClass: "bg-danger",
-    badgeClass: "bg-danger-soft text-danger-text border border-danger-border",
-  },
-  DA_AN: {
-    label: "Đã ẩn",
-    dotClass: "bg-text-muted",
-    badgeClass:
-      "bg-surface-muted text-text-secondary border border-border-default",
-  },
-  HET_HAN: {
-    label: "Hết hạn",
-    dotClass: "bg-text-placeholder",
-    badgeClass:
-      "bg-surface-muted text-text-muted border border-border-default",
-  },
-};
-
-export function formatSalaryRange(
-  min: number | null,
-  max: number | null,
-): string {
-  const fmt = (val: number) => {
-    if (val >= 1_000_000) {
-      const tr = val / 1_000_000;
-      return `${Number.isInteger(tr) ? tr : tr.toFixed(1)} tr`;
-    }
-    return `${val.toLocaleString("vi-VN")} đ`;
-  };
-  if (min && max) return `${fmt(min)} - ${fmt(max)}`;
-  if (min) return `Từ ${fmt(min)}`;
-  if (max) return `Đến ${fmt(max)}`;
-  return "Thỏa thuận";
-}
-
-function formatDateVi(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-}
-
-function isValidImageSrc(url: string | null | undefined): url is string {
-  if (!url) return false;
-  const trimmed = url.trim();
-  return (
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("/")
-  );
-}
-
-function FixedJobsColGroup() {
-  return (
-    <colgroup>
-      <col className="w-[34%]" />
-      <col className="w-[15%]" />
-      <col className="w-[13%]" />
-      <col className="w-[12%]" />
-      <col className="w-[10%]" />
-      <col className="w-[16%]" />
-    </colgroup>
-  );
-}
+export { JOB_STATUS_META, formatSalaryRange };
 
 interface AdminJobsTableProps {
   items: AdminJobListItem[];
@@ -170,174 +95,29 @@ export default function AdminJobsTable({
 
   return (
     <div className="bg-surface-card border border-border-default rounded-xl shadow-xs overflow-hidden">
-      {/* Toolbar tìm kiếm & bộ lọc cố định chống nhảy layout */}
-      <div className="p-4 border-b border-border-default flex flex-col xl:flex-row gap-3 xl:items-center xl:justify-between">
-        <div className="relative w-full xl:w-80 shrink-0">
-          <Search
-            size={16}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-placeholder pointer-events-none"
-          />
-          <input
-            type="text"
-            value={searchText}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Tìm theo tên vị trí, công ty hoặc email HR..."
-            aria-label="Tìm kiếm tin tuyển dụng"
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-border-default bg-surface-page text-sm text-text-primary placeholder:text-text-placeholder focus:outline-none focus:border-primary focus:bg-surface-card transition-colors"
-          />
-        </div>
+      <AdminJobsTableToolbar
+        searchText={searchText}
+        statusFilter={statusFilter}
+        cityFilter={cityFilter}
+        hasActiveFilters={hasActiveFilters}
+        isFetching={isFetching}
+        onSearchChange={onSearchChange}
+        onStatusFilterChange={onStatusFilterChange}
+        onCityFilterChange={onCityFilterChange}
+        onResetFilters={onResetFilters}
+        onRetry={onRetry}
+      />
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onResetFilters}
-            disabled={!hasActiveFilters}
-            title="Xóa toàn bộ bộ lọc hiện tại"
-            className="inline-flex items-center justify-center gap-1.5 h-10 w-[112px] rounded-lg border border-border-default bg-surface-muted hover:bg-surface-subtle text-xs font-semibold text-text-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
-          >
-            <RotateCcw size={14} />
-            Xóa bộ lọc
-          </button>
-
-          <select
-            value={statusFilter}
-            onChange={(e) =>
-              onStatusFilterChange(e.target.value as AdminJobStatus | "ALL")
-            }
-            aria-label="Lọc theo trạng thái tin"
-            className="h-10 w-44 px-3 rounded-lg border border-border-default bg-surface-card text-sm text-text-primary focus:outline-none focus:border-primary shrink-0"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="CHO_DUYET">Chờ duyệt</option>
-            <option value="DA_DUYET">Đang tuyển</option>
-            <option value="TU_CHOI">Từ chối</option>
-            <option value="DA_AN">Đã ẩn</option>
-            <option value="HET_HAN">Hết hạn</option>
-          </select>
-
-          <select
-            value={cityFilter}
-            onChange={(e) => onCityFilterChange(e.target.value)}
-            aria-label="Lọc theo khu vực"
-            className="h-10 w-44 px-3 rounded-lg border border-border-default bg-surface-card text-sm text-text-primary focus:outline-none focus:border-primary shrink-0"
-          >
-            <option value="ALL">Tất cả khu vực</option>
-            <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
-            <option value="Hà Nội">Hà Nội</option>
-            <option value="Đà Nẵng">Đà Nẵng</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={onRetry}
-            disabled={isFetching}
-            title="Tải lại danh sách"
-            aria-label="Tải lại danh sách"
-            className="inline-flex items-center justify-center h-10 w-10 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-text-secondary hover:text-text-primary disabled:opacity-50 transition-colors shrink-0"
-          >
-            <RefreshCw size={15} className={isFetching ? "animate-spin" : ""} />
-          </button>
-        </div>
-      </div>
-
-      {/* Trạng thái Error */}
       {isError ? (
-        <div className="p-12 text-center">
-          <div className="w-12 h-12 rounded-full bg-danger-soft text-danger-text flex items-center justify-center mx-auto mb-3">
-            <AlertCircle size={22} />
-          </div>
-          <h3 className="text-base font-semibold text-text-primary">
-            Không thể tải danh sách tin tuyển dụng
-          </h3>
-          <p className="text-sm text-text-muted mt-1 max-w-md mx-auto">
-            {errorMessage || "Vui lòng kiểm tra kết nối và thử lại."}
-          </p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold transition-colors"
-          >
-            <RefreshCw size={15} />
-            Thử lại
-          </button>
-        </div>
+        <AdminJobsErrorState errorMessage={errorMessage} onRetry={onRetry} />
       ) : isLoading ? (
-        /* Skeleton Loading cố định cột giống hệt bảng thật */
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] table-fixed text-left border-collapse">
-            <FixedJobsColGroup />
-            <thead>
-              <tr className="bg-surface-page border-b border-border-default text-xs font-semibold uppercase tracking-wider text-text-muted">
-                <th className="py-3.5 px-4">Tin tuyển dụng &amp; Công ty</th>
-                <th className="py-3.5 px-4">Mức lương</th>
-                <th className="py-3.5 px-4">Trạng thái</th>
-                <th className="py-3.5 px-4">Khu vực</th>
-                <th className="py-3.5 px-4">Ngày đăng</th>
-                <th className="py-3.5 px-4 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-default">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <tr key={idx} className="h-[74px] animate-pulse">
-                  <td className="px-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-surface-subtle shrink-0" />
-                      <div className="space-y-2 flex-1">
-                        <div className="h-4 w-48 bg-surface-subtle rounded" />
-                        <div className="h-3 w-36 bg-surface-muted rounded" />
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4">
-                    <div className="h-4 w-24 bg-surface-subtle rounded" />
-                  </td>
-                  <td className="px-4">
-                    <div className="h-6 w-24 bg-surface-subtle rounded-full" />
-                  </td>
-                  <td className="px-4">
-                    <div className="h-4 w-20 bg-surface-muted rounded" />
-                  </td>
-                  <td className="px-4">
-                    <div className="h-4 w-20 bg-surface-muted rounded" />
-                  </td>
-                  <td className="px-4">
-                    <div className="flex justify-end gap-1.5">
-                      <div className="h-8 w-8 bg-surface-muted rounded-lg" />
-                      <div className="h-8 w-8 bg-surface-muted rounded-lg" />
-                      <div className="h-8 w-8 bg-surface-muted rounded-lg" />
-                      <div className="h-8 w-8 bg-surface-muted rounded-lg" />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminJobsTableSkeleton />
       ) : items.length === 0 ? (
-        /* Trạng thái Empty */
-        <div className="p-12 text-center">
-          <div className="w-12 h-12 rounded-full bg-surface-muted text-text-muted flex items-center justify-center mx-auto mb-3">
-            <Briefcase size={22} />
-          </div>
-          <h3 className="text-base font-semibold text-text-primary">
-            Không có tin tuyển dụng nào phù hợp
-          </h3>
-          <p className="text-sm text-text-muted mt-1">
-            Thử đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc trạng thái, khu vực.
-          </p>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onResetFilters}
-              className="mt-4 inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-sm font-semibold text-text-primary transition-colors"
-            >
-              <RotateCcw size={15} />
-              Đặt lại bộ lọc
-            </button>
-          )}
-        </div>
+        <AdminJobsEmptyState
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={onResetFilters}
+        />
       ) : (
-        /* Bảng dữ liệu cố định */
         <div
           className={`overflow-x-auto transition-opacity ${isFetching ? "opacity-75" : "opacity-100"}`}
         >
@@ -509,7 +289,6 @@ export default function AdminJobsTable({
         </div>
       )}
 
-      {/* Footer thống kê nhỏ gọn theo danh sách hiện tại + Phân trang */}
       <div className="px-4 py-3 border-t border-border-default bg-surface-page/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-2.5 text-xs text-text-muted">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
@@ -522,24 +301,10 @@ export default function AdminJobsTable({
           {summary && (
             <>
               <span className="text-border-strong">•</span>
-              <span className="tabular-nums">
-                Chờ duyệt:{" "}
-                <strong className="text-warning-text">{summary.pending}</strong>
-              </span>
-              <span className="tabular-nums">
-                Đang tuyển:{" "}
-                <strong className="text-success-text">
-                  {summary.approved}
-                </strong>
-              </span>
-              <span className="tabular-nums">
-                Từ chối:{" "}
-                <strong className="text-danger-text">{summary.rejected}</strong>
-              </span>
-              <span className="tabular-nums">
-                Đã ẩn:{" "}
-                <strong className="text-text-secondary">{summary.hidden}</strong>
-              </span>
+              <span className="tabular-nums">Chờ duyệt: <strong className="text-warning-text">{summary.pending}</strong></span>
+              <span className="tabular-nums">Đang tuyển: <strong className="text-success-text">{summary.approved}</strong></span>
+              <span className="tabular-nums">Từ chối: <strong className="text-danger-text">{summary.rejected}</strong></span>
+              <span className="tabular-nums">Đã ẩn: <strong className="text-text-secondary">{summary.hidden}</strong></span>
             </>
           )}
         </div>
@@ -551,8 +316,7 @@ export default function AdminJobsTable({
             onClick={() => onPageChange(currentPage - 1)}
             className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-text-primary font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
-            <ChevronLeft size={14} />
-            Trước
+            <ChevronLeft size={14} /> Trước
           </button>
           <span className="px-2 font-semibold text-text-primary tabular-nums">
             Trang {currentPage} / {totalPages}
@@ -563,8 +327,7 @@ export default function AdminJobsTable({
             onClick={() => onPageChange(currentPage + 1)}
             className="inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-text-primary font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
-            Sau
-            <ChevronRight size={14} />
+            Sau <ChevronRight size={14} />
           </button>
         </div>
       </div>

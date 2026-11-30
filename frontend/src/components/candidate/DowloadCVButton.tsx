@@ -42,7 +42,7 @@ export default function DownloadCVButton({
       fileName={`CV_${profileData?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`}
       className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors shadow-sm"
     >
-      {({ loading }: any) =>
+      {({ loading }: { loading: boolean }) =>
         loading ? (
           <>
             <Loader2 size={18} className="animate-spin" />
