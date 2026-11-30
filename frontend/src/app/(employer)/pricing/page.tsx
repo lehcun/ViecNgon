@@ -9,6 +9,7 @@ import { usePackages } from "@/hooks/recruiter/usePackages";
 import { PackageResponse } from "@viecngon/types";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import PricingPackageCard from "@/components/pricing/PricingPackageCard";
+import { API_BASE_URL } from "@/lib/env";
 import { packageKeys } from "@/queries/queryKeys";
 
 export default function EmployerPricingPage() {
@@ -20,17 +21,14 @@ export default function EmployerPricingPage() {
 
   const purchaseMutation = useMutation({
     mutationFn: async (maGoi: string) => {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/campaigns/purchase`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ maGoi }),
-          credentials: "include",
+      const res = await fetch(`${API_BASE_URL}/campaigns/purchase`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({ maGoi }),
+        credentials: "include",
+      });
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));

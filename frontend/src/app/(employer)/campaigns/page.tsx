@@ -12,8 +12,10 @@ import {
   RefreshCcw,
   SlidersHorizontal,
 } from "lucide-react";
-import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
-import { CampaignStatus } from "@viecngon/types";
+import {
+  normalizeCampaignStatus,
+  useCampaigns,
+} from "@/hooks/recruiter/useCampaigns";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import SpotlightBannerModal from "@/components/employer/SpotlightBannerModal";
 import {
@@ -24,44 +26,15 @@ import {
 } from "@/components/ui/StateViews";
 import { formatDateVN, formatVnd } from "@/lib/formatters";
 
-function normalizeCampaignStatus(
-  rawStatus?: string | null,
-  ngayKetThuc?: string | Date | null,
-): CampaignStatus {
-  const key = (rawStatus ?? "").toUpperCase().trim();
-
-  if (key === "CHO_THANH_TOAN" || key === "CHỜ THANH TOÁN") {
-    return "CHO_THANH_TOAN";
-  }
-
-  if (
-    key === "DA_KET_THUC" ||
-    key === "ĐÃ KẾT THÚC" ||
-    key === "HET_HAN" ||
-    key === "HẾT HẠN"
-  ) {
-    return "DA_KET_THUC";
-  }
-
-  if (key === "DANG_CHAY" || key === "ĐANG CHẠY") {
-    if (ngayKetThuc) {
-      const endOfDay = new Date(ngayKetThuc);
-      endOfDay.setHours(23, 59, 59, 999);
-      if (
-        !Number.isNaN(endOfDay.getTime()) &&
-        endOfDay.getTime() < Date.now()
-      ) {
-        return "DA_KET_THUC";
-      }
-    }
-    return "DANG_CHAY";
-  }
-
-  return "DA_KET_THUC";
-}
-
 export default function CampaignsPage() {
-  const { campaigns, isLoading, isError, refetch } = useCampaigns();
+  const {
+    campaigns,
+    activeCampaigns,
+    remainingCredits: totalCredits,
+    isLoading,
+    isError,
+    refetch,
+  } = useCampaigns();
   const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
 
   const normalizedCampaigns = campaigns.map((c) => ({
@@ -69,16 +42,7 @@ export default function CampaignsPage() {
     normalizedStatus: normalizeCampaignStatus(c.trangThai, c.ngayKetThuc),
   }));
 
-  const activeCampaigns = normalizedCampaigns.filter(
-    (c) => c.normalizedStatus === "DANG_CHAY",
-  );
-
   const activeCampaignsCount = activeCampaigns.length;
-
-  const totalCredits = activeCampaigns.reduce(
-    (sum, c) => sum + Math.max(0, Number(c.soLuotConLai) || 0),
-    0,
-  );
 
   return (
     <div className="max-w-7xl mx-auto p-6 md:p-8 space-y-6 pb-10">

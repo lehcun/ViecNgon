@@ -17,10 +17,18 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useLogout } from "@/hooks/auth/useLogout";
+import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
 
 export default function EmployerDashboardDropdown() {
   const { user } = useAuthStore();
   const { mutate: logout } = useLogout({ redirectTo: "/", replace: true });
+  const {
+    remainingCredits,
+    highestActiveCampaign,
+    isLoading: isCreditsLoading,
+  } = useCampaigns({
+    enabled: Boolean(user),
+  });
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -106,17 +114,51 @@ export default function EmployerDashboardDropdown() {
               {displayEmail}
             </p>
 
-            <div className="flex items-start gap-2 bg-primary-light/80 p-2.5 rounded-lg border border-primary-light">
-              <ShieldCheck size={18} className="text-primary shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-semibold text-primary-dark">
-                  Gói Doanh Nghiệp
-                </p>
-                <p className="text-[10px] text-primary mt-0.5">
-                  Đầy đủ quyền hạn đăng tin & tìm kiếm
-                </p>
+            <Link
+              href={remainingCredits > 0 ? "/campaigns" : "/pricing"}
+              onClick={() => setIsOpen(false)}
+              className={`flex items-start gap-2 p-2.5 rounded-lg border transition-colors ${
+                remainingCredits > 0
+                  ? "bg-primary-light/80 border-primary-light hover:bg-primary-light"
+                  : "bg-danger-soft/70 border-danger-border hover:bg-danger-soft"
+              }`}
+            >
+              <ShieldCheck
+                size={18}
+                className={`${remainingCredits > 0 ? "text-primary" : "text-danger-text"} shrink-0 mt-0.5`}
+              />
+              <div className="min-w-0 flex-1">
+                {isCreditsLoading ? (
+                  <div className="space-y-1.5 animate-pulse">
+                    <div className="h-3.5 w-28 bg-surface-subtle rounded" />
+                    <div className="h-3 w-36 bg-surface-muted rounded" />
+                  </div>
+                ) : (
+                  <>
+                    <p
+                      className={`text-xs font-semibold truncate ${
+                        remainingCredits > 0
+                          ? "text-primary-dark"
+                          : "text-danger-text"
+                      }`}
+                    >
+                      {highestActiveCampaign?.tenGoi || "Chưa kích hoạt gói"}
+                    </p>
+                    <p
+                      className={`text-[11px] mt-0.5 font-medium tabular-nums ${
+                        remainingCredits > 0
+                          ? "text-primary"
+                          : "text-danger-text"
+                      }`}
+                    >
+                      {remainingCredits > 0
+                        ? `Còn ${remainingCredits} lượt đăng tin`
+                        : "Hết lượt đăng tin · Mua gói ngay"}
+                    </p>
+                  </>
+                )}
               </div>
-            </div>
+            </Link>
           </div>
 
           <div className="flex flex-col py-2">

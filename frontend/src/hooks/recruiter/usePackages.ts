@@ -1,17 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { PackageResponse } from "@viecngon/types";
+import { API_BASE_URL } from "@/lib/env";
 import { packageKeys } from "@/queries/queryKeys";
 
 export const usePackages = () => {
   const query = useQuery<PackageResponse[]>({
     queryKey: packageKeys.all,
     queryFn: async () => {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/campaigns/packages`,
-        {
-          credentials: "include",
-        },
-      );
+      const res = await fetch(`${API_BASE_URL}/campaigns/packages`, {
+        credentials: "include",
+      });
       if (!res.ok) throw new Error("Lỗi khi tải danh sách gói dịch vụ");
       const data = (await res.json()) as PackageResponse[];
 

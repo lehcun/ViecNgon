@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ChevronDown,
   Building2,
@@ -15,10 +16,14 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useLogout } from "@/hooks/auth/useLogout";
+import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
 
 export default function PublicEmployerDropdown() {
   const { user } = useAuthStore();
   const { mutate: logout } = useLogout({ redirectTo: "/", replace: true });
+  const { remainingCredits, isLoading: isCreditsLoading } = useCampaigns({
+    enabled: Boolean(user && user.role === "NHATUYENDUNG"),
+  });
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -39,10 +44,9 @@ export default function PublicEmployerDropdown() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
-  const displayName = user?.name || "Minh Anh • TalentHub";
-  const displayEmail = user?.email || "minh.anh@talenthub.vn";
+  const displayName = user?.name || "Nhà tuyển dụng";
+  const displayEmail = user?.email || "";
   const avatarLetter = displayName.charAt(0).toUpperCase();
-  const remainingCredits = (user as { soLuotDangTin?: number } | null)?.soLuotDangTin ?? 5;
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -55,12 +59,15 @@ export default function PublicEmployerDropdown() {
           }`}
         onClick={() => setIsOpen(!isOpen)}
       >
-        <div className="w-9 h-9 rounded-full overflow-hidden shrink-0">
+        <div className="relative w-9 h-9 rounded-full overflow-hidden shrink-0">
           {user?.avatar ? (
-            <img
+            <Image
               src={user.avatar}
               alt="Employer Avatar"
-              className="object-cover w-full h-full"
+              fill
+              unoptimized
+              sizes="36px"
+              className="object-cover"
             />
           ) : (
             <div className="w-full h-full bg-primary text-white font-bold flex items-center justify-center text-sm">
@@ -96,9 +103,21 @@ export default function PublicEmployerDropdown() {
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
                 Doanh nghiệp
               </p>
-              <span className="text-xs font-semibold text-primary border border-primary bg-white px-2.5 py-1 rounded-full">
-                {remainingCredits} lượt đăng
-              </span>
+              {isCreditsLoading ? (
+                <span className="h-6 w-24 rounded-full bg-surface-subtle animate-pulse" />
+              ) : (
+                <Link
+                  href={remainingCredits > 0 ? "/campaigns" : "/pricing"}
+                  onClick={() => setIsOpen(false)}
+                  className={`text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors tabular-nums ${
+                    remainingCredits > 0
+                      ? "text-primary border-primary bg-white hover:bg-primary-light"
+                      : "text-danger-text border-danger-border bg-danger-soft hover:bg-danger-light"
+                  }`}
+                >
+                  {remainingCredits} lượt đăng
+                </Link>
+              )}
             </div>
             <p className="font-bold text-slate-900 text-base line-clamp-1 mb-0.5">
               {displayName}

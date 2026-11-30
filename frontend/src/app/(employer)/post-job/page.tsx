@@ -2,10 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { Briefcase, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
 import { useCreateJob } from "@/hooks/job/useCreateJob";
 import { useEmployerProfile } from "@/hooks/recruiter/useEmployerProfile";
+import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
 import { useAllSkill } from "@/hooks/useGetAllSkill";
+import { jobKeys, packageKeys } from "@/queries/queryKeys";
 import { FormBannerError } from "@/components/ui/FormField";
 import PostJobBasicSection from "@/components/employer/post-job/PostJobBasicSection";
 import PostJobSalarySection from "@/components/employer/post-job/PostJobSalarySection";
@@ -13,6 +16,12 @@ import PostJobContentSection from "@/components/employer/post-job/PostJobContent
 import PostJobUpgradeModal from "@/components/employer/post-job/PostJobUpgradeModal";
 
 export default function PostJobPage() {
+  const queryClient = useQueryClient();
+  const {
+    remainingCredits: serverCredits,
+    isLoading: isCreditsLoading,
+  } = useCampaigns();
+
   const {
     formData,
     errors,
@@ -28,7 +37,17 @@ export default function PostJobPage() {
     setFieldValue,
     resetForm,
     closeModal,
-  } = useCreateJob(1);
+  } = useCreateJob(serverCredits, {
+    isCreditsLoading,
+    onJobCreated: () => {
+      void queryClient.invalidateQueries({
+        queryKey: packageKeys.myCampaigns(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: jobKeys.all,
+      });
+    },
+  });
 
   const { data: employerProfile, isLoading: isProfileLoading } =
     useEmployerProfile();
@@ -59,7 +78,7 @@ export default function PostJobPage() {
         >
           <ChevronLeft size={16} /> Quay lại Dashboard
         </Link>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-slate-800">
               Tạo tin tuyển dụng mới
@@ -69,9 +88,23 @@ export default function PostJobPage() {
               ứng viên tiềm năng
             </p>
           </div>
-          <div className="bg-primary-light text-primary font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 border border-primary/20">
-            <Briefcase size={16} /> Lượt đăng tin còn lại: {remainingCredits}
-          </div>
+          {isCreditsLoading ? (
+            <div className="h-9.5 w-48 rounded-lg bg-surface-subtle border border-border-default animate-pulse" />
+          ) : remainingCredits > 0 ? (
+            <Link
+              href="/campaigns"
+              className="bg-primary-light text-primary hover:bg-primary/15 font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 border border-primary/20 transition-colors tabular-nums"
+            >
+              <Briefcase size={16} /> Lượt đăng tin còn lại: {remainingCredits}
+            </Link>
+          ) : (
+            <Link
+              href="/pricing"
+              className="bg-danger-soft text-danger-text hover:bg-danger-light font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 border border-danger-border transition-colors"
+            >
+              <Briefcase size={16} /> Hết lượt đăng tin · Mua gói ngay
+            </Link>
+          )}
         </div>
       </div>
 
@@ -115,7 +148,7 @@ export default function PostJobPage() {
           </button>
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || isCreditsLoading}
             className="px-8 py-3 font-bold text-white bg-primary hover:bg-primary-hover shadow-lg shadow-primary/30 rounded-lg transition-all flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
           >
             {isLoading ? (

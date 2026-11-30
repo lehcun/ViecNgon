@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AlertCircle, Crown } from "lucide-react";
 
 interface PostJobUpgradeModalProps {
@@ -26,12 +27,13 @@ export default function PostJobUpgradeModal({
             tuyển dụng. Nâng cấp gói ngay để tiếp tục tìm kiếm nhân tài.
           </p>
           <div className="flex flex-col gap-3">
-            <button
-              type="button"
+            <Link
+              href="/pricing"
+              onClick={onClose}
               className="w-full py-3 bg-linear-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-bold rounded-lg shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
             >
               <Crown size={18} /> Xem các gói dịch vụ
-            </button>
+            </Link>
             <button
               type="button"
               onClick={onClose}

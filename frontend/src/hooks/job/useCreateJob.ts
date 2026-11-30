@@ -18,12 +18,25 @@ function stripHtmlText(html: string): string {
   return stripHtmlTags(html).replace(/&nbsp;/g, " ").trim();
 }
 
-export function useCreateJob(initialCredits: number = 0) {
+interface UseCreateJobOptions {
+  isCreditsLoading?: boolean;
+  onJobCreated?: () => void;
+}
+
+export function useCreateJob(
+  availableCredits: number = 0,
+  options?: UseCreateJobOptions,
+) {
   const { user } = useAuthStore();
   const router = useRouter();
 
-  const [remainingCredits, setRemainingCredits] =
-    useState<number>(initialCredits);
+  const [syncedCredits, setSyncedCredits] = useState<number>(availableCredits);
+  const [spentCredits, setSpentCredits] = useState<number>(0);
+  if (availableCredits !== syncedCredits) {
+    setSyncedCredits(availableCredits);
+    setSpentCredits(0);
+  }
+  const remainingCredits = Math.max(0, syncedCredits - spentCredits);
   const [showUpgradeModal, setShowUpgradeModal] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
@@ -212,6 +225,11 @@ export function useCreateJob(initialCredits: number = 0) {
       return;
     }
 
+    if (options?.isCreditsLoading) {
+      toast.error("Đang tải số lượt đăng tin, vui lòng thử lại sau giây lát.");
+      return;
+    }
+
     if (remainingCredits <= 0) {
       setShowUpgradeModal(true);
       return;
@@ -274,7 +292,8 @@ export function useCreateJob(initialCredits: number = 0) {
       }
 
       toast.success("Đăng tin tuyển dụng thành công!");
-      setRemainingCredits((prev) => prev - 1);
+      setSpentCredits((prev) => prev + 1);
+      options?.onJobCreated?.();
       resetForm();
 
       router.push("/employer-dashboard");

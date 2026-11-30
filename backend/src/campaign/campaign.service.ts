@@ -73,7 +73,9 @@ export class CampaignService {
     }
 
     const campaigns = await this.prisma.muaQuangCao.findMany({
-      where: { maNTD: hr.maNTD },
+      where: hr.maCongTy
+        ? { nhaTuyenDung: { maCongTy: hr.maCongTy } }
+        : { maNTD: hr.maNTD },
       include: {
         goiQuangCao: {
           select: {

@@ -14,11 +14,22 @@ vi.mock("@/hooks/auth/useLogout", () => ({
   useLogout: () => ({ mutate: logoutMock }),
 }));
 
+vi.mock("@/hooks/recruiter/useCampaigns", () => ({
+  useCampaigns: () => ({
+    remainingCredits: 7,
+    highestActiveCampaign: { tenGoi: "Gói Diamond" },
+    isLoading: false,
+  }),
+}));
+
 describe("EmployerDashboardDropdown", () => {
-  it("mở dropdown menu bằng nút button native và gọi đăng xuất", () => {
+  it("mở dropdown menu bằng nút button native, hiện đúng lượt đăng tin và gọi đăng xuất", () => {
     render(<EmployerDashboardDropdown />);
     const trigger = screen.getByRole("button", { name: /HR Lead/i });
     fireEvent.click(trigger);
+
+    expect(screen.getByText("Gói Diamond")).toBeInTheDocument();
+    expect(screen.getByText("Còn 7 lượt đăng tin")).toBeInTheDocument();
 
     const logoutBtn = screen.getByRole("button", { name: /Đăng xuất/i });
     fireEvent.click(logoutBtn);
