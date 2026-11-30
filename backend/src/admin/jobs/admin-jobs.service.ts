@@ -9,109 +9,21 @@ import { Prisma } from '@prisma/client';
 import type {
   AdminJobActionResponse,
   AdminJobDetailResponse,
-  AdminJobListItem,
   AdminJobStatus,
   AdminJobsListResponse,
   DeleteAdminJobResponse,
 } from '@viecngon/types';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  ADMIN_JOB_LIST_SELECT,
+  buildAdminJobStatusFilter,
+  mapAdminJobListItem,
+  sendAdminJobModerationEmail,
+  truncateAdminJobText,
+} from './admin-jobs.mapper';
 import type { DeleteAdminJobDto } from './dto/delete-admin-job.dto';
 import type { ModerateAdminJobDto } from './dto/moderate-admin-job.dto';
 import type { QueryAdminJobsDto } from './dto/query-admin-jobs.dto';
-
-const PENDING_STATUSES = ['CHO_DUYET', 'Chờ duyệt'];
-const APPROVED_STATUSES = ['DA_DUYET', 'Đang tuyển', 'DANG_TUYEN', 'ACTIVE'];
-const REJECTED_STATUSES = ['TU_CHOI', 'TU_CHUOI', 'Từ chối'];
-const HIDDEN_STATUSES = ['DA_AN', 'Đã ẩn', 'Đã đóng'];
-const EXPIRED_STATUSES = ['HET_HAN', 'Hết hạn'];
-
-const JOB_LIST_SELECT = {
-  maCongViec: true,
-  tenCongViec: true,
-  slug: true,
-  trangThai: true,
-  thanhPho: true,
-  loaiHinh: true,
-  hinhThucLamViec: true,
-  capBac: true,
-  mucLuongToiThieu: true,
-  mucLuongToiDa: true,
-  ngayDang: true,
-  ngayHetHan: true,
-  luotXem: true,
-  nhanQuangCao: true,
-  nhaTuyenDung: {
-    select: {
-      congTy: {
-        select: {
-          maCongTy: true,
-          tenCongTy: true,
-          slug: true,
-          logoUrl: true,
-        },
-      },
-      taiKhoan: {
-        select: {
-          maTaiKhoan: true,
-          tenNguoiDung: true,
-          email: true,
-        },
-      },
-    },
-  },
-  congViecKyNangs: {
-    select: {
-      kyNang: {
-        select: {
-          tenKyNang: true,
-        },
-      },
-    },
-  },
-  _count: {
-    select: {
-      donXinViecs: true,
-    },
-  },
-} satisfies Prisma.CongViecSelect;
-
-interface JobListRow {
-  maCongViec: string;
-  tenCongViec: string;
-  slug: string;
-  trangThai: string;
-  thanhPho: string | null;
-  loaiHinh: string;
-  hinhThucLamViec: string | null;
-  capBac: string | null;
-  mucLuongToiThieu: Prisma.Decimal | number | null;
-  mucLuongToiDa: Prisma.Decimal | number | null;
-  ngayDang: Date;
-  ngayHetHan: Date | null;
-  luotXem: number;
-  nhanQuangCao: string | null;
-  nhaTuyenDung: {
-    congTy: {
-      maCongTy: string;
-      tenCongTy: string;
-      slug: string;
-      logoUrl: string | null;
-    };
-    taiKhoan: {
-      maTaiKhoan: string;
-      tenNguoiDung: string;
-      email: string;
-    };
-  };
-  congViecKyNangs: Array<{
-    kyNang: {
-      tenKyNang: string;
-    };
-  }>;
-  _count: {
-    donXinViecs: number;
-  };
-}
 
 @Injectable()
 export class AdminJobsService {
@@ -121,88 +33,6 @@ export class AdminJobsService {
     private readonly prisma: PrismaService,
     private readonly mailerService: MailerService,
   ) {}
-
-  private truncateText(value: string, maxLength: number): string {
-    if (value.length <= maxLength) return value;
-    return `${value.slice(0, Math.max(0, maxLength - 1))}…`;
-  }
-
-  private normalizeJobStatus(
-    rawStatus: string,
-    ngayHetHan: Date | null,
-  ): AdminJobStatus {
-    const trimmed = (rawStatus || '').trim();
-    if (PENDING_STATUSES.includes(trimmed)) return 'CHO_DUYET';
-    if (REJECTED_STATUSES.includes(trimmed)) return 'TU_CHOI';
-    if (HIDDEN_STATUSES.includes(trimmed)) return 'DA_AN';
-    if (EXPIRED_STATUSES.includes(trimmed)) return 'HET_HAN';
-    if (ngayHetHan && ngayHetHan < new Date()) return 'HET_HAN';
-    if (APPROVED_STATUSES.includes(trimmed)) return 'DA_DUYET';
-    return 'CHO_DUYET';
-  }
-
-  private mapListItem(row: JobListRow): AdminJobListItem {
-    return {
-      maCongViec: row.maCongViec,
-      tenCongViec: row.tenCongViec,
-      slug: row.slug,
-      trangThai: this.normalizeJobStatus(row.trangThai, row.ngayHetHan),
-      thanhPho: row.thanhPho,
-      loaiHinh: row.loaiHinh,
-      hinhThucLamViec: row.hinhThucLamViec,
-      capBac: row.capBac,
-      mucLuongToiThieu:
-        row.mucLuongToiThieu !== null ? Number(row.mucLuongToiThieu) : null,
-      mucLuongToiDa:
-        row.mucLuongToiDa !== null ? Number(row.mucLuongToiDa) : null,
-      ngayDang: row.ngayDang.toISOString(),
-      ngayHetHan: row.ngayHetHan ? row.ngayHetHan.toISOString() : null,
-      luotXem: row.luotXem,
-      applicationsCount: row._count.donXinViecs,
-      nhanQuangCao: row.nhanQuangCao,
-      company: {
-        maCongTy: row.nhaTuyenDung.congTy.maCongTy,
-        tenCongTy: row.nhaTuyenDung.congTy.tenCongTy,
-        slug: row.nhaTuyenDung.congTy.slug,
-        logoUrl: row.nhaTuyenDung.congTy.logoUrl,
-      },
-      recruiter: {
-        maTaiKhoan: row.nhaTuyenDung.taiKhoan.maTaiKhoan,
-        tenNguoiDung: row.nhaTuyenDung.taiKhoan.tenNguoiDung,
-        email: row.nhaTuyenDung.taiKhoan.email,
-      },
-      skills: row.congViecKyNangs.map((item) => item.kyNang.tenKyNang),
-    };
-  }
-
-  private buildStatusFilter(
-    status: AdminJobStatus,
-    now: Date,
-  ): Prisma.CongViecWhereInput {
-    switch (status) {
-      case 'CHO_DUYET':
-        return { trangThai: { in: PENDING_STATUSES } };
-      case 'DA_DUYET':
-        return {
-          trangThai: { in: APPROVED_STATUSES },
-          OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
-        };
-      case 'TU_CHOI':
-        return { trangThai: { in: REJECTED_STATUSES } };
-      case 'DA_AN':
-        return { trangThai: { in: HIDDEN_STATUSES } };
-      case 'HET_HAN':
-        return {
-          OR: [
-            { trangThai: { in: EXPIRED_STATUSES } },
-            {
-              trangThai: { in: APPROVED_STATUSES },
-              ngayHetHan: { lt: now },
-            },
-          ],
-        };
-    }
-  }
 
   async findAll(query: QueryAdminJobsDto): Promise<AdminJobsListResponse> {
     const page = Math.max(1, query.page ?? 1);
@@ -219,31 +49,17 @@ export class AdminJobsService {
     ];
 
     if (query.status && query.status !== 'ALL') {
-      andConditions.push(this.buildStatusFilter(query.status, now));
+      andConditions.push(buildAdminJobStatusFilter(query.status, now));
     }
-
     if (city && city !== 'ALL') {
       andConditions.push({ thanhPho: { contains: city } });
     }
-
     if (keyword) {
       andConditions.push({
         OR: [
           { tenCongViec: { contains: keyword } },
-          {
-            nhaTuyenDung: {
-              congTy: {
-                tenCongTy: { contains: keyword },
-              },
-            },
-          },
-          {
-            nhaTuyenDung: {
-              taiKhoan: {
-                email: { contains: keyword },
-              },
-            },
-          },
+          { nhaTuyenDung: { congTy: { tenCongTy: { contains: keyword } } } },
+          { nhaTuyenDung: { taiKhoan: { email: { contains: keyword } } } },
         ],
       });
     }
@@ -264,31 +80,31 @@ export class AdminJobsService {
     ] = await Promise.all([
       this.prisma.congViec.findMany({
         where,
-        select: JOB_LIST_SELECT,
+        select: ADMIN_JOB_LIST_SELECT,
         orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),
       this.prisma.congViec.count({ where }),
       this.prisma.congViec.count({
-        where: { AND: [where, this.buildStatusFilter('CHO_DUYET', now)] },
+        where: { AND: [where, buildAdminJobStatusFilter('CHO_DUYET', now)] },
       }),
       this.prisma.congViec.count({
-        where: { AND: [where, this.buildStatusFilter('DA_DUYET', now)] },
+        where: { AND: [where, buildAdminJobStatusFilter('DA_DUYET', now)] },
       }),
       this.prisma.congViec.count({
-        where: { AND: [where, this.buildStatusFilter('TU_CHOI', now)] },
+        where: { AND: [where, buildAdminJobStatusFilter('TU_CHOI', now)] },
       }),
       this.prisma.congViec.count({
-        where: { AND: [where, this.buildStatusFilter('DA_AN', now)] },
+        where: { AND: [where, buildAdminJobStatusFilter('DA_AN', now)] },
       }),
       this.prisma.congViec.count({
-        where: { AND: [where, this.buildStatusFilter('HET_HAN', now)] },
+        where: { AND: [where, buildAdminJobStatusFilter('HET_HAN', now)] },
       }),
     ]);
 
     return {
-      items: rows.map((row) => this.mapListItem(row)),
+      items: rows.map((row) => mapAdminJobListItem(row)),
       pagination: {
         page,
         limit,
@@ -310,17 +126,12 @@ export class AdminJobsService {
     const job = await this.prisma.congViec.findFirst({
       where: { maCongViec: id, deletedAt: null },
       select: {
-        ...JOB_LIST_SELECT,
+        ...ADMIN_JOB_LIST_SELECT,
         moTa: true,
         yeuCauCongViec: true,
         phucLoi: true,
         yeuCauKinhNghiem: true,
-        chiNhanh: {
-          select: {
-            thanhPho: true,
-            diaChi: true,
-          },
-        },
+        chiNhanh: { select: { thanhPho: true, diaChi: true } },
       },
     });
 
@@ -329,16 +140,13 @@ export class AdminJobsService {
     }
 
     return {
-      ...this.mapListItem(job),
+      ...mapAdminJobListItem(job),
       moTa: job.moTa,
       yeuCauCongViec: job.yeuCauCongViec,
       phucLoi: job.phucLoi,
       yeuCauKinhNghiem: job.yeuCauKinhNghiem,
       branch: job.chiNhanh
-        ? {
-            thanhPho: job.chiNhanh.thanhPho,
-            diaChi: job.chiNhanh.diaChi,
-          }
+        ? { thanhPho: job.chiNhanh.thanhPho, diaChi: job.chiNhanh.diaChi }
         : null,
     };
   }
@@ -348,7 +156,6 @@ export class AdminJobsService {
     dto: ModerateAdminJobDto,
   ): Promise<AdminJobActionResponse> {
     const reasonText = dto.reason?.trim() || '';
-
     if (dto.action === 'REJECT' && !reasonText) {
       throw new BadRequestException(
         'Vui lòng nhập lý do từ chối để Nhà tuyển dụng biết cách chỉnh sửa tin.',
@@ -363,14 +170,9 @@ export class AdminJobsService {
           tenCongViec: true,
           trangThai: true,
           ngayHetHan: true,
-          nhaTuyenDung: {
-            select: {
-              maTaiKhoan: true,
-            },
-          },
+          nhaTuyenDung: { select: { maTaiKhoan: true } },
         },
       });
-
       if (!target) {
         throw new NotFoundException('Không tìm thấy tin tuyển dụng.');
       }
@@ -395,7 +197,7 @@ export class AdminJobsService {
       const updated = await tx.congViec.update({
         where: { maCongViec: id },
         data: { trangThai: nextStatus },
-        select: JOB_LIST_SELECT,
+        select: ADMIN_JOB_LIST_SELECT,
       });
 
       const notificationTitle =
@@ -417,16 +219,17 @@ export class AdminJobsService {
       await tx.thongBao.create({
         data: {
           maTaiKhoan: target.nhaTuyenDung.maTaiKhoan,
-          tieuDe: this.truncateText(notificationTitle, 255),
+          tieuDe: truncateAdminJobText(notificationTitle, 255),
           noiDung: notificationContent,
           trangThai: 'CHUA_DOC',
         },
       });
-
       return updated;
     });
 
-    await this.sendModerationEmail(
+    await sendAdminJobModerationEmail(
+      this.mailerService,
+      this.logger,
       updatedJob.nhaTuyenDung.taiKhoan.email,
       updatedJob.nhaTuyenDung.taiKhoan.tenNguoiDung,
       updatedJob.tenCongViec,
@@ -441,10 +244,7 @@ export class AdminJobsService {
           ? `Đã từ chối tin "${updatedJob.tenCongViec}".`
           : `Đã ẩn tin "${updatedJob.tenCongViec}".`;
 
-    return {
-      message: actionMessage,
-      job: this.mapListItem(updatedJob),
-    };
+    return { message: actionMessage, job: mapAdminJobListItem(updatedJob) };
   }
 
   async softDelete(
@@ -459,30 +259,22 @@ export class AdminJobsService {
         select: {
           maCongViec: true,
           tenCongViec: true,
-          nhaTuyenDung: {
-            select: {
-              maTaiKhoan: true,
-            },
-          },
+          nhaTuyenDung: { select: { maTaiKhoan: true } },
         },
       });
-
       if (!target) {
         throw new NotFoundException('Không tìm thấy tin tuyển dụng.');
       }
 
       await tx.congViec.update({
         where: { maCongViec: id },
-        data: {
-          trangThai: 'DA_AN',
-          deletedAt: new Date(),
-        },
+        data: { trangThai: 'DA_AN', deletedAt: new Date() },
       });
 
       await tx.thongBao.create({
         data: {
           maTaiKhoan: target.nhaTuyenDung.maTaiKhoan,
-          tieuDe: this.truncateText(
+          tieuDe: truncateAdminJobText(
             `Tin tuyển dụng đã bị gỡ khỏi hệ thống: ${target.tenCongViec}`,
             255,
           ),
@@ -492,7 +284,6 @@ export class AdminJobsService {
           trangThai: 'CHUA_DOC',
         },
       });
-
       return target;
     });
 
@@ -500,62 +291,5 @@ export class AdminJobsService {
       message: `Đã xóa tin tuyển dụng "${deletedJob.tenCongViec}".`,
       deletedId: deletedJob.maCongViec,
     };
-  }
-
-  private async sendModerationEmail(
-    email: string,
-    displayName: string,
-    jobTitle: string,
-    action: 'APPROVE' | 'REJECT' | 'HIDE',
-    reason: string,
-  ): Promise<void> {
-    if (!process.env.MAIL_HOST || !process.env.MAIL_USER) {
-      return;
-    }
-
-    const safeName = displayName || email;
-    const isApproved = action === 'APPROVE';
-    const subject = isApproved
-      ? `[ViecNgon] Tin tuyển dụng đã được duyệt: ${jobTitle}`
-      : action === 'REJECT'
-        ? `[ViecNgon] Tin tuyển dụng cần chỉnh sửa: ${jobTitle}`
-        : `[ViecNgon] Thông báo ẩn tin tuyển dụng: ${jobTitle}`;
-
-    const reasonHtml =
-      !isApproved && reason
-        ? `<p style="margin:12px 0;padding:12px 16px;background:#fef2f2;border-left:4px solid #dc2626;color:#991b1b;border-radius:6px;"><strong>Lý do:</strong> ${reason}</p>`
-        : '';
-
-    const html = `
-      <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#111827;line-height:1.6;">
-        <h2 style="color:${isApproved ? '#059669' : '#dc2626'};margin-bottom:12px;">
-          ${isApproved ? 'Tin tuyển dụng đã được phê duyệt' : action === 'REJECT' ? 'Tin tuyển dụng bị từ chối' : 'Tin tuyển dụng đã bị ẩn'}
-        </h2>
-        <p>Xin chào <strong>${safeName}</strong>,</p>
-        <p>
-          ${
-            isApproved
-              ? `Tin tuyển dụng <strong>${jobTitle}</strong> đã vượt qua kiểm duyệt và đang hiển thị công khai trên ViecNgon.`
-              : `Tin tuyển dụng <strong>${jobTitle}</strong> đã được Quản trị viên cập nhật trạng thái kiểm duyệt.`
-          }
-        </p>
-        ${reasonHtml}
-        <p style="font-size:13px;color:#6b7280;margin-top:20px;">
-          Trân trọng,<br/>Đội ngũ kiểm duyệt ViecNgon
-        </p>
-      </div>
-    `;
-
-    try {
-      await this.mailerService.sendMail({
-        to: email,
-        subject,
-        html,
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Không thể gửi email kiểm duyệt tin cho ${email}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
   }
 }

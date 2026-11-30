@@ -1,0 +1,137 @@
+import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { JobDetailResponse, JobWithRelations } from '@viecngon/types';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
+import { JobSortBy, SearchJobsDto } from './dto/search-jobs.dto';
+import { buildPublicJobsWhere } from './job-public-where.helper';
+import { formatJobData } from './job.mapper';
+
+export async function getPublicJobs(
+  prisma: PrismaService,
+  filters: SearchJobsDto | GetJobsFilterDto,
+) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const limit = Math.max(1, Number((filters as SearchJobsDto).limit) || 10);
+  const skip = (page - 1) * limit;
+  const sortBy = (filters as SearchJobsDto).sortBy ?? JobSortBy.NEWEST;
+  const whereCondition = buildPublicJobsWhere(filters, new Date());
+
+  let orderBy: Prisma.CongViecOrderByWithRelationInput[] = [
+    { doUuTien: 'desc' },
+    { lastRefreshedAt: 'desc' },
+    { ngayDang: 'desc' },
+  ];
+  if (sortBy === JobSortBy.SALARY_DESC) {
+    orderBy = [
+      { doUuTien: 'desc' },
+      { mucLuongToiDa: 'desc' },
+      { ngayDang: 'desc' },
+    ];
+  } else if (sortBy === JobSortBy.MOST_VIEWED) {
+    orderBy = [{ doUuTien: 'desc' }, { luotXem: 'desc' }, { ngayDang: 'desc' }];
+  }
+
+  const [jobs, total] = await Promise.all([
+    prisma.congViec.findMany({
+      where: whereCondition,
+      skip,
+      take: limit,
+      orderBy,
+      include: {
+        nhaTuyenDung: { include: { congTy: true } },
+        chiNhanh: true,
+        congViecKyNangs: { include: { kyNang: true } },
+      },
+    }),
+    prisma.congViec.count({ where: whereCondition }),
+  ]);
+
+  const totalPages = Math.ceil(total / limit) || 1;
+  return {
+    data: jobs.map((job) => formatJobData(job as unknown as JobWithRelations)),
+    meta: { total, page, limit, totalPages },
+    total,
+    page,
+    totalPages,
+  };
+}
+
+export async function getPublicJobDetail(
+  prisma: PrismaService,
+  slugOrId: string,
+  userId?: string,
+): Promise<JobDetailResponse> {
+  const job = await prisma.congViec.findFirst({
+    where: { OR: [{ slug: slugOrId }, { maCongViec: slugOrId }] },
+    include: {
+      nhaTuyenDung: { include: { congTy: true } },
+      congViecKyNangs: { include: { kyNang: true } },
+      chiNhanh: true,
+    },
+  });
+  if (!job) throw new NotFoundException('Không tìm thấy tin tuyển dụng này');
+
+  await prisma.congViec.update({
+    where: { maCongViec: job.maCongViec },
+    data: { luotXem: { increment: 1 } },
+  });
+  job.luotXem += 1;
+
+  let applicationInfo: { isApplied: boolean; status?: string | null } = {
+    isApplied: false,
+    status: null,
+  };
+  if (userId) {
+    const candidate = await prisma.ungVien.findUnique({
+      where: { maTaiKhoan: userId },
+      select: { maUngVien: true },
+    });
+    if (candidate) {
+      const applied = await prisma.donXinViec.findFirst({
+        where: { maCongViec: job.maCongViec, maUngVien: candidate.maUngVien },
+        select: { trangThai: true },
+      });
+      if (applied) {
+        applicationInfo = { isApplied: true, status: applied.trangThai };
+      }
+    }
+  }
+  return formatJobData(job, applicationInfo);
+}
+
+export async function getPublicRelatedJobs(
+  prisma: PrismaService,
+  slugOrId: string,
+): Promise<JobDetailResponse[]> {
+  const job = await prisma.congViec.findFirst({
+    where: { OR: [{ slug: slugOrId }, { maCongViec: slugOrId }] },
+    include: { nhaTuyenDung: true, congViecKyNangs: true },
+  });
+  if (!job) return [];
+
+  const skillIds = job.congViecKyNangs.map((k) => k.maKyNang);
+  const relatedJobs = await prisma.congViec.findMany({
+    where: {
+      maCongViec: { not: job.maCongViec },
+      trangThai: { in: ['DA_DUYET', 'Đang tuyển'] },
+      OR: [
+        { nhaTuyenDung: { maCongTy: job.nhaTuyenDung.maCongTy } },
+        ...(skillIds.length > 0
+          ? [{ congViecKyNangs: { some: { maKyNang: { in: skillIds } } } }]
+          : []),
+        ...(job.thanhPho ? [{ thanhPho: job.thanhPho }] : []),
+      ],
+    },
+    take: 4,
+    orderBy: { ngayDang: 'desc' },
+    include: {
+      nhaTuyenDung: { include: { congTy: true } },
+      chiNhanh: true,
+      congViecKyNangs: { include: { kyNang: true } },
+    },
+  });
+  return relatedJobs.map((j) =>
+    formatJobData(j as unknown as JobWithRelations),
+  );
+}

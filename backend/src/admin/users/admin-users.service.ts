@@ -9,75 +9,21 @@ import { Prisma } from '@prisma/client';
 import type {
   AdminUserActionResponse,
   AdminUserDetailResponse,
-  AdminUserListItem,
-  AdminUserProvider,
-  AdminUserRole,
-  AdminUserStatus,
   AdminUsersListResponse,
   DeleteAdminUserResponse,
 } from '@viecngon/types';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  COMPANY_ROLE_LABELS,
+  mapAdminUserListItem,
+  sendAdminUserStatusEmail,
+  truncateAdminUserText,
+  USER_LIST_SELECT,
+} from './admin-users.mapper';
 import type { DeleteUserDto } from './dto/delete-user.dto';
 import type { QueryAdminUsersDto } from './dto/query-admin-users.dto';
 import type { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import type { UpdateUserStatusDto } from './dto/update-user-status.dto';
-
-const USER_LIST_SELECT = {
-  maTaiKhoan: true,
-  email: true,
-  tenNguoiDung: true,
-  sdt: true,
-  provider: true,
-  vaiTro: true,
-  trangThai: true,
-  ngayTao: true,
-  ngayCapNhat: true,
-  ungVien: {
-    select: {
-      avatarUrl: true,
-    },
-  },
-  nhaTuyenDung: {
-    select: {
-      vaiTroTrongCongTy: true,
-      congTy: {
-        select: {
-          tenCongTy: true,
-          slug: true,
-          logoUrl: true,
-        },
-      },
-    },
-  },
-} satisfies Prisma.TaiKhoanSelect;
-
-interface UserListRow {
-  maTaiKhoan: string;
-  email: string;
-  tenNguoiDung: string;
-  sdt: string | null;
-  provider: string;
-  vaiTro: string;
-  trangThai: string;
-  ngayTao: Date;
-  ngayCapNhat: Date;
-  ungVien: {
-    avatarUrl: string | null;
-  } | null;
-  nhaTuyenDung: {
-    vaiTroTrongCongTy: string;
-    congTy: {
-      tenCongTy: string;
-      slug: string;
-      logoUrl: string | null;
-    };
-  } | null;
-}
-
-const COMPANY_ROLE_LABELS: Record<'OWNER' | 'RECRUITER', string> = {
-  OWNER: 'Quản trị viên công ty (Owner)',
-  RECRUITER: 'Chuyên viên tuyển dụng (HR)',
-};
 
 @Injectable()
 export class AdminUsersService {
@@ -88,57 +34,6 @@ export class AdminUsersService {
     private readonly mailerService: MailerService,
   ) {}
 
-  private truncateText(value: string, maxLength: number): string {
-    if (value.length <= maxLength) return value;
-    return `${value.slice(0, Math.max(0, maxLength - 1))}…`;
-  }
-
-  private normalizeRole(role: string): AdminUserRole {
-    if (role === 'ADMIN' || role === 'NHATUYENDUNG' || role === 'UNGVIEN') {
-      return role;
-    }
-    return 'UNGVIEN';
-  }
-
-  private normalizeStatus(status: string): AdminUserStatus {
-    if (
-      status === 'HOATDONG' ||
-      status === 'KHOA' ||
-      status === 'CHUAKICHHOAT'
-    ) {
-      return status;
-    }
-    return 'CHUAKICHHOAT';
-  }
-
-  private normalizeProvider(provider: string): AdminUserProvider {
-    return provider === 'GOOGLE' ? 'GOOGLE' : 'LOCAL';
-  }
-
-  private mapListItem(row: UserListRow): AdminUserListItem {
-    return {
-      maTaiKhoan: row.maTaiKhoan,
-      email: row.email,
-      tenNguoiDung: row.tenNguoiDung,
-      sdt: row.sdt,
-      provider: this.normalizeProvider(row.provider),
-      vaiTro: this.normalizeRole(row.vaiTro),
-      trangThai: this.normalizeStatus(row.trangThai),
-      ngayTao: row.ngayTao.toISOString(),
-      ngayCapNhat: row.ngayCapNhat.toISOString(),
-      avatarUrl:
-        row.ungVien?.avatarUrl ?? row.nhaTuyenDung?.congTy?.logoUrl ?? null,
-      companyName: row.nhaTuyenDung?.congTy?.tenCongTy ?? null,
-      companySlug: row.nhaTuyenDung?.congTy?.slug ?? null,
-      companyRole:
-        row.nhaTuyenDung?.vaiTroTrongCongTy === 'OWNER'
-          ? 'OWNER'
-          : row.nhaTuyenDung
-            ? 'RECRUITER'
-            : null,
-    };
-  }
-
   async findAll(query: QueryAdminUsersDto): Promise<AdminUsersListResponse> {
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(50, Math.max(1, query.limit ?? 12));
@@ -146,37 +41,23 @@ export class AdminUsersService {
     const sortOrder = query.sortOrder ?? 'desc';
     const keyword = query.q?.trim();
 
-    const where: Prisma.TaiKhoanWhereInput = {
-      deletedAt: null,
-    };
-
-    if (query.role && query.role !== 'ALL') {
-      where.vaiTro = query.role;
-    }
-
+    const where: Prisma.TaiKhoanWhereInput = { deletedAt: null };
+    if (query.role && query.role !== 'ALL') where.vaiTro = query.role;
     if (query.status && query.status !== 'ALL') {
       where.trangThai =
         query.status === 'CHUAKICHHOAT'
           ? { in: ['CHUAKICHHOAT', 'CHODUYET'] }
           : query.status;
     }
-
     if (query.provider && query.provider !== 'ALL') {
       where.provider = query.provider;
     }
-
     if (keyword) {
       where.OR = [
         { email: { contains: keyword } },
         { tenNguoiDung: { contains: keyword } },
         { sdt: { contains: keyword } },
-        {
-          nhaTuyenDung: {
-            congTy: {
-              tenCongTy: { contains: keyword },
-            },
-          },
-        },
+        { nhaTuyenDung: { congTy: { tenCongTy: { contains: keyword } } } },
       ];
     }
 
@@ -225,7 +106,7 @@ export class AdminUsersService {
     ]);
 
     return {
-      items: rows.map((row) => this.mapListItem(row)),
+      items: rows.map((row) => mapAdminUserListItem(row)),
       pagination: {
         page,
         limit,
@@ -287,11 +168,7 @@ export class AdminUsersService {
                 quyMo: true,
               },
             },
-            _count: {
-              select: {
-                congViecs: true,
-              },
-            },
+            _count: { select: { congViecs: true } },
           },
         },
         thongBaos: {
@@ -311,10 +188,8 @@ export class AdminUsersService {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
     }
 
-    const base = this.mapListItem(account);
-
     return {
-      ...base,
+      ...mapAdminUserListItem(account),
       candidateProfile: account.ungVien
         ? {
             maUngVien: account.ungVien.maUngVien,
@@ -378,11 +253,9 @@ export class AdminUsersService {
           trangThai: true,
         },
       });
-
       if (!target) {
         throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
       }
-
       if (target.trangThai === dto.trangThai) {
         throw new BadRequestException(
           dto.trangThai === 'KHOA'
@@ -391,14 +264,9 @@ export class AdminUsersService {
         );
       }
 
-      // Bảo vệ tài khoản ADMIN hoạt động cuối cùng
       if (target.vaiTro === 'ADMIN' && dto.trangThai === 'KHOA') {
         const activeAdmins = await tx.taiKhoan.count({
-          where: {
-            vaiTro: 'ADMIN',
-            trangThai: 'HOATDONG',
-            deletedAt: null,
-          },
+          where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
         });
         if (activeAdmins <= 1) {
           throw new BadRequestException(
@@ -438,16 +306,17 @@ export class AdminUsersService {
       await tx.thongBao.create({
         data: {
           maTaiKhoan: targetId,
-          tieuDe: this.truncateText(title, 255),
+          tieuDe: truncateAdminUserText(title, 255),
           noiDung: content,
           trangThai: 'CHUA_DOC',
         },
       });
-
       return updated;
     });
 
-    await this.sendStatusNotificationEmail(
+    await sendAdminUserStatusEmail(
+      this.mailerService,
+      this.logger,
       updatedUser.email,
       updatedUser.tenNguoiDung,
       dto.trangThai,
@@ -459,7 +328,7 @@ export class AdminUsersService {
         dto.trangThai === 'KHOA'
           ? `Đã khóa tài khoản ${updatedUser.email}.`
           : `Đã kích hoạt tài khoản ${updatedUser.email}.`,
-      user: this.mapListItem(updatedUser),
+      user: mapAdminUserListItem(updatedUser),
     };
   }
 
@@ -486,26 +355,19 @@ export class AdminUsersService {
             select: {
               maNTD: true,
               vaiTroTrongCongTy: true,
-              congTy: {
-                select: {
-                  tenCongTy: true,
-                },
-              },
+              congTy: { select: { tenCongTy: true } },
             },
           },
         },
       });
-
       if (!target) {
         throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
       }
-
       if (target.vaiTro !== 'NHATUYENDUNG' || !target.nhaTuyenDung) {
         throw new BadRequestException(
           'Chỉ được phép đổi chức vụ trong công ty (Owner / HR) cho tài khoản Nhà tuyển dụng. Không thể thay đổi vai trò hệ thống của Ứng viên hoặc Quản trị viên.',
         );
       }
-
       if (target.nhaTuyenDung.vaiTroTrongCongTy === dto.vaiTroTrongCongTy) {
         throw new BadRequestException(
           `Nhà tuyển dụng này hiện đã giữ chức vụ ${COMPANY_ROLE_LABELS[dto.vaiTroTrongCongTy]}.`,
@@ -522,11 +384,12 @@ export class AdminUsersService {
         select: USER_LIST_SELECT,
       });
 
-      const companyLabel = target.nhaTuyenDung.congTy?.tenCongTy || 'doanh nghiệp';
+      const companyLabel =
+        target.nhaTuyenDung.congTy?.tenCongTy || 'doanh nghiệp';
       await tx.thongBao.create({
         data: {
           maTaiKhoan: targetId,
-          tieuDe: this.truncateText(
+          tieuDe: truncateAdminUserText(
             `Chức vụ tại ${companyLabel} đã được cập nhật thành ${COMPANY_ROLE_LABELS[dto.vaiTroTrongCongTy]}`,
             255,
           ),
@@ -534,13 +397,12 @@ export class AdminUsersService {
           trangThai: 'CHUA_DOC',
         },
       });
-
       return updated;
     });
 
     return {
       message: `Đã cập nhật chức vụ của ${updatedUser.email} thành ${COMPANY_ROLE_LABELS[dto.vaiTroTrongCongTy]}.`,
-      user: this.mapListItem(updatedUser),
+      user: mapAdminUserListItem(updatedUser),
     };
   }
 
@@ -565,18 +427,13 @@ export class AdminUsersService {
           trangThai: true,
         },
       });
-
       if (!target) {
         throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
       }
 
       if (target.vaiTro === 'ADMIN' && target.trangThai === 'HOATDONG') {
         const activeAdmins = await tx.taiKhoan.count({
-          where: {
-            vaiTro: 'ADMIN',
-            trangThai: 'HOATDONG',
-            deletedAt: null,
-          },
+          where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
         });
         if (activeAdmins <= 1) {
           throw new BadRequestException(
@@ -588,12 +445,8 @@ export class AdminUsersService {
       const now = new Date();
       await tx.taiKhoan.update({
         where: { maTaiKhoan: targetId },
-        data: {
-          trangThai: 'KHOA',
-          deletedAt: now,
-        },
+        data: { trangThai: 'KHOA', deletedAt: now },
       });
-
       await tx.passwordResetToken.updateMany({
         where: { maTaiKhoan: targetId, usedAt: null },
         data: { usedAt: now },
@@ -603,7 +456,7 @@ export class AdminUsersService {
       await tx.thongBao.create({
         data: {
           maTaiKhoan: targetId,
-          tieuDe: this.truncateText(
+          tieuDe: truncateAdminUserText(
             'Tài khoản của bạn đã bị xóa khỏi hệ thống bởi Quản trị viên',
             255,
           ),
@@ -613,7 +466,6 @@ export class AdminUsersService {
           trangThai: 'CHUA_DOC',
         },
       });
-
       return target;
     });
 
@@ -621,59 +473,5 @@ export class AdminUsersService {
       message: `Đã xóa tài khoản ${deletedAccount.email} khỏi hệ thống.`,
       deletedId: deletedAccount.maTaiKhoan,
     };
-  }
-
-  private async sendStatusNotificationEmail(
-    email: string,
-    displayName: string,
-    status: 'HOATDONG' | 'KHOA',
-    reason?: string,
-  ): Promise<void> {
-    if (!process.env.MAIL_HOST || !process.env.MAIL_USER) {
-      return;
-    }
-
-    const safeName = displayName || email;
-    const isLocked = status === 'KHOA';
-    const subject = isLocked
-      ? '[ViecNgon] Thông báo tạm khóa tài khoản'
-      : '[ViecNgon] Tài khoản của bạn đã được kích hoạt';
-
-    const reasonHtml =
-      isLocked && reason?.trim()
-        ? `<p style="margin:12px 0;padding:12px 16px;background:#fef2f2;border-left:4px solid #dc2626;color:#991b1b;border-radius:6px;"><strong>Lý do:</strong> ${reason.trim()}</p>`
-        : '';
-
-    const html = `
-      <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#111827;line-height:1.6;">
-        <h2 style="color:${isLocked ? '#dc2626' : '#059669'};margin-bottom:12px;">
-          ${isLocked ? 'Tài khoản của bạn đã bị tạm khóa' : 'Tài khoản của bạn đã sẵn sàng hoạt động'}
-        </h2>
-        <p>Xin chào <strong>${safeName}</strong>,</p>
-        <p>
-          ${
-            isLocked
-              ? 'Quản trị viên ViecNgon vừa tạm khóa tài khoản của bạn do vi phạm chính sách sử dụng hệ thống.'
-              : 'Quản trị viên ViecNgon đã kích hoạt tài khoản của bạn. Bạn có thể đăng nhập và sử dụng đầy đủ các tính năng trên hệ thống.'
-          }
-        </p>
-        ${reasonHtml}
-        <p style="font-size:13px;color:#6b7280;margin-top:20px;">
-          Nếu bạn có thắc mắc, vui lòng liên hệ đội ngũ hỗ trợ ViecNgon.
-        </p>
-      </div>
-    `;
-
-    try {
-      await this.mailerService.sendMail({
-        to: email,
-        subject,
-        html,
-      });
-    } catch (error) {
-      this.logger.warn(
-        `Không thể gửi email thông báo trạng thái cho ${email}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
   }
 }
