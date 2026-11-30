@@ -74,19 +74,23 @@ export default function PortfolioCvCarousel3D() {
           return (
             <div
               key={tpl.id}
-              onClick={() => {
-                if (isLeft) handlePrev();
-                if (isRight) handleNext();
-              }}
               style={{ transform: transformStyle }}
               className={`absolute w-[270px] sm:w-[340px] transition-all duration-500 ease-out ${
                 isCenter
                   ? "z-30 opacity-100"
                   : isVisible
-                    ? "z-20 opacity-70 hover:opacity-95 cursor-pointer"
+                    ? "z-20 opacity-70 hover:opacity-95"
                     : "z-0 opacity-0 pointer-events-none"
               }`}
             >
+              {(isLeft || isRight) && (
+                <button
+                  type="button"
+                  aria-label={isLeft ? "Xem mẫu CV trước" : "Xem mẫu CV tiếp theo"}
+                  onClick={isLeft ? handlePrev : handleNext}
+                  className="absolute inset-0 z-20 cursor-pointer bg-transparent rounded-xl"
+                />
+              )}
               <div
                 className={`rounded-xl overflow-hidden transition-shadow duration-500 ${
                   isCenter

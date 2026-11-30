@@ -112,11 +112,11 @@ export function useUpdateAdminUserStatus() {
       ),
     onSuccess: (data, variables) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
+      void queryClient.invalidateQueries({
         queryKey: adminUserKeys.detail(variables.userId),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.metrics(),
       });
     },
@@ -145,11 +145,11 @@ export function useUpdateAdminUserRole() {
       ),
     onSuccess: (data, variables) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
+      void queryClient.invalidateQueries({
         queryKey: adminUserKeys.detail(variables.userId),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.metrics(),
       });
     },
@@ -178,11 +178,11 @@ export function useDeleteAdminUser() {
       ),
     onSuccess: (data, variables) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
+      void queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
       queryClient.removeQueries({
         queryKey: adminUserKeys.detail(variables.userId),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.metrics(),
       });
     },

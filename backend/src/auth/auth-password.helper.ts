@@ -68,63 +68,65 @@ export async function requestPasswordReset(
     },
   });
 
-  if (
-    !account ||
-    account.deletedAt ||
-    account.trangThai === 'KHOA' ||
-    account.trangThai === 'CHUAKICHHOAT' ||
-    account.vaiTro === 'ADMIN'
-  ) {
-    return genericResponse;
-  }
+  const canReset =
+    account !== null &&
+    !account.deletedAt &&
+    account.trangThai !== 'KHOA' &&
+    account.trangThai !== 'CHUAKICHHOAT' &&
+    account.vaiTro !== 'ADMIN';
 
-  const frontendUrl = getFrontendBaseUrl();
-  const isEmployer =
-    account.vaiTro === 'NHATUYENDUNG' || dto.portal === 'employer';
-  const displayName = account.tenNguoiDung || account.email;
+  if (canReset) {
+    const frontendUrl = getFrontendBaseUrl();
+    const isEmployer =
+      account.vaiTro === 'NHATUYENDUNG' || dto.portal === 'employer';
+    const displayName = account.tenNguoiDung || account.email;
 
-  if (account.provider === 'GOOGLE' && !account.matKhau) {
-    const loginUrl = `${frontendUrl}${account.vaiTro === 'NHATUYENDUNG' ? '/employer/login' : '/login'}`;
-    try {
-      await mailerService.sendMail({
-        to: account.email,
-        subject: '[ViecNgon] Hướng dẫn đăng nhập tài khoản Google',
-        html: buildGoogleReminderEmailHtml({ displayName, loginUrl }),
+    if (account.provider === 'GOOGLE' && !account.matKhau) {
+      const loginUrl = `${frontendUrl}${account.vaiTro === 'NHATUYENDUNG' ? '/employer/login' : '/login'}`;
+      try {
+        await mailerService.sendMail({
+          to: account.email,
+          subject: '[ViecNgon] Hướng dẫn đăng nhập tài khoản Google',
+          html: buildGoogleReminderEmailHtml({ displayName, loginUrl }),
+        });
+      } catch (error) {
+        logger.error('Không thể gửi email nhắc đăng nhập Google', error);
+      }
+    } else {
+      const rawToken = randomBytes(32).toString('hex');
+      const tokenHash = hashResetToken(rawToken);
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.passwordResetToken.updateMany({
+          where: { maTaiKhoan: account.maTaiKhoan, usedAt: null },
+          data: { usedAt: new Date() },
+        });
+        await tx.passwordResetToken.create({
+          data: { tokenHash, expiresAt, maTaiKhoan: account.maTaiKhoan },
+        });
       });
-    } catch (error) {
-      logger.error('Không thể gửi email nhắc đăng nhập Google', error);
+
+      const resetPath =
+        account.vaiTro === 'NHATUYENDUNG'
+          ? '/employer/reset-password'
+          : '/reset-password';
+      const resetUrl = `${frontendUrl}${resetPath}?token=${encodeURIComponent(rawToken)}`;
+
+      try {
+        await mailerService.sendMail({
+          to: account.email,
+          subject: '[ViecNgon] Đặt lại mật khẩu tài khoản',
+          html: buildResetPasswordEmailHtml({
+            displayName,
+            resetUrl,
+            isEmployer,
+          }),
+        });
+      } catch (error) {
+        logger.error('Không thể gửi email đặt lại mật khẩu', error);
+      }
     }
-    return genericResponse;
-  }
-
-  const rawToken = randomBytes(32).toString('hex');
-  const tokenHash = hashResetToken(rawToken);
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-
-  await prisma.$transaction(async (tx) => {
-    await tx.passwordResetToken.updateMany({
-      where: { maTaiKhoan: account.maTaiKhoan, usedAt: null },
-      data: { usedAt: new Date() },
-    });
-    await tx.passwordResetToken.create({
-      data: { tokenHash, expiresAt, maTaiKhoan: account.maTaiKhoan },
-    });
-  });
-
-  const resetPath =
-    account.vaiTro === 'NHATUYENDUNG'
-      ? '/employer/reset-password'
-      : '/reset-password';
-  const resetUrl = `${frontendUrl}${resetPath}?token=${encodeURIComponent(rawToken)}`;
-
-  try {
-    await mailerService.sendMail({
-      to: account.email,
-      subject: '[ViecNgon] Đặt lại mật khẩu tài khoản',
-      html: buildResetPasswordEmailHtml({ displayName, resetUrl, isEmployer }),
-    });
-  } catch (error) {
-    logger.error('Không thể gửi email đặt lại mật khẩu', error);
   }
 
   return genericResponse;

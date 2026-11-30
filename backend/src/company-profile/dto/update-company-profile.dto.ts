@@ -46,12 +46,14 @@ export class CompanySectionImagesDto implements CompanySectionImages {
 
 function parseNullableCoordinate({ value }: TransformFnParams): unknown {
   if (value === '' || value === null || value === undefined) return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : Number.NaN;
+  }
   if (typeof value === 'string') {
     const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : NaN;
+    return Number.isFinite(parsed) ? parsed : Number.NaN;
   }
-  return NaN;
+  return Number.NaN;
 }
 
 export class UpsertCompanyBranchDto implements UpsertCompanyBranchPayload {

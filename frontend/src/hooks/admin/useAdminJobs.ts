@@ -109,11 +109,11 @@ export function useModerateAdminJob() {
       ),
     onSuccess: (data, variables) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminJobKeys.all });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({ queryKey: adminJobKeys.all });
+      void queryClient.invalidateQueries({
         queryKey: adminJobKeys.detail(variables.jobId),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.metrics(),
       });
     },
@@ -144,11 +144,11 @@ export function useDeleteAdminJob() {
       ),
     onSuccess: (data, variables) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminJobKeys.all });
+      void queryClient.invalidateQueries({ queryKey: adminJobKeys.all });
       queryClient.removeQueries({
         queryKey: adminJobKeys.detail(variables.jobId),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.metrics(),
       });
     },

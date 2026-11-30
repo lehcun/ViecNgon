@@ -108,8 +108,8 @@ export function useCreateAdminPackage() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
-      queryClient.invalidateQueries({ queryKey: packageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: packageKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể tạo gói dịch vụ mới.");
@@ -136,8 +136,8 @@ export function useUpdateAdminPackage() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
-      queryClient.invalidateQueries({ queryKey: packageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: packageKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể cập nhật gói dịch vụ.");
@@ -164,8 +164,8 @@ export function useToggleAdminPackageStatus() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
-      queryClient.invalidateQueries({ queryKey: packageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: packageKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể cập nhật trạng thái gói.");
@@ -199,16 +199,16 @@ export function useConfirmAdminTransaction() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminPackageKeys.transactions(),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.metrics(),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.recentTransactions(),
       });
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: adminDashboardKeys.revenueBreakdown(),
       });
     },

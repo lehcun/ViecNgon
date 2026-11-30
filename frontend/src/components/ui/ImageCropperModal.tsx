@@ -177,14 +177,17 @@ export function ImageCropperModal({
       aria-modal="true"
       aria-label={title}
       className="fixed inset-0 z-120 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
-      onClick={() => {
-        if (!busy) onClose();
-      }}
     >
-      <div
-        className="w-full max-w-md rounded-2xl bg-surface-card border border-border-default shadow-2xl overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <button
+        type="button"
+        aria-label="Đóng cửa sổ nền"
+        tabIndex={-1}
+        onClick={() => {
+          if (!busy) onClose();
+        }}
+        className="fixed inset-0 bg-transparent cursor-default"
+      />
+      <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface-card border border-border-default shadow-2xl overflow-hidden flex flex-col">
         {/* Header modal */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-border-default">
           <div className="flex items-center gap-2 min-w-0">

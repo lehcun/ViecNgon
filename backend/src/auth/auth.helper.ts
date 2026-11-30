@@ -1,6 +1,6 @@
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
-import { createHash } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 
 export interface GoogleJwtPayload {
   sub: string;
@@ -40,7 +40,7 @@ export function buildCompanySlug(companyName: string): string {
     .trim()
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
-  const suffix = `${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 89)}`;
+  const suffix = `${Date.now().toString().slice(-4)}${randomInt(10, 99)}`;
   return `${(base || 'cong-ty').slice(0, 185)}-${suffix}`;
 }
 
@@ -49,10 +49,11 @@ export function hashResetToken(rawToken: string): string {
 }
 
 export function getFrontendBaseUrl(): string {
-  return (process.env.FRONTEND_URL || 'http://localhost:3000').replace(
-    /\/+$/,
-    '',
-  );
+  let url = process.env.FRONTEND_URL || 'http://localhost:3000';
+  while (url.endsWith('/')) {
+    url = url.slice(0, -1);
+  }
+  return url;
 }
 
 export async function fetchGoogleUserInfo(

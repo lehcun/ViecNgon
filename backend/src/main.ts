@@ -6,12 +6,20 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { createFieldValidationException } from './common/exceptions/field-validation.exception';
 
+function stripTrailingSlashes(url: string): string {
+  let result = url;
+  while (result.endsWith('/')) {
+    result = result.slice(0, -1);
+  }
+  return result;
+}
+
 function buildCorsOrigins(): string[] {
   const isProd = process.env.NODE_ENV === 'production';
   const rawEnvOrigins = [process.env.CORS_ORIGINS, process.env.FRONTEND_URL]
     .filter((val): val is string => Boolean(val && val.trim()))
     .flatMap((val) => val.split(','))
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .map((origin) => stripTrailingSlashes(origin.trim()))
     .filter(Boolean);
 
   const devOrigins = isProd

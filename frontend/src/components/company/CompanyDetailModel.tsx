@@ -332,20 +332,23 @@ export default function CompanyDetailModel() {
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setLightboxImage(null)}
         >
+          <button
+            type="button"
+            aria-label="Đóng ảnh nền"
+            tabIndex={-1}
+            onClick={() => setLightboxImage(null)}
+            className="fixed inset-0 bg-transparent cursor-default"
+          />
           <button
             type="button"
             aria-label="Đóng ảnh"
             onClick={() => setLightboxImage(null)}
-            className="absolute top-5 right-5 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors"
+            className="absolute z-20 top-5 right-5 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors"
           >
             <X size={20} />
           </button>
-          <div
-            className="relative max-w-4xl w-full aspect-video rounded-2xl overflow-hidden bg-slate-900"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="relative z-10 max-w-4xl w-full aspect-video rounded-2xl overflow-hidden bg-slate-900">
             <Image
               src={lightboxImage}
               alt="Xem ảnh công ty"

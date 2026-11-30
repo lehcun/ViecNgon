@@ -134,16 +134,19 @@ export function formatCleanCvFileName(
   candidateName?: string | null,
   templateName?: string | null,
 ): string {
-  const toAsciiSlug = (input: string): string =>
-    input
+  const toAsciiSlug = (input: string): string => {
+    let normalized = input
       .trim()
       .replace(/đ/g, "d")
       .replace(/Đ/g, "D")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-zA-Z0-9]+/g, "_")
-      .replace(/_+/g, "_")
-      .replace(/^_+|_+$/g, "");
+      .replace(/_+/g, "_");
+    while (normalized.startsWith("_")) normalized = normalized.slice(1);
+    while (normalized.endsWith("_")) normalized = normalized.slice(0, -1);
+    return normalized;
+  };
 
   const nameSlug = candidateName ? toAsciiSlug(candidateName) : "Ung_Vien";
   const tplSlug = templateName ? toAsciiSlug(templateName) : "";

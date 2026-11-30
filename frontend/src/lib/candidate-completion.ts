@@ -20,11 +20,19 @@ export interface ProfileCompletionSuggestion {
 
 function stripHtmlText(raw?: string | null): string {
   if (!raw) return "";
-  return raw
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  let result = "";
+  let inTag = false;
+  for (const ch of raw) {
+    if (ch === "<") {
+      inTag = true;
+      result += " ";
+    } else if (ch === ">") {
+      inTag = false;
+    } else if (!inTag) {
+      result += ch;
+    }
+  }
+  return result.replaceAll("&nbsp;", " ").replace(/\s+/g, " ").trim();
 }
 
 export function calculateProfileCompletion(

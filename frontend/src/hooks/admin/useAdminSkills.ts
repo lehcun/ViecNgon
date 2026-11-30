@@ -88,8 +88,8 @@ export function useCreateAdminSkill() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["skills"] });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể thêm kỹ năng mới.");
@@ -116,8 +116,8 @@ export function useUpdateAdminSkill() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["skills"] });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể đổi tên kỹ năng.");
@@ -144,8 +144,8 @@ export function useMergeAdminSkill() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["skills"] });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể gộp kỹ năng.");
@@ -165,8 +165,8 @@ export function useDeleteAdminSkill() {
       ),
     onSuccess: (data) => {
       toast.success(data.message);
-      queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["skills"] });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể xóa kỹ năng.");

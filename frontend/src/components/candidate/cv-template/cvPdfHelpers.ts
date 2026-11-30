@@ -92,18 +92,33 @@ export function formatCvDob(dateValue: Date | string | null | undefined): string
   return `${day}/${month}/${d.getFullYear()}`;
 }
 
+function removeHtmlTagsLinear(input: string): string {
+  let result = "";
+  let inTag = false;
+  for (const ch of input) {
+    if (ch === "<") {
+      inTag = true;
+    } else if (ch === ">") {
+      inTag = false;
+    } else if (!inTag) {
+      result += ch;
+    }
+  }
+  return result;
+}
+
 export function stripHtmlToPlain(html?: string | null): string {
   if (!html) return "";
-  return html
+  const withBreaks = html
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/p>/gi, "\n")
     .replace(/<\/li>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
+    .replace(/<li[^>]*>/gi, "• ");
+  return removeHtmlTagsLinear(withBreaks)
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

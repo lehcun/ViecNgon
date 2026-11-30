@@ -29,14 +29,15 @@ export function sanitizeCvFileName(rawName?: string): string {
   }
 
   const withoutExt = decoded.replace(/\.pdf$/i, '');
-  const ascii = withoutExt
+  let ascii = withoutExt
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/_+/g, '_');
+  while (ascii.startsWith('_')) ascii = ascii.slice(1);
+  while (ascii.endsWith('_')) ascii = ascii.slice(0, -1);
 
   const safeBase = (ascii || 'CV_ViecNgon').slice(0, 120);
   return `${safeBase}.pdf`;

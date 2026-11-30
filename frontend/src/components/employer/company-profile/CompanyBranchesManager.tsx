@@ -154,9 +154,8 @@ export function CompanyBranchesManager({
               return (
                 <div
                   key={branch.localKey}
-                  onClick={() => onSelectBranch(branch.localKey)}
                   className={cn(
-                    "rounded-xl border p-4 space-y-3 transition-colors cursor-pointer",
+                    "rounded-xl border p-4 space-y-3 transition-colors",
                     isSelected
                       ? "bg-primary-light/35 border-primary shadow-2xs"
                       : "bg-surface-page border-border-default hover:border-border-strong",
@@ -164,9 +163,13 @@ export function CompanyBranchesManager({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
+                      <button
+                        type="button"
+                        onClick={() => onSelectBranch(branch.localKey)}
+                        className="text-xs font-bold text-text-primary hover:text-primary uppercase tracking-wider cursor-pointer"
+                      >
                         Chi nhánh #{idx + 1}
-                      </span>
+                      </button>
                       {isHeadquarters ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-light text-primary border border-primary-subtle">
                           <Building size={11} />
@@ -232,10 +235,11 @@ export function CompanyBranchesManager({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-text-secondary mb-1">
+                      <label htmlFor={`branch-city-${branch.localKey}`} className="block text-xs font-semibold text-text-secondary mb-1">
                         Thành phố <span className="text-danger">*</span>
                       </label>
                       <select
+                        id={`branch-city-${branch.localKey}`}
                         value={branch.thanhPho}
                         onFocus={() => onSelectBranch(branch.localKey)}
                         onChange={(e) => {
@@ -243,75 +247,59 @@ export function CompanyBranchesManager({
                           const defaults = CITY_DEFAULT_COORDS[city];
                           onUpdateBranch(branch.localKey, {
                             thanhPho: city,
-                            ...(defaults && !branch.viDo && !branch.kinhDo
-                              ? {
-                                  viDo: String(defaults.lat),
-                                  kinhDo: String(defaults.lng),
-                                }
-                              : {}),
+                            ...(defaults && !branch.viDo && !branch.kinhDo ? { viDo: String(defaults.lat), kinhDo: String(defaults.lng) } : {}),
                           });
                         }}
                         className="w-full px-3 py-2 border border-border-default rounded-lg text-sm bg-surface-card text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                       >
                         {buildCityOptions(branch.thanhPho).map((city) => (
-                          <option key={city} value={city}>
-                            {city}
-                          </option>
+                          <option key={city} value={city}>{city}</option>
                         ))}
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-text-secondary mb-1">
+                      <label htmlFor={`branch-address-${branch.localKey}`} className="block text-xs font-semibold text-text-secondary mb-1">
                         Địa chỉ chi tiết <span className="text-danger">*</span>
                       </label>
                       <input
+                        id={`branch-address-${branch.localKey}`}
                         type="text"
                         value={branch.diaChi}
                         onFocus={() => onSelectBranch(branch.localKey)}
-                        onChange={(e) =>
-                          onUpdateBranch(branch.localKey, {
-                            diaChi: e.target.value,
-                          })
-                        }
+                        onChange={(e) => onUpdateBranch(branch.localKey, { diaChi: e.target.value })}
                         placeholder="VD: Số 8 Hoàng Văn Thái, Quận 7..."
                         className="w-full px-3 py-2 border border-border-default rounded-lg text-sm bg-surface-card text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-text-secondary mb-1">
+                      <label htmlFor={`branch-lat-${branch.localKey}`} className="block text-xs font-semibold text-text-secondary mb-1">
                         Vĩ độ (Latitude)
                       </label>
                       <input
+                        id={`branch-lat-${branch.localKey}`}
                         type="number"
                         step="any"
                         value={branch.viDo}
                         onFocus={() => onSelectBranch(branch.localKey)}
-                        onChange={(e) =>
-                          onUpdateBranch(branch.localKey, {
-                            viDo: e.target.value,
-                          })
-                        }
+                        onChange={(e) => onUpdateBranch(branch.localKey, { viDo: e.target.value })}
                         placeholder="VD: 10.7295"
                         className="w-full px-3 py-2 border border-border-default rounded-lg text-sm bg-surface-card text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-text-secondary mb-1">
+                      <label htmlFor={`branch-lng-${branch.localKey}`} className="block text-xs font-semibold text-text-secondary mb-1">
                         Kinh độ (Longitude)
                       </label>
                       <input
+                        id={`branch-lng-${branch.localKey}`}
                         type="number"
                         step="any"
                         value={branch.kinhDo}
                         onFocus={() => onSelectBranch(branch.localKey)}
-                        onChange={(e) =>
-                          onUpdateBranch(branch.localKey, {
-                            kinhDo: e.target.value,
-                          })
-                        }
+                        onChange={(e) => onUpdateBranch(branch.localKey, { kinhDo: e.target.value })}
                         placeholder="VD: 106.7218"
                         className="w-full px-3 py-2 border border-border-default rounded-lg text-sm bg-surface-card text-text-primary tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                       />

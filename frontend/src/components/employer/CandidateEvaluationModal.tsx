@@ -229,29 +229,33 @@ export default function CandidateEvaluationModal({
           </div>
 
           {/* Tùy chọn chia sẻ ứng viên */}
-          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-border-default bg-surface-page cursor-pointer hover:border-primary/40 transition-colors">
+          <div className="flex items-start gap-3 p-3.5 rounded-xl border border-border-default bg-surface-page hover:border-primary/40 transition-colors">
             <input
+              id="share-candidate-evaluation"
               type="checkbox"
               checked={chiaSeUngVien}
               onChange={(e) => setChiaSeUngVien(e.target.checked)}
-              className="mt-0.5 rounded border-border-strong text-primary focus:ring-primary"
+              className="mt-0.5 rounded border-border-strong text-primary focus:ring-primary cursor-pointer"
             />
             <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-text-primary">
+              <label
+                htmlFor="share-candidate-evaluation"
+                className="flex items-center gap-1.5 text-xs font-bold text-text-primary cursor-pointer"
+              >
                 {chiaSeUngVien ? (
                   <Eye size={14} className="text-info-text" />
                 ) : (
                   <Lock size={14} className="text-text-muted" />
                 )}
                 <span>Chia sẻ nhận xét này cho ứng viên xem</span>
-              </div>
+              </label>
               <p className="text-xs text-text-muted">
                 {chiaSeUngVien
                   ? "Ứng viên sẽ thấy điểm tổng và nhận xét góp ý trong trang việc làm đã ứng tuyển."
                   : "Giữ ở chế độ nội bộ, chỉ Nhà tuyển dụng trong công ty xem được."}
               </p>
             </div>
-          </label>
+          </div>
 
           {errorMsg && (
             <p className="text-xs font-medium text-danger-text bg-danger-soft border border-danger-border rounded-lg px-3.5 py-2">

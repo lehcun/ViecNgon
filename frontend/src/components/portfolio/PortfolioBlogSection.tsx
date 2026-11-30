@@ -64,17 +64,10 @@ export default function PortfolioBlogSection() {
 
         {/* Featured Editorial Card */}
         <Reveal index={1}>
-          <article
+          <button
+            type="button"
             onClick={() => setSelectedPost(featuredPost)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setSelectedPost(featuredPost);
-              }
-            }}
-            className="group cursor-pointer rounded-2xl bg-slate-900/85 border border-white/10 hover:border-primary/50 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10 transition-all duration-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+            className="group w-full text-left cursor-pointer rounded-2xl bg-slate-900/85 border border-white/10 hover:border-primary/50 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10 transition-all duration-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12"
           >
             <div className="lg:col-span-5 p-6 sm:p-8 bg-linear-to-br from-primary-active via-primary to-ai text-white flex flex-col justify-between gap-6">
               <div className="flex items-center justify-between gap-2">
@@ -136,24 +129,17 @@ export default function PortfolioBlogSection() {
                 />
               </div>
             </div>
-          </article>
+          </button>
         </Reveal>
 
         {/* 3 Secondary Blog Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {secondaryPosts.map((post, idx) => (
             <Reveal key={post.id} index={idx} className="h-full">
-              <article
+              <button
+                type="button"
                 onClick={() => setSelectedPost(post)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedPost(post);
-                  }
-                }}
-                className="group h-full cursor-pointer p-6 rounded-2xl bg-slate-900/80 border border-white/10 hover:border-primary/50 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10 transition-all duration-200 flex flex-col justify-between gap-5"
+                className="group w-full text-left h-full cursor-pointer p-6 rounded-2xl bg-slate-900/80 border border-white/10 hover:border-primary/50 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/10 transition-all duration-200 flex flex-col justify-between gap-5"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 text-xs">
@@ -180,7 +166,7 @@ export default function PortfolioBlogSection() {
                     className="group-hover:translate-x-1 transition-transform"
                   />
                 </div>
-              </article>
+              </button>
             </Reveal>
           ))}
         </div>
@@ -193,12 +179,17 @@ export default function PortfolioBlogSection() {
           aria-modal="true"
           aria-labelledby="portfolio-blog-modal-title"
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setSelectedPost(null)}
         >
+          <button
+            type="button"
+            aria-label="Đóng bài viết nền"
+            tabIndex={-1}
+            onClick={() => setSelectedPost(null)}
+            className="fixed inset-0 bg-transparent cursor-default"
+          />
           <div
             data-lenis-prevent
-            onClick={(e) => e.stopPropagation()}
-            className="emp-step-enter bg-slate-900 text-slate-100 rounded-2xl border border-white/15 shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto"
+            className="relative z-10 emp-step-enter bg-slate-900 text-slate-100 rounded-2xl border border-white/15 shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto"
           >
             <div className="sticky top-0 z-10 px-6 py-4 bg-slate-900/95 backdrop-blur-xs border-b border-white/10 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-xs">
