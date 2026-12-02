@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import LogoViecNgon from "@/components/LogoViecNgon";
+import LoginLockoutBanner, {
+  useLoginLockout,
+} from "@/components/auth/LoginLockoutBanner";
 import { useLogin } from "@/hooks/auth/useLogin";
 import { useAuthStore } from "@/store/authStore";
 import {
@@ -24,7 +27,7 @@ import {
   getInputClassName,
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
-import { validateEmail, validatePassword } from "@/lib/validation";
+import { parseApiError, validateEmail, validatePassword } from "@/lib/validation";
 
 interface AdminLoginValues {
   email: string;
@@ -44,6 +47,14 @@ export default function AdminLoginForm() {
 
   const { login, isPending } = useLogin();
   const { clearAuth } = useAuthStore();
+  const {
+    lockoutSeconds,
+    lockoutMessage,
+    isLocked,
+    formattedCountdown,
+    handleLockoutError,
+    clearLockout,
+  } = useLoginLockout();
 
   const {
     errors,
@@ -69,6 +80,7 @@ export default function AdminLoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLocked) return;
 
     if (!validateAll(values)) {
       return;
@@ -90,9 +102,18 @@ export default function AdminLoginForm() {
         return;
       }
 
+      clearLockout();
       toast.success("Đăng nhập Quản trị viên thành công!");
       router.replace(callbackUrl);
     } catch (err) {
+      if (handleLockoutError(err)) {
+        const { message } = parseApiError(
+          err,
+          "Cổng đăng nhập đang tạm khóa.",
+        );
+        toast.error(message);
+        return;
+      }
       const applied = applyServerError(err, {
         fallbackMessage:
           "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin!",
@@ -119,6 +140,11 @@ export default function AdminLoginForm() {
         </p>
       </div>
 
+      <LoginLockoutBanner
+        secondsLeft={lockoutSeconds}
+        message={lockoutMessage}
+        tone="dark"
+      />
       <FormBannerError message={formError} tone="dark" className="mb-5" />
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -194,7 +220,7 @@ export default function AdminLoginForm() {
 
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isPending || isLocked}
           className="w-full h-11 mt-2 px-4 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white font-semibold text-sm rounded-xl shadow-lg shadow-primary/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
         >
           {isPending ? (
@@ -202,6 +228,8 @@ export default function AdminLoginForm() {
               <Loader2 size={16} className="animate-spin" />
               <span>Đang xác thực quyền...</span>
             </>
+          ) : isLocked ? (
+            <span>Tạm khóa ({formattedCountdown})</span>
           ) : (
             <>
               <ShieldCheck size={16} />

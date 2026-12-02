@@ -23,6 +23,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 export interface JwtPayload {
@@ -125,7 +126,7 @@ export class AuthController {
     return { message: 'Đăng xuất thành công' };
   }
 
-  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @Throttle({ default: { limit: 10, ttl: 300_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(
@@ -139,23 +140,31 @@ export class AuthController {
     return { message: 'Đăng nhập thành công', user, access_token };
   }
 
-  // Đăng ký cho Ứng viên (Public)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  // Đăng ký cho Ứng viên (Public - yêu cầu xác nhận email, chống spam 3 lượt/15 phút/IP)
+  @Throttle({ default: { limit: 3, ttl: 900_000 } })
   @Post('register/candidate')
-  async registerCandidate(
-    @Body() dto: RegisterCandidateDto,
-    @Res({ passthrough: true }) res: express.Response,
-  ) {
-    const { access_token, user } =
-      await this.authService.registerCandidate(dto);
-
-    res.cookie('access_token', access_token, getAuthCookieOptions());
-
-    return { message: 'Đăng ký tài khoản thành công', user };
+  async registerCandidate(@Body() dto: RegisterCandidateDto) {
+    return await this.authService.registerCandidate(dto);
   }
 
-  // Đăng ký cho HR (Public - Admin-Managed Onboarding)
+  // Xác nhận email bằng token gửi qua hộp thư
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return await this.authService.verifyEmail(dto);
+  }
+
+  // Gửi lại email xác nhận cho tài khoản chưa kích hoạt
+  @Throttle({ default: { limit: 3, ttl: 900_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('resend-verification')
+  async resendVerification(@Body() dto: ResendVerificationDto) {
+    return await this.authService.resendVerificationEmail(dto);
+  }
+
+  // Đăng ký cho HR (Public - Admin-Managed Onboarding, chống spam 3 lượt/15 phút/IP)
+  @Throttle({ default: { limit: 3, ttl: 900_000 } })
   @Post('register/employer')
   async registerEmployer(
     @Body() dto: RegisterEmployerDto,

@@ -71,4 +71,9 @@ export class RegisterEmployerDto {
   @IsOptional()
   @IsString()
   maCongTy?: string; // Dùng cho luồng nội bộ nếu cần liên kết công ty có sẵn
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  websiteTrap?: string;
 }

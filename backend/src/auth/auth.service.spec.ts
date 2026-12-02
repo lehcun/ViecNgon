@@ -1,7 +1,12 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { createPrismaMock } from 'src/test/prisma-mock.util';
 import { AuthService } from './auth.service';
@@ -19,7 +24,14 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prisma },
-        { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
+        {
+          provide: JwtService,
+          useValue: {
+            sign: jest.fn(),
+            signAsync: jest.fn().mockResolvedValue('mock-jwt-token'),
+            verify: jest.fn(),
+          },
+        },
         { provide: MailerService, useValue: mailerService },
       ],
     }).compile();
@@ -197,5 +209,265 @@ describe('AuthService', () => {
         newPassword: 'NewPassword123!',
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('registerCandidate chặn honeypot và domain email rác', async () => {
+    await expect(
+      service.registerCandidate({
+        name: 'Bot User',
+        email: 'bot@gmail.com',
+        password: 'Password123!',
+        websiteTrap: 'http://spam.example',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.registerCandidate({
+        name: 'Temp User',
+        email: 'abc@10minutemail.com',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(prisma.taiKhoan.create).not.toHaveBeenCalled();
+  });
+
+  it('registerCandidate tạo tài khoản CHUAKICHHOAT và gửi link xác nhận email', async () => {
+    prisma.taiKhoan.findUnique.mockResolvedValue(null);
+    prisma.taiKhoan.create.mockResolvedValue({
+      maTaiKhoan: 'tk-new',
+      email: 'candidate@gmail.com',
+      tenNguoiDung: 'Nguyễn Văn A',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'CHUAKICHHOAT',
+    });
+    prisma.ungVien.create.mockResolvedValue({ maUngVien: 'uv-new' });
+    prisma.emailVerificationToken.updateMany.mockResolvedValue({ count: 0 });
+    prisma.emailVerificationToken.create.mockResolvedValue({
+      maToken: 'vt-1',
+    });
+
+    const res = await service.registerCandidate({
+      name: 'Nguyễn Văn A',
+      email: '  Candidate@gmail.com ',
+      password: 'Password123!',
+    });
+
+    expect(res.requiresEmailVerification).toBe(true);
+    expect(res.email).toBe('candidate@gmail.com');
+    expect(res.cooldownSeconds).toBe(60);
+    expect(prisma.emailVerificationToken.create).toHaveBeenCalledTimes(1);
+    expect(mailerService.sendMail).toHaveBeenCalledTimes(1);
+    expect(mailerService.sendMail.mock.calls[0][0].html).toContain(
+      '/verify-email?token=',
+    );
+  });
+
+  it('registerCandidate trả code EMAIL_NOT_VERIFIED nếu email đã đăng ký nhưng chưa xác nhận', async () => {
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-unverified',
+      email: 'unverified@gmail.com',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'CHUAKICHHOAT',
+      deletedAt: null,
+    });
+
+    try {
+      await service.registerCandidate({
+        name: 'Nguyễn Văn A',
+        email: 'unverified@gmail.com',
+        password: 'Password123!',
+      });
+      fail('Expected BadRequestException');
+    } catch (err) {
+      expect(err).toBeInstanceOf(BadRequestException);
+      const response = (err as BadRequestException).getResponse() as Record<
+        string,
+        unknown
+      >;
+      expect(response.code).toBe('EMAIL_NOT_VERIFIED');
+    }
+  });
+
+  it('verifyEmail kích hoạt tài khoản hợp lệ và chặn token đã hết hạn', async () => {
+    prisma.emailVerificationToken.findUnique.mockResolvedValue({
+      maToken: 'vt-ok',
+      maTaiKhoan: 'tk-new',
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      taiKhoan: {
+        maTaiKhoan: 'tk-new',
+        email: 'candidate@gmail.com',
+        vaiTro: 'UNGVIEN',
+        trangThai: 'CHUAKICHHOAT',
+        deletedAt: null,
+      },
+    });
+    prisma.emailVerificationToken.updateMany.mockResolvedValue({ count: 1 });
+    prisma.taiKhoan.update.mockResolvedValue({ maTaiKhoan: 'tk-new' });
+
+    const ok = await service.verifyEmail({ token: 'valid-raw-token' });
+    expect(ok.email).toBe('candidate@gmail.com');
+    expect(prisma.taiKhoan.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { maTaiKhoan: 'tk-new' },
+        data: expect.objectContaining({ trangThai: 'HOATDONG' }),
+      }),
+    );
+
+    prisma.emailVerificationToken.findUnique.mockResolvedValue({
+      maToken: 'vt-exp',
+      maTaiKhoan: 'tk-new',
+      usedAt: null,
+      expiresAt: new Date(Date.now() - 1000),
+      taiKhoan: {
+        maTaiKhoan: 'tk-new',
+        email: 'candidate@gmail.com',
+        vaiTro: 'UNGVIEN',
+        trangThai: 'CHUAKICHHOAT',
+        deletedAt: null,
+      },
+    });
+
+    await expect(
+      service.verifyEmail({ token: 'expired-token' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('resendVerificationEmail chặn khi đang trong cooldown 60 giây', async () => {
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-new',
+      email: 'candidate@gmail.com',
+      tenNguoiDung: 'Nguyễn Văn A',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'CHUAKICHHOAT',
+      deletedAt: null,
+    });
+    prisma.emailVerificationToken.findFirst.mockResolvedValue({
+      createdAt: new Date(Date.now() - 15 * 1000),
+    });
+
+    await expect(
+      service.resendVerificationEmail({ email: 'candidate@gmail.com' }),
+    ).rejects.toThrow(HttpException);
+    expect(mailerService.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('login cảnh báo số lần thử còn lại ở lần sai thứ 3 và thứ 4', async () => {
+    const hashed = await bcrypt.hash('CorrectPass123!', 10);
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-1',
+      email: 'user@viecngon.vn',
+      tenNguoiDung: 'User 1',
+      matKhau: hashed,
+      provider: 'LOCAL',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      failedLoginAttempts: 2,
+      lockedUntil: null,
+      deletedAt: null,
+    });
+    prisma.taiKhoan.update.mockResolvedValue({ maTaiKhoan: 'tk-1' });
+
+    try {
+      await service.login({
+        email: 'user@viecngon.vn',
+        password: 'WrongPassword1!',
+      });
+      fail('Expected UnauthorizedException');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UnauthorizedException);
+      const res = (err as UnauthorizedException).getResponse() as {
+        fieldErrors?: Record<string, string>;
+      };
+      expect(res.fieldErrors?.password).toContain('còn 2 lần thử');
+    }
+    expect(prisma.taiKhoan.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { failedLoginAttempts: 3, lockedUntil: null },
+      }),
+    );
+  });
+
+  it('login khóa tạm 15 phút ở lần sai thứ 5 và chặn ngay khi đang bị khóa', async () => {
+    const hashed = await bcrypt.hash('CorrectPass123!', 10);
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-1',
+      email: 'user@viecngon.vn',
+      tenNguoiDung: 'User 1',
+      matKhau: hashed,
+      provider: 'LOCAL',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      failedLoginAttempts: 4,
+      lockedUntil: null,
+      deletedAt: null,
+    });
+    prisma.taiKhoan.update.mockResolvedValue({ maTaiKhoan: 'tk-1' });
+
+    try {
+      await service.login({
+        email: 'user@viecngon.vn',
+        password: 'WrongPassword1!',
+      });
+      fail('Expected HttpException 429');
+    } catch (err) {
+      expect(err).toBeInstanceOf(HttpException);
+      const res = (err as HttpException).getResponse() as {
+        code?: string;
+        retryAfterSeconds?: number;
+      };
+      expect((err as HttpException).getStatus()).toBe(429);
+      expect(res.code).toBe('ACCOUNT_LOCKED');
+      expect(res.retryAfterSeconds).toBe(900);
+    }
+
+    // Khi đã có lockedUntil > now -> chặn ngay lập tức (không update DB lần nữa)
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-1',
+      email: 'user@viecngon.vn',
+      tenNguoiDung: 'User 1',
+      matKhau: hashed,
+      provider: 'LOCAL',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      failedLoginAttempts: 5,
+      lockedUntil: new Date(Date.now() + 10 * 60 * 1000),
+      deletedAt: null,
+    });
+    await expect(
+      service.login({
+        email: 'user@viecngon.vn',
+        password: 'CorrectPass123!',
+      }),
+    ).rejects.toThrow(HttpException);
+    expect(prisma.taiKhoan.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('login đúng sau các lần sai sẽ reset failedLoginAttempts và lockedUntil về 0/null', async () => {
+    const hashed = await bcrypt.hash('CorrectPass123!', 10);
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-1',
+      email: 'user@viecngon.vn',
+      tenNguoiDung: 'User 1',
+      matKhau: hashed,
+      provider: 'LOCAL',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      failedLoginAttempts: 3,
+      lockedUntil: null,
+      deletedAt: null,
+    });
+    prisma.taiKhoan.update.mockResolvedValue({ maTaiKhoan: 'tk-1' });
+
+    const res = await service.login({
+      email: 'user@viecngon.vn',
+      password: 'CorrectPass123!',
+    });
+    expect(res.access_token).toBe('mock-jwt-token');
+    expect(prisma.taiKhoan.update).toHaveBeenCalledWith({
+      where: { maTaiKhoan: 'tk-1' },
+      data: { failedLoginAttempts: 0, lockedUntil: null },
+    });
   });
 });

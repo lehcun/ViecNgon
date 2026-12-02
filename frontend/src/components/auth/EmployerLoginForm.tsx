@@ -7,6 +7,9 @@ import toast from "react-hot-toast";
 import { useLogin } from "@/hooks/auth/useLogin";
 import { useLogout } from "@/hooks/auth/useLogout";
 import { useRouter } from "next/navigation";
+import LoginLockoutBanner, {
+  useLoginLockout,
+} from "@/components/auth/LoginLockoutBanner";
 import { Button } from "@/components/ui/Button";
 import {
   FieldError,
@@ -16,7 +19,7 @@ import {
   getInputClassName,
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
-import { validateEmail, validatePassword } from "@/lib/validation";
+import { parseApiError, validateEmail, validatePassword } from "@/lib/validation";
 
 interface EmployerLoginValues {
   email: string;
@@ -33,6 +36,14 @@ export default function EmployerLoginForm() {
   const router = useRouter();
   const { login, isPending } = useLogin();
   const { mutate: silentLogout } = useLogout({ redirectTo: false });
+  const {
+    lockoutSeconds,
+    lockoutMessage,
+    isLocked,
+    formattedCountdown,
+    handleLockoutError,
+    clearLockout,
+  } = useLoginLockout();
 
   const {
     errors,
@@ -58,6 +69,7 @@ export default function EmployerLoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLocked) return;
 
     if (!validateAll(values)) {
       return;
@@ -87,9 +99,18 @@ export default function EmployerLoginForm() {
         return;
       }
 
+      clearLockout();
       toast.success("Đăng nhập Nhà tuyển dụng thành công!");
       router.push("/employer-dashboard");
     } catch (err) {
+      if (handleLockoutError(err)) {
+        const { message } = parseApiError(
+          err,
+          "Tài khoản đang tạm khóa đăng nhập.",
+        );
+        toast.error(message);
+        return;
+      }
       applyServerError(err, { fallbackMessage: "Đăng nhập thất bại." });
     }
   };
@@ -106,6 +127,11 @@ export default function EmployerLoginForm() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <LoginLockoutBanner
+          secondsLeft={lockoutSeconds}
+          message={lockoutMessage}
+          forgotPasswordHref="/employer/forgot-password"
+        />
         <FormBannerError message={formError} />
 
         <div>
@@ -183,11 +209,14 @@ export default function EmployerLoginForm() {
         <Button
           type="submit"
           size="lg"
+          disabled={isLocked}
           isLoading={isPending}
           loadingText="Đang xác thực..."
           className="w-full mt-2"
         >
-          Đăng nhập hệ thống
+          {isLocked
+            ? `Tạm khóa (${formattedCountdown})`
+            : "Đăng nhập hệ thống"}
         </Button>
 
         <p className="text-center text-sm text-text-secondary pt-2">

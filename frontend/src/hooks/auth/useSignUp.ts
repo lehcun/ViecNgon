@@ -1,12 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
-import { RegisterResponse, SignupPayload, User } from "@viecngon/types";
+import type {
+  RegisterCandidateResponse,
+  SignupPayload,
+  User,
+} from "@viecngon/types";
 import { useAuthStore } from "@/store/authStore";
 import { throwApiFormError } from "@/lib/validation";
 
-interface RegisterCandidateApiResponse {
-  message?: string;
-  accessToken?: string;
-  user: RegisterResponse["user"] | User;
+export interface CandidateSignupInput extends SignupPayload {
+  websiteTrap?: string;
 }
 
 export const useSignup = () => {
@@ -14,8 +16,8 @@ export const useSignup = () => {
 
   return useMutation({
     mutationFn: async (
-      data: SignupPayload,
-    ): Promise<RegisterCandidateApiResponse> => {
+      data: CandidateSignupInput,
+    ): Promise<RegisterCandidateResponse> => {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/auth/register/candidate`,
         {
@@ -29,6 +31,7 @@ export const useSignup = () => {
             hoTen: data.hoTen || data.name,
             password: data.password,
             soDienThoai: data.soDienThoai,
+            websiteTrap: data.websiteTrap || "",
           }),
           credentials: "include",
         },
@@ -41,7 +44,7 @@ export const useSignup = () => {
       return response.json();
     },
     onSuccess: (res) => {
-      if (res?.user) {
+      if (!res?.requiresEmailVerification && res?.user) {
         setUser(res.user as User);
       }
     },

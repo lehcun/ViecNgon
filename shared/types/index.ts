@@ -50,6 +50,24 @@ export interface LoginResponse {
   access_token: string;
 }
 
+export interface RegisterCandidateResponse {
+  message: string;
+  requiresEmailVerification?: boolean;
+  email?: string;
+  cooldownSeconds?: number;
+  user?: User;
+}
+
+export interface VerifyEmailResponse {
+  message: string;
+  email?: string;
+}
+
+export interface ResendVerificationResponse {
+  message: string;
+  cooldownSeconds: number;
+}
+
 export type FieldErrorMap = Record<string, string>;
 
 export interface ApiValidationErrorResponse {

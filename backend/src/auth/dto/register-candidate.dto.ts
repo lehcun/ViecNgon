@@ -10,7 +10,10 @@ import {
 
 export class RegisterCandidateDto {
   @IsNotEmpty({ message: 'Vui lòng nhập địa chỉ email.' })
-  @IsEmail({}, { message: 'Email không đúng định dạng (VD: tenban@gmail.com).' })
+  @IsEmail(
+    {},
+    { message: 'Email không đúng định dạng (VD: tenban@gmail.com).' },
+  )
   @MaxLength(100, { message: 'Email không được vượt quá 100 ký tự.' })
   email: string;
 
@@ -41,4 +44,9 @@ export class RegisterCandidateDto {
   @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
   @MaxLength(20, { message: 'Số điện thoại không được vượt quá 20 ký tự.' })
   soDienThoai?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  websiteTrap?: string;
 }

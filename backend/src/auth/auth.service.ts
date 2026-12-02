@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -19,6 +21,19 @@ import {
   requestPasswordReset,
 } from './auth-password.helper';
 import {
+  assertAccountNotLocked,
+  assertRegistrationNotSpam,
+  LOGIN_LOCKOUT_DURATION_MS,
+  MAX_FAILED_LOGIN_ATTEMPTS,
+  normalizeRegistrationEmail,
+  WARN_REMAINING_THRESHOLD,
+} from './auth-anti-spam.helper';
+import {
+  confirmCandidateEmailVerification,
+  EMAIL_VERIFICATION_COOLDOWN_SECONDS,
+  issueAndSendVerificationEmail,
+} from './auth-verification.helper';
+import {
   buildCompanySlug,
   fetchGoogleUserInfo,
   normalizeAccountStatus,
@@ -33,6 +48,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterCandidateDto } from './dto/register-candidate.dto';
 import { RegisterEmployerDto } from './dto/register-employer.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto';
 
 @Injectable()
 export class AuthService {
@@ -69,6 +85,7 @@ export class AuthService {
           provider: 'GOOGLE',
           vaiTro: 'UNGVIEN',
           trangThai: 'HOATDONG',
+          emailVerifiedAt: new Date(),
         },
       });
       await tx.ungVien.create({
@@ -132,9 +149,10 @@ export class AuthService {
       throw new UnauthorizedException('Tài khoản của bạn đã bị khóa!');
     }
     if (user.trangThai === 'CHUAKICHHOAT') {
-      throw new UnauthorizedException(
-        'Tài khoản của bạn chưa được kích hoạt. Vui lòng liên hệ quản trị viên!',
-      );
+      user = await this.prisma.taiKhoan.update({
+        where: { maTaiKhoan: user.maTaiKhoan },
+        data: { trangThai: 'HOATDONG', emailVerifiedAt: new Date() },
+      });
     }
 
     const payload = {
@@ -175,11 +193,49 @@ export class AuthService {
       });
     }
 
+    assertAccountNotLocked(user.lockedUntil);
+
     const isPasswordValid = await bcrypt.compare(
       loginDto.password,
       user.matKhau,
     );
     if (!isPasswordValid) {
+      const baseAttempts =
+        user.lockedUntil && user.lockedUntil.getTime() <= Date.now()
+          ? 0
+          : (user.failedLoginAttempts ?? 0);
+      const nextAttempts = baseAttempts + 1;
+
+      if (nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+        const lockedUntil = new Date(Date.now() + LOGIN_LOCKOUT_DURATION_MS);
+        await this.prisma.taiKhoan.update({
+          where: { maTaiKhoan: user.maTaiKhoan },
+          data: { failedLoginAttempts: nextAttempts, lockedUntil },
+        });
+        const retryAfterSeconds = Math.ceil(LOGIN_LOCKOUT_DURATION_MS / 1000);
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.TOO_MANY_REQUESTS,
+            code: 'ACCOUNT_LOCKED',
+            retryAfterSeconds,
+            message:
+              'Bạn đã nhập sai mật khẩu quá 5 lần. Tài khoản tạm khóa đăng nhập trong 15 phút. Vui lòng thử lại sau hoặc dùng Quên mật khẩu.',
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
+      await this.prisma.taiKhoan.update({
+        where: { maTaiKhoan: user.maTaiKhoan },
+        data: { failedLoginAttempts: nextAttempts, lockedUntil: null },
+      });
+
+      const remaining = MAX_FAILED_LOGIN_ATTEMPTS - nextAttempts;
+      if (remaining <= WARN_REMAINING_THRESHOLD) {
+        throw fieldUnauthorized({
+          password: `Mật khẩu không chính xác! Bạn còn ${remaining} lần thử trước khi tài khoản bị tạm khóa 15 phút.`,
+        });
+      }
       throw fieldUnauthorized({ password: 'Mật khẩu không chính xác!' });
     }
 
@@ -202,10 +258,26 @@ export class AuthService {
         'Tài khoản của bạn đã bị khóa do vi phạm chính sách hệ thống.',
       );
     }
+    if (normalizedStatus === 'CHUAKICHHOAT' && user.vaiTro === 'UNGVIEN') {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: 'EMAIL_NOT_VERIFIED',
+        email: user.email,
+        message:
+          'Tài khoản của bạn chưa xác nhận email. Vui lòng kiểm tra hộp thư hoặc bấm gửi lại email xác nhận.',
+      });
+    }
     if (normalizedStatus === 'CHUAKICHHOAT' && user.vaiTro !== 'NHATUYENDUNG') {
       throw new UnauthorizedException(
         'Tài khoản của bạn chưa được kích hoạt. Vui lòng liên hệ quản trị viên!',
       );
+    }
+
+    if ((user.failedLoginAttempts ?? 0) > 0 || user.lockedUntil) {
+      await this.prisma.taiKhoan.update({
+        where: { maTaiKhoan: user.maTaiKhoan },
+        data: { failedLoginAttempts: 0, lockedUntil: null },
+      });
     }
 
     const payload = {
@@ -230,13 +302,31 @@ export class AuthService {
   }
 
   async registerCandidate(signupDto: RegisterCandidateDto) {
-    const email = signupDto.email.trim().slice(0, 100);
+    assertRegistrationNotSpam({
+      email: signupDto.email,
+      websiteTrap: signupDto.websiteTrap,
+    });
+
+    const email = normalizeRegistrationEmail(signupDto.email);
     const name = (signupDto.name || signupDto.hoTen || '').trim().slice(0, 100);
 
     const existingUser = await this.prisma.taiKhoan.findUnique({
       where: { email },
     });
     if (existingUser) {
+      if (
+        existingUser.vaiTro === 'UNGVIEN' &&
+        !existingUser.deletedAt &&
+        normalizeAccountStatus(existingUser.trangThai) === 'CHUAKICHHOAT'
+      ) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'EMAIL_NOT_VERIFIED',
+          email: existingUser.email,
+          message:
+            'Email này đã được đăng ký nhưng chưa xác nhận. Vui lòng kiểm tra hộp thư hoặc bấm gửi lại email xác nhận bên dưới.',
+        });
+      }
       throw fieldBadRequest({ email: 'Email này đã được sử dụng!' });
     }
 
@@ -248,7 +338,8 @@ export class AuthService {
           matKhau: hashedPassword,
           tenNguoiDung: name,
           vaiTro: 'UNGVIEN',
-          trangThai: 'HOATDONG',
+          trangThai: 'CHUAKICHHOAT',
+          emailVerifiedAt: null,
         },
       });
       await tx.ungVien.create({
@@ -262,29 +353,80 @@ export class AuthService {
       return account;
     });
 
-    const payload = {
-      sub: newUser.maTaiKhoan,
-      role: newUser.vaiTro,
-      status: normalizeAccountStatus(newUser.trangThai),
-      name: newUser.tenNguoiDung,
+    const { cooldownSeconds, mailSent } = await issueAndSendVerificationEmail({
+      prisma: this.prisma,
+      mailerService: this.mailerService,
+      logger: this.logger,
+      maTaiKhoan: newUser.maTaiKhoan,
       email: newUser.email,
-    };
+      displayName: newUser.tenNguoiDung,
+      enforceCooldown: false,
+    });
 
     return {
-      access_token: await this.jwtService.signAsync(payload),
-      user: {
-        id: newUser.maTaiKhoan,
-        sub: newUser.maTaiKhoan,
-        email: newUser.email,
-        name: newUser.tenNguoiDung,
-        role: newUser.vaiTro,
-        status: newUser.trangThai,
+      requiresEmailVerification: true,
+      email: newUser.email,
+      cooldownSeconds,
+      message: mailSent
+        ? 'Đăng ký thành công! Vui lòng kiểm tra hộp thư và bấm liên kết xác nhận email để kích hoạt tài khoản.'
+        : 'Đăng ký thành công! Hệ thống tạm thời chưa gửi được email, vui lòng bấm "Gửi lại email xác nhận".',
+    };
+  }
+
+  async verifyEmail(dto: VerifyEmailDto) {
+    return confirmCandidateEmailVerification(this.prisma, dto.token);
+  }
+
+  async resendVerificationEmail(dto: ResendVerificationDto) {
+    const email = normalizeRegistrationEmail(dto.email);
+    const account = await this.prisma.taiKhoan.findUnique({
+      where: { email },
+      select: {
+        maTaiKhoan: true,
+        email: true,
+        tenNguoiDung: true,
+        vaiTro: true,
+        trangThai: true,
+        deletedAt: true,
       },
+    });
+
+    if (
+      !account ||
+      account.deletedAt ||
+      account.vaiTro !== 'UNGVIEN' ||
+      normalizeAccountStatus(account.trangThai) !== 'CHUAKICHHOAT'
+    ) {
+      return {
+        message:
+          'Nếu email này đang chờ xác nhận trên hệ thống, liên kết xác nhận mới đã được gửi tới hộp thư của bạn.',
+        cooldownSeconds: EMAIL_VERIFICATION_COOLDOWN_SECONDS,
+      };
+    }
+
+    const { cooldownSeconds } = await issueAndSendVerificationEmail({
+      prisma: this.prisma,
+      mailerService: this.mailerService,
+      logger: this.logger,
+      maTaiKhoan: account.maTaiKhoan,
+      email: account.email,
+      displayName: account.tenNguoiDung || account.email,
+      enforceCooldown: true,
+    });
+
+    return {
+      message:
+        'Đã gửi lại email xác nhận! Vui lòng kiểm tra hộp thư đến (hoặc mục Spam).',
+      cooldownSeconds,
     };
   }
 
   async registerEmployer(signupDto: RegisterEmployerDto) {
-    const email = signupDto.email.trim().toLowerCase().slice(0, 100);
+    assertRegistrationNotSpam({
+      email: signupDto.email,
+      websiteTrap: signupDto.websiteTrap,
+    });
+    const email = normalizeRegistrationEmail(signupDto.email);
     const name = signupDto.employerName.trim().slice(0, 100);
     const phone = signupDto.phone?.trim().slice(0, 20) || null;
     const title = signupDto.title?.trim().slice(0, 100) || null;

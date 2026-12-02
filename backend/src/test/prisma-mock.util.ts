@@ -23,6 +23,7 @@ export function createPrismaMock(
   const base: Record<string, any> = {
     taiKhoan: modelProxy(),
     passwordResetToken: modelProxy(),
+    emailVerificationToken: modelProxy(),
     ungVien: modelProxy(),
     fileCv: modelProxy(),
     kinhNghiem: modelProxy(),

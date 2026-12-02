@@ -9,16 +9,27 @@ import type {
 export class ApiFormError extends Error {
   public readonly statusCode?: number;
   public readonly fieldErrors: FieldErrorMap;
+  public readonly code?: string;
+  public readonly email?: string;
+  public readonly retryAfterSeconds?: number;
 
   constructor(
     message: string,
     fieldErrors: FieldErrorMap = {},
     statusCode?: number,
+    meta?: {
+      code?: string;
+      email?: string;
+      retryAfterSeconds?: number;
+    },
   ) {
     super(message);
     this.name = "ApiFormError";
     this.fieldErrors = fieldErrors;
     this.statusCode = statusCode;
+    this.code = meta?.code;
+    this.email = meta?.email;
+    this.retryAfterSeconds = meta?.retryAfterSeconds;
   }
 }
 
@@ -51,7 +62,11 @@ export async function throwApiFormError(
 ): Promise<never> {
   const errorData = (await response
     .json()
-    .catch(() => ({}))) as Partial<ApiValidationErrorResponse>;
+    .catch(() => ({}))) as Partial<ApiValidationErrorResponse> & {
+    code?: string;
+    email?: string;
+    retryAfterSeconds?: number;
+  };
 
   const message = normalizeApiMessage(errorData.message, fallbackMessage);
   const fieldErrors: FieldErrorMap = {};
@@ -64,7 +79,19 @@ export async function throwApiFormError(
     }
   }
 
-  throw new ApiFormError(message, fieldErrors, response.status);
+  const headerRetryAfter = Number(response.headers.get("retry-after"));
+  const retryAfterSeconds =
+    typeof errorData.retryAfterSeconds === "number"
+      ? errorData.retryAfterSeconds
+      : Number.isFinite(headerRetryAfter) && headerRetryAfter > 0
+        ? Math.ceil(headerRetryAfter)
+        : undefined;
+
+  throw new ApiFormError(message, fieldErrors, response.status, {
+    code: typeof errorData.code === "string" ? errorData.code : undefined,
+    email: typeof errorData.email === "string" ? errorData.email : undefined,
+    retryAfterSeconds,
+  });
 }
 
 /**

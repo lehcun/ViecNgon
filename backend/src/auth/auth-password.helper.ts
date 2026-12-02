@@ -179,7 +179,11 @@ export async function confirmPasswordReset(
     }
     await tx.taiKhoan.update({
       where: { maTaiKhoan: resetRecord.maTaiKhoan },
-      data: { matKhau: hashedPassword },
+      data: {
+        matKhau: hashedPassword,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+      },
     });
   });
 

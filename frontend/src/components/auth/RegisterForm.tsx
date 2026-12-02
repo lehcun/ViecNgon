@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { useSignup } from "@/hooks/auth/useSignUp";
 import GoogleButton from "./GoogleButton";
+import EmailVerificationNotice from "./EmailVerificationNotice";
 import { Button } from "@/components/ui/Button";
 import {
   FieldError,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
 import {
+  ApiFormError,
   getPasswordCriteria,
   validateEmail,
   validatePassword,
@@ -35,6 +37,14 @@ export default function RegisterForm() {
   const signupMutation = useSignup();
 
   const [showPassword, setShowPassword] = useState(false);
+  const [websiteTrap, setWebsiteTrap] = useState("");
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(
+    null,
+  );
+  const [pendingCooldown, setPendingCooldown] = useState(60);
+  const [unverifiedDuplicateEmail, setUnverifiedDuplicateEmail] = useState<
+    string | null
+  >(null);
   const [values, setValues] = useState<RegisterValues>({
     name: "",
     email: "",
@@ -73,6 +83,9 @@ export default function RegisterForm() {
   ) => {
     const nextValues = { ...values, [field]: nextVal };
     setValues(nextValues);
+    if (field === "email") {
+      setUnverifiedDuplicateEmail(null);
+    }
     handleFieldChange(field, nextVal, nextValues);
   };
 
@@ -92,6 +105,7 @@ export default function RegisterForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setUnverifiedDuplicateEmail(null);
 
     if (!validateAll(values)) {
       return;
@@ -104,14 +118,31 @@ export default function RegisterForm() {
         email: values.email.trim(),
         password: values.password,
         role: "UNGVIEN",
+        websiteTrap,
       },
       {
         onSuccess: (res) => {
+          if (res?.requiresEmailVerification) {
+            setPendingVerifyEmail(res.email || values.email.trim());
+            setPendingCooldown(res.cooldownSeconds || 60);
+            toast.success(
+              res.message ||
+                "Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản.",
+            );
+            return;
+          }
           const displayName = res?.user?.name || values.name.trim();
           toast.success(`Đăng ký thành công! Chào mừng ${displayName}`);
           router.push("/dashboard");
         },
         onError: (error) => {
+          if (
+            error instanceof ApiFormError &&
+            error.code === "EMAIL_NOT_VERIFIED"
+          ) {
+            setUnverifiedDuplicateEmail(error.email || values.email.trim());
+            return;
+          }
           applyServerError(error, {
             fallbackMessage: "Đăng ký thất bại. Vui lòng thử lại!",
             fieldAliases: { hoTen: "name" },
@@ -120,6 +151,20 @@ export default function RegisterForm() {
       },
     );
   };
+
+  if (pendingVerifyEmail) {
+    return (
+      <EmailVerificationNotice
+        variant="card"
+        email={pendingVerifyEmail}
+        initialCooldown={pendingCooldown}
+        onChangeEmail={() => {
+          setPendingVerifyEmail(null);
+          setUnverifiedDuplicateEmail(null);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-md mx-auto flex flex-col font-sans">
@@ -144,6 +189,27 @@ export default function RegisterForm() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        <div className="hidden" aria-hidden="true">
+          <label htmlFor="websiteTrap">Website</label>
+          <input
+            id="websiteTrap"
+            name="websiteTrap"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={websiteTrap}
+            onChange={(e) => setWebsiteTrap(e.target.value)}
+          />
+        </div>
+
+        {unverifiedDuplicateEmail && (
+          <EmailVerificationNotice
+            variant="banner"
+            email={unverifiedDuplicateEmail}
+            title="Email này đã đăng ký nhưng chưa xác nhận"
+          />
+        )}
+
         <FormBannerError message={formError} />
 
         <div>

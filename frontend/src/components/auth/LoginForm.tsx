@@ -7,6 +7,10 @@ import { FiEye, FiEyeOff } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useLogin } from "@/hooks/auth/useLogin";
 import GoogleButton from "@/components/auth/GoogleButton";
+import EmailVerificationNotice from "@/components/auth/EmailVerificationNotice";
+import LoginLockoutBanner, {
+  useLoginLockout,
+} from "@/components/auth/LoginLockoutBanner";
 import { Button } from "@/components/ui/Button";
 import {
   FieldError,
@@ -17,6 +21,7 @@ import {
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
 import {
+  ApiFormError,
   parseApiError,
   validateEmail,
   validatePassword,
@@ -34,9 +39,18 @@ export default function LoginForm() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isGoogleAccount, setIsGoogleAccount] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const router = useRouter();
   const { login, isPending } = useLogin();
+  const {
+    lockoutSeconds,
+    lockoutMessage,
+    isLocked,
+    formattedCountdown,
+    handleLockoutError,
+    clearLockout,
+  } = useLoginLockout();
 
   const {
     errors,
@@ -59,13 +73,16 @@ export default function LoginForm() {
     setValues(nextValues);
     if (field === "email") {
       setIsGoogleAccount(false);
+      setUnverifiedEmail(null);
     }
     handleFieldChange(field, nextVal, nextValues);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLocked) return;
     setIsGoogleAccount(false);
+    setUnverifiedEmail(null);
 
     if (!validateAll(values)) {
       return;
@@ -85,6 +102,7 @@ export default function LoginForm() {
         return;
       }
 
+      clearLockout();
       toast.success("Đăng nhập thành công!");
       const rawCallback =
         typeof window !== "undefined"
@@ -99,6 +117,21 @@ export default function LoginForm() {
 
       router.push(safeCallback || "/dashboard");
     } catch (err) {
+      if (handleLockoutError(err)) {
+        const { message } = parseApiError(
+          err,
+          "Tài khoản đang tạm khóa đăng nhập.",
+        );
+        toast.error(message);
+        return;
+      }
+
+      if (err instanceof ApiFormError && err.code === "EMAIL_NOT_VERIFIED") {
+        setUnverifiedEmail(err.email || values.email.trim());
+        toast.error("Tài khoản chưa xác nhận email. Vui lòng kiểm tra hộp thư.");
+        return;
+      }
+
       const { message } = parseApiError(err, "Đăng nhập thất bại!");
 
       if (
@@ -167,6 +200,16 @@ export default function LoginForm() {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+        <LoginLockoutBanner
+          secondsLeft={lockoutSeconds}
+          message={lockoutMessage}
+          forgotPasswordHref="/forgot-password"
+        />
+
+        {unverifiedEmail && (
+          <EmailVerificationNotice variant="banner" email={unverifiedEmail} />
+        )}
+
         <FormBannerError message={formError} />
 
         <div>
@@ -239,11 +282,14 @@ export default function LoginForm() {
         <Button
           type="submit"
           size="lg"
+          disabled={isLocked}
           isLoading={isPending}
           loadingText="Đang kiểm tra..."
           className="w-full mt-1"
         >
-          Đăng nhập bằng email
+          {isLocked
+            ? `Tạm khóa (${formattedCountdown})`
+            : "Đăng nhập bằng email"}
         </Button>
       </form>
 
