@@ -1019,6 +1019,7 @@ export interface NotificationItemResponse {
   title: string;
   content: string;
   status: NotificationStatus;
+  actionUrl?: string | null;
   createdAt: string | Date;
 }
 

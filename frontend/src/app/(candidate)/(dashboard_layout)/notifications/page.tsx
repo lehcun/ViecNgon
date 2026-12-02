@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Bell, Check, BellRing, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { Bell, Check, BellRing, Loader2, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useNotifications,
@@ -10,9 +12,12 @@ import {
 import { getNotificationIcon } from "@/components/NotificationDropdown";
 import { NotificationItemResponse } from "@viecngon/types";
 import { formatRelativeTimeVN } from "@/lib/formatters";
+import { resolveCandidateNotificationHref } from "@/lib/candidate-notifications";
 import { EmptyState } from "@/components/ui/StateViews";
 
 export default function CandidateNotificationsPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<NotificationFilterType>("ALL");
 
   const {
@@ -38,6 +43,13 @@ export default function CandidateNotificationsPage() {
   const handleNotificationClick = (item: NotificationItemResponse) => {
     if (item.status === "CHUA_DOC") {
       markAsRead(item.id);
+    }
+    const href = resolveCandidateNotificationHref(item);
+    if (href) {
+      if (href.startsWith("/my-jobs/applied")) {
+        void queryClient.invalidateQueries({ queryKey: ["appliedJobs"] });
+      }
+      router.push(href);
     }
   };
 
@@ -148,6 +160,7 @@ export default function CandidateNotificationsPage() {
           ) : (
             notifications.map((item) => {
               const isUnread = item.status === "CHUA_DOC";
+              const targetHref = resolveCandidateNotificationHref(item);
               const { icon, bg } = getNotificationIcon(
                 item.title,
                 item.content,
@@ -184,9 +197,15 @@ export default function CandidateNotificationsPage() {
                     </span>
                   </div>
 
-                  <div className="w-4 flex items-center justify-center self-center shrink-0">
+                  <div className="flex items-center gap-2 self-center shrink-0">
                     {isUnread && (
                       <span className="w-2.5 h-2.5 bg-primary rounded-full ring-4 ring-primary/15" />
+                    )}
+                    {targetHref && (
+                      <ChevronRight
+                        size={16}
+                        className="text-text-subtle group-hover:text-primary transition-colors"
+                      />
                     )}
                   </div>
                 </button>

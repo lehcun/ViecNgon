@@ -2500,6 +2500,7 @@ async function main(): Promise<void> {
         noiDung:
           'HR Lê Hùng Cường đã gửi lời mời phỏng vấn vị trí Senior Frontend Engineer qua Google Meet.',
         trangThai: 'CHUA_DOC',
+        duongDan: `/my-jobs/applied?applicationId=${donMomo1.maDon}`,
         maTaiKhoan: tkUVQuan.maTaiKhoan,
       },
       {
@@ -2535,6 +2536,7 @@ async function main(): Promise<void> {
         noiDung:
           'FPT Software vừa chia sẻ nhận xét đánh giá (4.8/5 sao) cho hồ sơ vị trí Senior Java Backend Engineer. Bạn có thể xem chi tiết tại mục Việc làm đã ứng tuyển.',
         trangThai: 'CHUA_DOC',
+        duongDan: `/my-jobs/applied?applicationId=${donFPTJava.maDon}`,
         maTaiKhoan: tkUVNam.maTaiKhoan,
       },
       {

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Briefcase } from "lucide-react";
 import { useAppliedJobs } from "@/hooks/candidate/useAppliedJobs";
 import AppliedJobsTabs from "@/components/candidate/appliedJobs/AppliedJobsTabs";
@@ -12,12 +13,33 @@ import {
   JobCardSkeleton,
 } from "@/components/ui/StateViews";
 
-export default function AppliedJobsPage() {
+function AppliedJobsSkeleton() {
+  return (
+    <div className="bg-surface-card rounded-xl shadow-xs border border-border-default p-6 space-y-4">
+      <div className="h-7 w-48 bg-surface-subtle animate-pulse rounded-lg mb-4" />
+      <JobCardSkeleton />
+      <JobCardSkeleton />
+      <JobCardSkeleton />
+    </div>
+  );
+}
+
+function AppliedJobsContent() {
+  const searchParams = useSearchParams();
+  const queryApplicationId = searchParams.get("applicationId");
+  const notifText = searchParams.get("notifText");
+
   const [activeTab, setActiveTab] = useState<"APPLIED" | "SAVED" | "VIEWED">(
     "APPLIED",
   );
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
-  const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
+  const [manualExpand, setManualExpand] = useState<{
+    forTarget: string | null;
+    id: string | null;
+  } | null>(null);
+  const [dismissedHighlightId, setDismissedHighlightId] = useState<
+    string | null
+  >(null);
 
   const { appliedJobs, isLoading, isError, error, refetch } = useAppliedJobs();
 
@@ -31,19 +53,59 @@ export default function AppliedJobsPage() {
     return list;
   }, [appliedJobs, sortOrder]);
 
+  const resolvedTargetId = useMemo(() => {
+    if (queryApplicationId) return queryApplicationId;
+    if (!notifText || sortedJobs.length === 0) return null;
+
+    const normalizedNotifText = notifText.toLowerCase();
+    const byLongestTitle = [...sortedJobs].sort(
+      (a, b) => (b.job.title?.length ?? 0) - (a.job.title?.length ?? 0),
+    );
+
+    const matched = byLongestTitle.find((item) => {
+      const title = (item.job.title || "").trim().toLowerCase();
+      return title.length > 0 && normalizedNotifText.includes(title);
+    });
+
+    return matched?.applicationId ?? null;
+  }, [queryApplicationId, notifText, sortedJobs]);
+
+  const expandedJobId =
+    manualExpand && manualExpand.forTarget === resolvedTargetId
+      ? manualExpand.id
+      : resolvedTargetId;
+
+  const activeHighlightId =
+    resolvedTargetId && dismissedHighlightId !== resolvedTargetId
+      ? resolvedTargetId
+      : null;
+
+  useEffect(() => {
+    if (!resolvedTargetId || isLoading) return;
+
+    const targetEl = document.getElementById(
+      `applied-job-${resolvedTargetId}`,
+    );
+    if (!targetEl) return;
+
+    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    const timer = window.setTimeout(() => {
+      setDismissedHighlightId(resolvedTargetId);
+    }, 2500);
+
+    return () => window.clearTimeout(timer);
+  }, [resolvedTargetId, isLoading, sortedJobs.length]);
+
   const toggleExpand = (id: string) => {
-    setExpandedJobId((prev) => (prev === id ? null : id));
+    setManualExpand({
+      forTarget: resolvedTargetId,
+      id: expandedJobId === id ? null : id,
+    });
   };
 
   if (isLoading) {
-    return (
-      <div className="bg-surface-card rounded-xl shadow-xs border border-border-default p-6 space-y-4">
-        <div className="h-7 w-48 bg-surface-subtle animate-pulse rounded-lg mb-4" />
-        <JobCardSkeleton />
-        <JobCardSkeleton />
-        <JobCardSkeleton />
-      </div>
-    );
+    return <AppliedJobsSkeleton />;
   }
 
   if (isError) {
@@ -101,6 +163,7 @@ export default function AppliedJobsPage() {
                 key={item.applicationId}
                 item={item}
                 isExpanded={expandedJobId === item.applicationId}
+                isHighlighted={activeHighlightId === item.applicationId}
                 onToggle={() => toggleExpand(item.applicationId)}
               />
             ))
@@ -108,5 +171,13 @@ export default function AppliedJobsPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function AppliedJobsPage() {
+  return (
+    <Suspense fallback={<AppliedJobsSkeleton />}>
+      <AppliedJobsContent />
+    </Suspense>
   );
 }

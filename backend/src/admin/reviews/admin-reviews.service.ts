@@ -238,11 +238,14 @@ export class AdminReviewsService {
     const company = existing.maDoiTuongDuocDanhGia
       ? await this.prisma.congTy.findUnique({
           where: { maCongTy: existing.maDoiTuongDuocDanhGia },
-          select: { tenCongTy: true },
+          select: { tenCongTy: true, slug: true },
         })
       : null;
 
     const companyName = company?.tenCongTy || 'doanh nghiệp';
+    const companyHref = (
+      company?.slug ? `/companies/${company.slug}` : '/companies'
+    ).slice(0, 255);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.danhGia.update({
@@ -264,6 +267,7 @@ export class AdminReviewsService {
               500,
             ),
           trangThai: 'CHUA_DOC',
+          duongDan: companyHref,
         },
       });
     });
@@ -298,11 +302,14 @@ export class AdminReviewsService {
     const company = existing.maDoiTuongDuocDanhGia
       ? await this.prisma.congTy.findUnique({
           where: { maCongTy: existing.maDoiTuongDuocDanhGia },
-          select: { tenCongTy: true },
+          select: { tenCongTy: true, slug: true },
         })
       : null;
 
     const companyName = company?.tenCongTy || 'doanh nghiệp';
+    const companyHref = (
+      company?.slug ? `/companies/${company.slug}` : '/companies'
+    ).slice(0, 255);
     const cleanReason = dto.lyDoTuChoi.trim().slice(0, 500);
 
     await this.prisma.$transaction(async (tx) => {
@@ -327,6 +334,7 @@ export class AdminReviewsService {
               500,
             ),
           trangThai: 'CHUA_DOC',
+          duongDan: companyHref,
         },
       });
     });

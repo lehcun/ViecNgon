@@ -273,6 +273,7 @@ export class ApplicationsService {
             tieuDe: notification.tieuDe,
             noiDung: notification.noiDung,
             trangThai: 'CHUA_DOC',
+            duongDan: `/my-jobs/applied?applicationId=${maDon}`.slice(0, 255),
             maTaiKhoan: application.ungVien.maTaiKhoan,
           },
         });
@@ -460,6 +461,7 @@ export class ApplicationsService {
         noiDung:
           'Bạn có một email mới từ Nhà tuyển dụng. Vui lòng kiểm tra hộp thư email của bạn.',
         trangThai: 'CHUA_DOC',
+        duongDan: `/my-jobs/applied?applicationId=${maDon}`.slice(0, 255),
         maTaiKhoan: candidateAccountId,
       },
     });
@@ -527,6 +529,7 @@ export class ApplicationsService {
             ? `Bạn có một lịch phỏng vấn vào lúc ${new Date(dto.thoiGian).toLocaleString('vi-VN')}. Vui lòng kiểm tra email để lấy link tham gia.`
             : `Bạn có một lịch phỏng vấn vào lúc ${new Date(dto.thoiGian).toLocaleString('vi-VN')}. Nhà tuyển dụng sẽ gửi thông tin chi tiết phòng họp tới bạn.`,
           trangThai: 'CHUA_DOC',
+          duongDan: `/my-jobs/applied?applicationId=${maDon}`.slice(0, 255),
           maTaiKhoan: application.ungVien.maTaiKhoan,
         },
       });

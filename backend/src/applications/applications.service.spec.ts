@@ -177,7 +177,13 @@ describe('ApplicationsService', () => {
         trangThai: 'DANG_XEM_XET',
         emailSent: false,
       });
-      expect(prisma.thongBao.create).toHaveBeenCalledTimes(1);
+      expect(prisma.thongBao.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          maTaiKhoan: 'uv-tk-1',
+          trangThai: 'CHUA_DOC',
+          duongDan: '/my-jobs/applied?applicationId=don-1',
+        }),
+      });
       expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
 
@@ -213,7 +219,12 @@ describe('ApplicationsService', () => {
 
       expect(res.trangThai).toBe('DUOC_NHAN');
       expect(res.emailSent).toBe(true);
-      expect(prisma.thongBao.create).toHaveBeenCalledTimes(1);
+      expect(prisma.thongBao.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          maTaiKhoan: 'uv-tk-1',
+          duongDan: '/my-jobs/applied?applicationId=don-1',
+        }),
+      });
       expect(mailerService.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'uv@example.com',

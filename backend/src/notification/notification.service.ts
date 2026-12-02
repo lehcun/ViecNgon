@@ -14,7 +14,7 @@ import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class NotificationService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   // =========================================================================
   // 1. LẤY DANH SÁCH THÔNG BÁO (PHÂN TRANG & BỘ LỌC ALL | UNREAD | READ)
@@ -66,6 +66,7 @@ export class NotificationService {
       title: noti.tieuDe,
       content: noti.noiDung,
       status: noti.trangThai as 'CHUA_DOC' | 'DA_DOC',
+      actionUrl: noti.duongDan ?? null,
       createdAt: noti.ngayTao,
     }));
 

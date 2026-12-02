@@ -207,6 +207,11 @@ export class CandidateReviewsService {
                 500,
               ),
             trangThai: 'CHUA_DOC',
+            duongDan:
+              `/my-jobs/applied?applicationId=${application.maDon}`.slice(
+                0,
+                255,
+              ),
           },
         });
       }

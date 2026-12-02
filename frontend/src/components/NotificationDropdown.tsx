@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   Mail,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import { NotificationItemResponse } from "@viecngon/types";
 import { useNotifications } from "@/hooks/useNotifications";
+import { resolveCandidateNotificationHref } from "@/lib/candidate-notifications";
 
 // Helper định dạng thời gian tương đối
 export const getRelativeTime = (dateStr: string | Date) => {
@@ -69,6 +72,8 @@ export const getNotificationIcon = (title: string, content: string) => {
 };
 
 export default function NotificationDropdown() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -101,6 +106,14 @@ export default function NotificationDropdown() {
   const handleNotificationClick = (notif: NotificationItemResponse) => {
     if (notif.status === "CHUA_DOC") {
       markAsRead(notif.id);
+    }
+    const href = resolveCandidateNotificationHref(notif);
+    if (href) {
+      if (href.startsWith("/my-jobs/applied")) {
+        void queryClient.invalidateQueries({ queryKey: ["appliedJobs"] });
+      }
+      setIsOpen(false);
+      router.push(href);
     }
   };
 

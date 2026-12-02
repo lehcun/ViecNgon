@@ -22,19 +22,29 @@ import { cn } from "@/lib/utils";
 interface JobCardProps {
   item: AppliedJobItem;
   isExpanded: boolean;
+  isHighlighted?: boolean;
   onToggle: () => void;
 }
 
 export default function AppliedJobCard({
   item,
   isExpanded,
+  isHighlighted = false,
   onToggle,
 }: JobCardProps) {
   const isExpired =
     item.job.status === "EXPIRED" || item.job.status === "Hết hạn";
 
   return (
-    <article className="border border-border-default rounded-xl overflow-hidden shadow-xs bg-surface-card hover:border-primary/40 transition-colors">
+    <article
+      id={`applied-job-${item.applicationId}`}
+      className={cn(
+        "border rounded-xl overflow-hidden shadow-xs bg-surface-card transition-all duration-300",
+        isHighlighted
+          ? "border-primary ring-2 ring-primary/40 bg-primary-light/10"
+          : "border-border-default hover:border-primary/40",
+      )}
+    >
       <div className="p-5 flex flex-col md:flex-row md:items-start justify-between gap-4">
         <div className="flex items-start gap-4 flex-1 min-w-0">
           <CompanyLogo

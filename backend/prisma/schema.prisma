@@ -458,6 +458,7 @@ model ThongBao {
   tieuDe     String   @db.NVarChar(255)
   noiDung    String   @db.NVarChar(Max)
   trangThai  String   @db.NVarChar(50) // 'CHUA_DOC' hoặc 'DA_DOC'
+  duongDan   String?  @db.VarChar(255)
   ngayTao    DateTime @default(now())
 
   // Khóa ngoại
