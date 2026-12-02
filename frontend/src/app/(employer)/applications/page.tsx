@@ -83,7 +83,7 @@ export default function EmployerApplicationsPage() {
             className="w-full h-10 pl-10 pr-4 text-sm font-medium text-text-primary bg-surface-page border border-border-default rounded-lg outline-none focus:bg-surface-card focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all cursor-pointer"
           >
             <option value="ALL">Tất cả trạng thái</option>
-            <option value="CHO_DUYET">Chờ duyệt</option>
+            <option value="CHO_DUYET">Đã ứng tuyển</option>
             <option value="DANG_XEM_XET">Đang xem xét</option>
             <option value="PHONG_VAN">Phỏng vấn</option>
             <option value="DUOC_NHAN">Được nhận</option>

@@ -90,7 +90,7 @@ export default function ProfileDropdown({
             <User size={18} className="text-slate-400" /> Hồ sơ ViecNgon
           </Link>
           <Link
-            href="/my-jobs"
+            href="/my-jobs/applied"
             className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light/50 rounded-lg transition-colors"
           >
             <Briefcase size={18} className="text-slate-400" /> Việc làm của tôi

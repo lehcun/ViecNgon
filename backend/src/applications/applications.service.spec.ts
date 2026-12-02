@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AiMatchService } from 'src/ai/ai-match.service';
@@ -10,15 +10,20 @@ import { ApplicationsService } from './applications.service';
 describe('ApplicationsService', () => {
   let service: ApplicationsService;
   let prisma: ReturnType<typeof createPrismaMock>;
+  let mailerService: { sendMail: jest.Mock };
 
   beforeEach(async () => {
     prisma = createPrismaMock();
+    mailerService = { sendMail: jest.fn().mockResolvedValue(undefined) };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ApplicationsService,
         { provide: PrismaService, useValue: prisma },
-        { provide: MailerService, useValue: { sendMail: jest.fn() } },
-        { provide: GoogleCalendarService, useValue: { createEvent: jest.fn() } },
+        { provide: MailerService, useValue: mailerService },
+        {
+          provide: GoogleCalendarService,
+          useValue: { createEvent: jest.fn() },
+        },
         {
           provide: AiMatchService,
           useValue: { triggerBackgroundAnalysis: jest.fn() },
@@ -134,5 +139,130 @@ describe('ApplicationsService', () => {
       'tk-1',
     );
     expect(res.data.maDon).toBe('don-sys');
+  });
+
+  describe('updateApplicationStatus', () => {
+    const buildApp = (trangThai: string) => ({
+      maDon: 'don-1',
+      trangThai,
+      congViec: {
+        tenCongViec: 'Senior NestJS Developer',
+        nhaTuyenDung: {
+          maTaiKhoan: 'hr-tk-1',
+          congTy: { tenCongTy: 'ViecNgon Corp' },
+        },
+      },
+      ungVien: {
+        tenUngVien: 'Nguyễn Văn A',
+        maTaiKhoan: 'uv-tk-1',
+        taiKhoan: { email: 'uv@example.com' },
+      },
+    });
+
+    it('chuyển CHO_DUYET -> DANG_XEM_XET tạo thông báo web và không gửi email', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue(buildApp('CHO_DUYET'));
+      prisma.donXinViec.update.mockResolvedValue({
+        maDon: 'don-1',
+        trangThai: 'DANG_XEM_XET',
+      });
+
+      const res = await service.updateApplicationStatus(
+        'don-1',
+        { status: 'DANG_XEM_XET' },
+        'hr-tk-1',
+      );
+
+      expect(res).toEqual({
+        maDon: 'don-1',
+        trangThai: 'DANG_XEM_XET',
+        emailSent: false,
+      });
+      expect(prisma.thongBao.create).toHaveBeenCalledTimes(1);
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('chặn chuyển thẳng CHO_DUYET -> DUOC_NHAN khi chưa qua vòng phỏng vấn', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue(buildApp('CHO_DUYET'));
+
+      await expect(
+        service.updateApplicationStatus(
+          'don-1',
+          { status: 'DUOC_NHAN' },
+          'hr-tk-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('chuyển PHONG_VAN -> DUOC_NHAN tạo thông báo và gửi email chúc mừng', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue(buildApp('PHONG_VAN'));
+      prisma.donXinViec.update.mockResolvedValue({
+        maDon: 'don-1',
+        trangThai: 'DUOC_NHAN',
+      });
+
+      const res = await service.updateApplicationStatus(
+        'don-1',
+        {
+          status: 'DUOC_NHAN',
+          sendEmail: true,
+          emailSubject: 'Offer Letter',
+          emailContent: 'Chúc mừng bạn',
+        },
+        'hr-tk-1',
+      );
+
+      expect(res.trangThai).toBe('DUOC_NHAN');
+      expect(res.emailSent).toBe(true);
+      expect(prisma.thongBao.create).toHaveBeenCalledTimes(1);
+      expect(mailerService.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'uv@example.com',
+          subject: 'Offer Letter',
+        }),
+      );
+    });
+
+    it('chặn đổi trạng thái khi hồ sơ đã chốt kết quả DUOC_NHAN', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue(buildApp('DUOC_NHAN'));
+
+      await expect(
+        service.updateApplicationStatus(
+          'don-1',
+          { status: 'BI_LOAI' },
+          'hr-tk-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('chặn HR không sở hữu tin tuyển dụng cập nhật đơn', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue(buildApp('CHO_DUYET'));
+
+      await expect(
+        service.updateApplicationStatus(
+          'don-1',
+          { status: 'DANG_XEM_XET' },
+          'other-hr',
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('trả về emailSent=false và cảnh báo nếu gửi SMTP lỗi khi chuyển BI_LOAI', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue(buildApp('PHONG_VAN'));
+      prisma.donXinViec.update.mockResolvedValue({
+        maDon: 'don-1',
+        trangThai: 'BI_LOAI',
+      });
+      mailerService.sendMail.mockRejectedValue(new Error('SMTP timeout'));
+
+      const res = await service.updateApplicationStatus(
+        'don-1',
+        { status: 'BI_LOAI', sendEmail: true },
+        'hr-tk-1',
+      );
+
+      expect(res.trangThai).toBe('BI_LOAI');
+      expect(res.emailSent).toBe(false);
+      expect(res.emailWarning).toBeTruthy();
+    });
   });
 });

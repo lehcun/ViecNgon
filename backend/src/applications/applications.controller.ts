@@ -15,6 +15,7 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { ApplicationsService } from './applications.service';
 import { SendEmailDto } from './dto/send-email.dto';
 import { ScheduleInterviewDto } from './dto/schedule-interview.dto';
+import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
 
 @Controller(['applications', 'candidate/applications'])
 export class ApplicationsController {
@@ -51,15 +52,18 @@ export class ApplicationsController {
     return await this.applicationService.getApplicationDetail(maDon);
   }
 
-  @UseGuards(jwtAuthGuard.JwtAuthGuard)
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('NHATUYENDUNG')
   @Patch('employer/:maDon/status')
   async updateStatus(
     @Param('maDon') maDon: string,
-    @Body('status') newStatus: string,
+    @Body() dto: UpdateApplicationStatusDto,
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
   ) {
     return await this.applicationService.updateApplicationStatus(
       maDon,
-      newStatus,
+      dto,
+      user.id,
     );
   }
 

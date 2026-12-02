@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   MapPin,
   CircleDollarSign,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
@@ -87,7 +86,6 @@ export default function AppliedJobCard({
         className="w-full px-5 py-3 border-t border-border-subtle flex items-center justify-between text-left hover:bg-surface-subtle/60 transition-colors focus:outline-none cursor-pointer"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <CheckCircle2 size={16} className="text-primary shrink-0" />
           <StatusBadge
             type="application"
             status={item.applicationStatus}

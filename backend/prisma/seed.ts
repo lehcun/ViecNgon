@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { seedRealisticExpansion } from './seed-realistic-expansion';
+import { seedStatusFlowScenarios } from './seed-status-flow-scenarios';
 
 const prisma = new PrismaClient();
 
@@ -2546,6 +2547,7 @@ async function main(): Promise<void> {
   });
 
   await seedRealisticExpansion(prisma, hashedPassword, tkAdmin.maTaiKhoan);
+  await seedStatusFlowScenarios(prisma, hashedPassword);
 
   console.log('🎉 SEED THÀNH CÔNG RỰC RỠ!');
 }

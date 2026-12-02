@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Check, Video, FileCheck, LineChart, XCircle } from "lucide-react";
+import { normalizeApplicationStatus } from "@/lib/application-status";
 import { formatDateVN } from "@/lib/formatters";
 
 interface TrackerProps {
@@ -13,23 +14,34 @@ export default function ApplicationTracker({
   status,
   appliedDate,
 }: TrackerProps) {
-  const isRejected = status === "TU_CHOI" || status === "KHONG_PHU_HOP";
+  const normalizedStatus = normalizeApplicationStatus(status);
+  const isRejected = normalizedStatus === "BI_LOAI";
+  const isHired = normalizedStatus === "DUOC_NHAN";
 
   let currentIndex = 0;
-  if (status === "DA_XEM" || status === "PHU_HOP") currentIndex = 1;
-  if (status === "PHONG_VAN") currentIndex = 2;
-  if (status === "TRUNG_TUYEN" || isRejected) currentIndex = 3;
+  if (normalizedStatus === "DANG_XEM_XET") currentIndex = 1;
+  if (normalizedStatus === "PHONG_VAN") currentIndex = 2;
+  if (isHired || isRejected) currentIndex = 3;
+
+  const interviewDateText =
+    normalizedStatus === "PHONG_VAN"
+      ? "Đã đặt lịch"
+      : isHired
+        ? "Đã hoàn thành"
+        : isRejected
+          ? "Đã cập nhật"
+          : "Chưa có";
 
   const steps = [
     {
       id: "CHO_DUYET",
-      label: "Đã gửi đơn",
+      label: "Đã ứng tuyển",
       icon: Check,
       date: formatDateVN(appliedDate),
     },
     {
-      id: "DA_XEM",
-      label: "NTD đã xem",
+      id: "DANG_XEM_XET",
+      label: "Đang xem xét",
       icon: Check,
       date: currentIndex >= 1 ? "Đã cập nhật" : "Chờ xem",
     },
@@ -37,18 +49,13 @@ export default function ApplicationTracker({
       id: "PHONG_VAN",
       label: "Phỏng vấn",
       icon: Video,
-      date: currentIndex >= 2 ? "Đã đặt lịch" : "Chưa có",
+      date: interviewDateText,
     },
     {
       id: "RESULT",
-      label: isRejected ? "Chưa phù hợp" : "Kết quả",
+      label: isRejected ? "Chưa phù hợp" : isHired ? "Trúng tuyển" : "Kết quả",
       icon: isRejected ? XCircle : FileCheck,
-      date:
-        status === "TRUNG_TUYEN"
-          ? "Trúng tuyển"
-          : isRejected
-            ? "Đã đóng"
-            : "Chờ đánh giá",
+      date: isHired ? "Được nhận" : isRejected ? "Đã đóng" : "Chờ đánh giá",
     },
   ];
 
@@ -66,13 +73,28 @@ export default function ApplicationTracker({
       </div>
 
       <div className="relative pt-2 pb-1">
-        <div className="absolute top-5 left-[12.5%] right-[12.5%] h-1 bg-surface-subtle z-0">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              isRejected ? "bg-danger" : "bg-linear-to-r from-success to-primary"
-            }`}
-            style={{ width: `${progressPercentage}%` }}
-          />
+        <div className="absolute top-5 left-[12.5%] right-[12.5%] h-1 bg-surface-subtle z-0 overflow-hidden rounded-full">
+          {isRejected ? (
+            <>
+              <div
+                className="absolute inset-y-0 left-0 bg-success transition-all duration-500"
+                style={{ width: "66.6667%" }}
+              />
+              <div
+                className="absolute inset-y-0 right-0 bg-danger transition-all duration-500"
+                style={{ width: "33.3333%" }}
+              />
+            </>
+          ) : (
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                isHired
+                  ? "bg-success"
+                  : "bg-linear-to-r from-success to-primary"
+              }`}
+              style={{ width: `${progressPercentage}%` }}
+            />
+          )}
         </div>
 
         <div className="grid grid-cols-4 relative z-10">
@@ -82,6 +104,7 @@ export default function ApplicationTracker({
             const isCurrent = index === currentIndex;
             const isPending = index > currentIndex;
             const isLastRejected = index === 3 && isCurrent && isRejected;
+            const isLastHired = index === 3 && isCurrent && isHired;
 
             return (
               <div
@@ -93,8 +116,10 @@ export default function ApplicationTracker({
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
                       isLastRejected
                         ? "bg-danger text-white shadow-sm ring-4 ring-danger/15"
-                        : isCompleted
-                          ? "bg-success text-white shadow-sm"
+                        : isLastHired || isCompleted
+                          ? `bg-success text-white shadow-sm ${
+                              isLastHired ? "ring-4 ring-success/15" : ""
+                            }`
                           : isCurrent
                             ? "bg-primary text-white shadow-sm ring-4 ring-primary/15"
                             : "bg-surface-subtle text-text-subtle border border-border-default"
@@ -109,9 +134,11 @@ export default function ApplicationTracker({
                     className={`text-xs font-semibold flex items-center gap-1 ${
                       isLastRejected
                         ? "text-danger-text"
-                        : isCurrent
-                          ? "text-primary"
-                          : "text-text-main"
+                        : isLastHired
+                          ? "text-success-text"
+                          : isCurrent
+                            ? "text-primary"
+                            : "text-text-main"
                     }`}
                   >
                     <span>
@@ -122,9 +149,11 @@ export default function ApplicationTracker({
                     className={`text-[11px] font-medium mt-0.5 ${
                       isLastRejected
                         ? "text-danger-text"
-                        : isCurrent
-                          ? "text-primary"
-                          : "text-text-muted"
+                        : isLastHired
+                          ? "text-success-text"
+                          : isCurrent
+                            ? "text-primary"
+                            : "text-text-muted"
                     }`}
                   >
                     {step.date}

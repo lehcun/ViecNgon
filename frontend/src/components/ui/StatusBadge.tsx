@@ -28,10 +28,10 @@ interface StatusMeta {
 }
 
 const APPLICATION_STATUS_MAP: Record<string, StatusMeta> = {
-  CHO_DUYET: { label: "Chờ duyệt", tone: "warning" },
-  CHUA_XEM: { label: "Chờ duyệt", tone: "warning" },
-  "CHỜ XỬ LÝ": { label: "Chờ duyệt", tone: "warning" },
-  "CHỜ DUYỆT": { label: "Chờ duyệt", tone: "warning" },
+  CHO_DUYET: { label: "Đã ứng tuyển", tone: "warning" },
+  CHUA_XEM: { label: "Đã ứng tuyển", tone: "warning" },
+  "CHỜ XỬ LÝ": { label: "Đã ứng tuyển", tone: "warning" },
+  "CHỜ DUYỆT": { label: "Đã ứng tuyển", tone: "warning" },
   DA_XEM: { label: "Đã xem", tone: "info" },
   "ĐÃ XEM": { label: "Đã xem", tone: "info" },
   DANG_XEM_XET: { label: "Đang xem xét", tone: "info" },

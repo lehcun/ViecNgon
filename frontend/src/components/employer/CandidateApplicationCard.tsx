@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   FileText,
@@ -13,8 +13,16 @@ import {
 } from "lucide-react";
 import { ApplicationItem } from "@viecngon/types";
 import { useUpdateApplicationStatus } from "@/hooks/recruiter/useUpdateApplicationStatus";
+import StatusDecisionModal, {
+  type DecisionTargetStatus,
+} from "@/components/employer/StatusDecisionModal";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge, getAiScoreTone } from "@/components/ui/StatusBadge";
+import {
+  canTransitionApplicationStatus,
+  isTerminalApplicationStatus,
+  normalizeApplicationStatus,
+} from "@/lib/application-status";
 import { formatDateVN } from "@/lib/formatters";
 
 interface CandidateApplicationCardProps {
@@ -25,9 +33,19 @@ export default function CandidateApplicationCard({
   application,
 }: CandidateApplicationCardProps) {
   const { mutate: updateStatus, isPending } = useUpdateApplicationStatus();
+  const [decisionTarget, setDecisionTarget] =
+    useState<DecisionTargetStatus | null>(null);
+
+  const normalizedStatus = normalizeApplicationStatus(application.status);
+  const isTerminal = isTerminalApplicationStatus(application.status);
 
   const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newStatus = e.target.value;
+    if (newStatus === normalizedStatus) return;
+    if (newStatus === "DUOC_NHAN" || newStatus === "BI_LOAI") {
+      setDecisionTarget(newStatus);
+      return;
+    }
     updateStatus({ maDon: application.applicationId, status: newStatus });
   };
 
@@ -98,17 +116,59 @@ export default function CandidateApplicationCard({
 
         <div className="relative">
           <select
-            value={application.status}
+            value={normalizedStatus}
             onChange={handleStatusChange}
-            disabled={isPending}
+            disabled={isPending || isTerminal}
+            title={
+              isTerminal
+                ? "Hồ sơ đã chốt kết quả, không thể thay đổi."
+                : undefined
+            }
             aria-label={`Cập nhật trạng thái hồ sơ của ${application.candidateName}`}
-            className="h-9 px-3 pr-7 text-xs font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors disabled:opacity-60 cursor-pointer"
+            className="h-9 px-3 pr-7 text-xs font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
           >
-            <option value="CHO_DUYET">Chờ duyệt</option>
-            <option value="DANG_XEM_XET">Đang xem xét</option>
-            <option value="PHONG_VAN">Mời phỏng vấn</option>
-            <option value="DUOC_NHAN">Được nhận</option>
-            <option value="BI_LOAI">Chưa phù hợp</option>
+            <option value="CHO_DUYET" disabled={normalizedStatus !== "CHO_DUYET"}>
+              Đã ứng tuyển
+            </option>
+            <option
+              value="DANG_XEM_XET"
+              disabled={
+                normalizedStatus !== "DANG_XEM_XET" &&
+                !canTransitionApplicationStatus(
+                  application.status,
+                  "DANG_XEM_XET",
+                )
+              }
+            >
+              Đang xem xét
+            </option>
+            <option
+              value="PHONG_VAN"
+              disabled={
+                normalizedStatus !== "PHONG_VAN" &&
+                !canTransitionApplicationStatus(application.status, "PHONG_VAN")
+              }
+            >
+              Mời phỏng vấn
+            </option>
+            <option
+              value="DUOC_NHAN"
+              disabled={
+                normalizedStatus !== "DUOC_NHAN" &&
+                !canTransitionApplicationStatus(application.status, "DUOC_NHAN")
+              }
+            >
+              Được nhận
+            </option>
+            <option
+              value="BI_LOAI"
+              disabled={
+                normalizedStatus !== "BI_LOAI" &&
+                !canTransitionApplicationStatus(application.status, "BI_LOAI")
+              }
+            >
+              Chưa phù hợp
+            </option>
           </select>
           {isPending && (
             <Loader2
@@ -126,6 +186,22 @@ export default function CandidateApplicationCard({
           <ChevronRight size={14} />
         </Link>
       </div>
+
+      <StatusDecisionModal
+        isOpen={decisionTarget !== null}
+        onClose={() => setDecisionTarget(null)}
+        targetStatus={decisionTarget}
+        applicationId={application.applicationId}
+        candidateName={application.candidateName}
+        candidateEmail={application.contactEmail}
+        jobTitle={application.jobTitle}
+        isPending={isPending}
+        onConfirm={(payload) =>
+          updateStatus(payload, {
+            onSuccess: () => setDecisionTarget(null),
+          })
+        }
+      />
     </div>
   );
 }

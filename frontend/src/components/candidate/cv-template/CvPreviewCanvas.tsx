@@ -52,14 +52,14 @@ export default function CvPreviewCanvas({
             />
           </div>
           <Link
-            href="/profile"
+            href="/cv-profile"
             className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-colors"
           >
             Cập nhật hồ sơ ngay
           </Link>
         </div>
       ) : (
-        <div className="w-full max-w-[820px] bg-white shadow-2xl rounded-xs overflow-hidden">
+        <div className="w-full max-w-205 bg-white shadow-2xl rounded-xs overflow-hidden">
           <PreviewComponent data={profile} customization={customization} />
         </div>
       )}

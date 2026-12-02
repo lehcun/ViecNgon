@@ -858,6 +858,7 @@ export interface ApplicationDetailResponse {
   // Thông tin công việc
   jobId: string;
   jobTitle: string;
+  companyName?: string;
 
   // Thông tin ứng viên
   candidateId: string;
@@ -903,6 +904,21 @@ export interface ScheduleInterviewPayload {
   thoiGian: string; // Định dạng ISO 8601
   moTa?: string;
   taoGoogleMeet: boolean;
+}
+
+export interface UpdateApplicationStatusPayload {
+  maDon: string;
+  status: string;
+  sendEmail?: boolean;
+  emailSubject?: string;
+  emailContent?: string;
+}
+
+export interface UpdateApplicationStatusResponse {
+  maDon: string;
+  trangThai: string;
+  emailSent: boolean;
+  emailWarning?: string;
 }
 
 // =====================================================================

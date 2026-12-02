@@ -1,22 +1,36 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
-import { ApplicationDetailResponse } from '@viecngon/types';
+import type {
+  ApplicationDetailResponse,
+  UpdateApplicationStatusResponse,
+} from '@viecngon/types';
 import { MailerService } from '@nestjs-modules/mailer';
 import { GoogleCalendarService } from 'src/calender/google-calendar.service';
 import { ScheduleInterviewDto } from './dto/schedule-interview.dto';
+import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
 import { AiMatchService } from 'src/ai/ai-match.service';
 import {
   MIN_PROFILE_COMPLETION_FOR_CV,
   calculateCandidateProfileCompletion,
 } from 'src/candidate/utils/profile-completion.util';
+import {
+  buildDecisionEmailHtml,
+  buildStatusNotification,
+  isTerminalApplicationStatus,
+  validateStatusTransition,
+} from './application-status.helper';
 
 @Injectable()
 export class ApplicationsService {
+  private readonly logger = new Logger(ApplicationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailerService: MailerService,
@@ -195,12 +209,116 @@ export class ApplicationsService {
     }));
   }
 
-  async updateApplicationStatus(maDon: string, trangThai: string) {
-    // Các trạng thái hợp lệ như đã thống nhất: CHUA_XEM, DA_XEM, PHU_HOP, KHONG_PHU_HOP, PHONG_VAN [3]
-    return this.prisma.donXinViec.update({
-      where: { maDon: maDon },
-      data: { trangThai: trangThai },
+  async updateApplicationStatus(
+    maDon: string,
+    dto: UpdateApplicationStatusDto,
+    employerAccountId: string,
+  ): Promise<UpdateApplicationStatusResponse> {
+    const application = await this.prisma.donXinViec.findUnique({
+      where: { maDon },
+      include: {
+        congViec: {
+          select: {
+            tenCongViec: true,
+            nhaTuyenDung: {
+              select: {
+                maTaiKhoan: true,
+                congTy: { select: { tenCongTy: true } },
+              },
+            },
+          },
+        },
+        ungVien: {
+          select: {
+            tenUngVien: true,
+            maTaiKhoan: true,
+            taiKhoan: { select: { email: true } },
+          },
+        },
+      },
     });
+
+    if (!application) {
+      throw new NotFoundException('Không tìm thấy đơn ứng tuyển này.');
+    }
+
+    if (application.congViec.nhaTuyenDung.maTaiKhoan !== employerAccountId) {
+      throw new ForbiddenException(
+        'Bạn không có quyền cập nhật đơn ứng tuyển này.',
+      );
+    }
+
+    const nextStatus = validateStatusTransition(
+      application.trangThai,
+      dto.status,
+    );
+    const companyName =
+      application.congViec.nhaTuyenDung.congTy?.tenCongTy || 'Nhà tuyển dụng';
+    const jobTitle = application.congViec.tenCongViec;
+    const notification = buildStatusNotification({
+      nextStatus,
+      jobTitle,
+      companyName,
+    });
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.donXinViec.update({
+        where: { maDon },
+        data: { trangThai: nextStatus },
+      });
+
+      if (notification) {
+        await tx.thongBao.create({
+          data: {
+            tieuDe: notification.tieuDe,
+            noiDung: notification.noiDung,
+            trangThai: 'CHUA_DOC',
+            maTaiKhoan: application.ungVien.maTaiKhoan,
+          },
+        });
+      }
+
+      return saved;
+    });
+
+    let emailSent = false;
+    let emailWarning: string | undefined;
+
+    if (
+      (nextStatus === 'DUOC_NHAN' || nextStatus === 'BI_LOAI') &&
+      dto.sendEmail !== false
+    ) {
+      const { subject, html } = buildDecisionEmailHtml({
+        nextStatus,
+        candidateName: application.ungVien.tenUngVien || 'Ứng viên',
+        jobTitle,
+        companyName,
+        customSubject: dto.emailSubject,
+        customContent: dto.emailContent,
+      });
+
+      try {
+        await this.mailerService.sendMail({
+          to: application.ungVien.taiKhoan.email,
+          subject,
+          html,
+        });
+        emailSent = true;
+      } catch (err) {
+        this.logger.warn(
+          `Gửi email cập nhật trạng thái đơn ${maDon} thất bại: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        emailWarning =
+          'Đã cập nhật trạng thái nhưng gửi email thất bại. Bạn có thể dùng nút Gửi Email để gửi lại.';
+      }
+    }
+
+    return {
+      maDon: updated.maDon,
+      trangThai: updated.trangThai,
+      emailSent,
+      ...(emailWarning ? { emailWarning } : {}),
+    };
   }
 
   async getApplicationDetail(
@@ -215,6 +333,11 @@ export class ApplicationsService {
           select: {
             maCongViec: true,
             tenCongViec: true,
+            nhaTuyenDung: {
+              select: {
+                congTy: { select: { tenCongTy: true } },
+              },
+            },
           },
         },
         // Lấy thông tin Ứng viên & Hybrid CV của họ
@@ -261,6 +384,8 @@ export class ApplicationsService {
       // --- THÔNG TIN CÔNG VIỆC (JOB INFO) ---
       jobId: application.congViec.maCongViec,
       jobTitle: application.congViec.tenCongViec,
+      companyName:
+        application.congViec.nhaTuyenDung?.congTy?.tenCongTy ?? undefined,
 
       // --- THÔNG TIN ỨNG VIÊN (CANDIDATE INFO) ---
       candidateId: ungVien.maUngVien,
@@ -357,6 +482,11 @@ export class ApplicationsService {
 
     if (!application)
       throw new NotFoundException('Không tìm thấy đơn xin việc');
+    if (isTerminalApplicationStatus(application.trangThai)) {
+      throw new BadRequestException(
+        'Hồ sơ đã chốt kết quả, không thể mời phỏng vấn thêm.',
+      );
+    }
     const candidateEmail = application.ungVien.taiKhoan.email;
 
     // 2. Gọi Google Calendar API để sinh link Meet (có fallback an toàn nếu token hết hạn)

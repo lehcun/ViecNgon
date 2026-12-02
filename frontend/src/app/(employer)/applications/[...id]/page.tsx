@@ -22,6 +22,9 @@ import { useApplicationDetail } from "@/hooks/recruiter/useApplicationDetail";
 import { useUpdateApplicationStatus } from "@/hooks/recruiter/useUpdateApplicationStatus";
 import SendEmailModal from "@/components/employer/SendEmailModel";
 import ScheduleInterviewModal from "@/components/employer/ScheduleInterviewModal";
+import StatusDecisionModal, {
+  type DecisionTargetStatus,
+} from "@/components/employer/StatusDecisionModal";
 import AiCandidateScreeningCard from "@/components/employer/AiCandidateScreeningCard";
 import CandidateEvaluationCard from "@/components/employer/CandidateEvaluationCard";
 import { useAuthStore } from "@/store/authStore";
@@ -29,6 +32,10 @@ import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { DetailPaneSkeleton, ErrorState } from "@/components/ui/StateViews";
+import {
+  canTransitionApplicationStatus,
+  getDisabledReason,
+} from "@/lib/application-status";
 import { formatDateVN, sanitizeRichHtml } from "@/lib/formatters";
 
 const EVALUABLE_APPLICATION_STATUSES = new Set([
@@ -55,6 +62,8 @@ export default function ApplicationDetailPage() {
   const { user } = useAuthStore();
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [decisionTarget, setDecisionTarget] =
+    useState<DecisionTargetStatus | null>(null);
 
   if (isLoading) {
     return (
@@ -90,6 +99,23 @@ export default function ApplicationDetailPage() {
   const handleUpdateStatus = (newStatus: string) => {
     updateStatus({ maDon: application.applicationId, status: newStatus });
   };
+
+  const canMarkReviewing = canTransitionApplicationStatus(
+    application.status,
+    "DANG_XEM_XET",
+  );
+  const canScheduleInterview = canTransitionApplicationStatus(
+    application.status,
+    "PHONG_VAN",
+  );
+  const canMarkHired = canTransitionApplicationStatus(
+    application.status,
+    "DUOC_NHAN",
+  );
+  const canMarkRejected = canTransitionApplicationStatus(
+    application.status,
+    "BI_LOAI",
+  );
 
   return (
     <div className="max-w-6xl mx-auto p-6 md:p-8 pb-14 space-y-6">
@@ -168,6 +194,8 @@ export default function ApplicationDetailPage() {
           <Button
             variant="primary"
             size="md"
+            disabled={!canScheduleInterview}
+            title={getDisabledReason(application.status, "PHONG_VAN")}
             onClick={() => setIsScheduleModalOpen(true)}
           >
             <CalendarClock size={16} />
@@ -185,7 +213,8 @@ export default function ApplicationDetailPage() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={isUpdatingStatus || application.status === "DANG_XEM_XET"}
+            disabled={isUpdatingStatus || !canMarkReviewing}
+            title={getDisabledReason(application.status, "DANG_XEM_XET")}
             onClick={() => handleUpdateStatus("DANG_XEM_XET")}
           >
             <UserCheck size={14} />
@@ -194,8 +223,9 @@ export default function ApplicationDetailPage() {
           <Button
             variant="secondary"
             size="sm"
-            disabled={isUpdatingStatus || application.status === "DUOC_NHAN"}
-            onClick={() => handleUpdateStatus("DUOC_NHAN")}
+            disabled={isUpdatingStatus || !canMarkHired}
+            title={getDisabledReason(application.status, "DUOC_NHAN")}
+            onClick={() => setDecisionTarget("DUOC_NHAN")}
             className="text-success-text border-success-border hover:bg-success-light"
           >
             <CheckCircle2 size={14} />
@@ -204,8 +234,9 @@ export default function ApplicationDetailPage() {
           <Button
             variant="danger"
             size="sm"
-            disabled={isUpdatingStatus || application.status === "BI_LOAI"}
-            onClick={() => handleUpdateStatus("BI_LOAI")}
+            disabled={isUpdatingStatus || !canMarkRejected}
+            title={getDisabledReason(application.status, "BI_LOAI")}
+            onClick={() => setDecisionTarget("BI_LOAI")}
           >
             <XCircle size={14} />
             Chưa phù hợp
@@ -426,6 +457,23 @@ export default function ApplicationDetailPage() {
         applicationId={application.applicationId}
         candidateName={application.candidateName}
         jobTitle={application.jobTitle}
+      />
+
+      <StatusDecisionModal
+        isOpen={decisionTarget !== null}
+        onClose={() => setDecisionTarget(null)}
+        targetStatus={decisionTarget}
+        applicationId={application.applicationId}
+        candidateName={application.candidateName}
+        candidateEmail={application.contact.email}
+        jobTitle={application.jobTitle}
+        companyName={application.companyName}
+        isPending={isUpdatingStatus}
+        onConfirm={(payload) =>
+          updateStatus(payload, {
+            onSuccess: () => setDecisionTarget(null),
+          })
+        }
       />
     </div>
   );
