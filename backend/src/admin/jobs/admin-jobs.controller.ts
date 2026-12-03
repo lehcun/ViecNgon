@@ -12,6 +12,7 @@ import type {
   AdminJobDetailResponse,
   AdminJobsListResponse,
   DeleteAdminJobResponse,
+  JobDeleteCheckResponse,
 } from '@viecngon/types';
 import { AdminOnly } from '../../auth/decorators/admin-only.decorator';
 import { AdminJobsService } from './admin-jobs.service';
@@ -27,6 +28,13 @@ export class AdminJobsController {
   @Get()
   findAll(@Query() query: QueryAdminJobsDto): Promise<AdminJobsListResponse> {
     return this.adminJobsService.findAll(query);
+  }
+
+  @Get(':id/delete-check')
+  checkDeleteConstraints(
+    @Param('id') id: string,
+  ): Promise<JobDeleteCheckResponse> {
+    return this.adminJobsService.checkDeleteConstraints(id);
   }
 
   @Get(':id')

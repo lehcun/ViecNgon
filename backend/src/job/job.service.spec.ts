@@ -173,4 +173,37 @@ describe('JobService', () => {
     expect(detail.branch?.id).toBe('cn-1');
     expect(detail.applicationsCount).toBe(3);
   });
+
+  it('removeEmployerJob chặn xóa (ConflictException 409) khi tin đang có đơn ứng tuyển chưa kết thúc và xóa mềm khi sạch ràng buộc', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'ntd-1',
+      maCongTy: 'ct-1',
+    });
+    prisma.congViec.findUnique.mockResolvedValue({
+      maCongViec: 'j-1',
+      maNTD: 'ntd-1',
+      trangThai: 'DA_DUYET',
+      deletedAt: null,
+      nhaTuyenDung: { maCongTy: 'ct-1' },
+    });
+    prisma.donXinViec.findMany.mockResolvedValue([{ trangThai: 'PHONG_VAN' }]);
+    prisma.lichPhongVan.findMany.mockResolvedValue([]);
+
+    await expect(service.removeEmployerJob('tk-hr', 'j-1')).rejects.toThrow(
+      'Đang có 1 hồ sơ ứng tuyển',
+    );
+    expect(prisma.congViec.update).not.toHaveBeenCalled();
+
+    prisma.donXinViec.findMany.mockResolvedValue([{ trangThai: 'BI_LOAI' }]);
+    prisma.congViec.update.mockResolvedValue({ maCongViec: 'j-1' });
+
+    const ok = await service.removeEmployerJob('tk-hr', 'j-1');
+    expect(ok.message).toContain('Xóa tin tuyển dụng thành công');
+    expect(prisma.congViec.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { maCongViec: 'j-1' },
+        data: expect.objectContaining({ trangThai: 'DA_AN' }),
+      }),
+    );
+  });
 });

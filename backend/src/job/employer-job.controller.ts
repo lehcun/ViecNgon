@@ -104,8 +104,20 @@ export class EmployerJobController {
   }
 
   /**
+   * GET /employer/jobs/:id/delete-check
+   * Kiểm tra ràng buộc toàn vẹn dữ liệu trước khi xóa tin tuyển dụng
+   */
+  @Get(':id/delete-check')
+  async checkEmployerJobDelete(
+    @CurrentUser('userId') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.jobService.checkEmployerJobDeleteConstraints(userId, id);
+  }
+
+  /**
    * DELETE /employer/jobs/:id
-   * Xóa tin tuyển dụng có kiểm tra quyền sở hữu
+   * Xóa tin tuyển dụng có kiểm tra quyền sở hữu và ràng buộc dữ liệu
    */
   @Delete(':id')
   async deleteEmployerJob(
@@ -115,4 +127,3 @@ export class EmployerJobController {
     return this.jobService.removeEmployerJob(userId, id);
   }
 }
-

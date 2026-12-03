@@ -1,8 +1,11 @@
+import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { JobDeleteCheckResponse } from '@viecngon/types';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { RepostJobDto } from './dto/repost-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
+import { evaluateJobDeleteConstraints } from './job-delete-guard.helper';
 import { requireOwnedEmployerJob } from './job-employer-query.helper';
 import { buildUniqueJobSlug } from './job.mapper';
 
@@ -183,22 +186,51 @@ export async function toggleEmployerJobVisibility(
   });
 }
 
+export async function checkEmployerJobDelete(
+  prisma: PrismaService,
+  userId: string,
+  jobId: string,
+): Promise<JobDeleteCheckResponse> {
+  const { job } = await requireOwnedEmployerJob(
+    prisma,
+    userId,
+    jobId,
+    'Bạn không có quyền kiểm tra xóa tin tuyển dụng này.',
+  );
+
+  return evaluateJobDeleteConstraints(prisma, job);
+}
+
 export async function removeEmployerJobRecord(
   prisma: PrismaService,
   userId: string,
   jobId: string,
 ) {
-  await requireOwnedEmployerJob(
+  const { job } = await requireOwnedEmployerJob(
     prisma,
     userId,
     jobId,
     'Bạn không có quyền xóa tin tuyển dụng này.',
   );
 
-  await prisma.$transaction([
-    prisma.congViecKyNang.deleteMany({ where: { maCongViec: jobId } }),
-    prisma.congViec.delete({ where: { maCongViec: jobId } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    const check = await evaluateJobDeleteConstraints(tx, job);
+    if (!check.canDelete) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'JOB_DELETE_BLOCKED',
+        message: check.blockers.map((b) => b.detail).join(' '),
+        blockers: check.blockers,
+        suggestHide: check.suggestHide,
+      });
+    }
+
+    const now = new Date();
+    await tx.congViec.update({
+      where: { maCongViec: jobId },
+      data: { trangThai: 'DA_AN', deletedAt: now, ngayCapNhat: now },
+    });
+  });
 
   return { message: 'Xóa tin tuyển dụng thành công.' };
 }

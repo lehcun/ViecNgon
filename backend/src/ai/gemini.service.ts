@@ -7,12 +7,28 @@ import {
 } from '@nestjs/common';
 import { GoogleGenAI, Schema } from '@google/genai';
 
+const EXCLUDED_MODEL_KEYWORDS = [
+  'embedding',
+  'image',
+  'tts',
+  'audio',
+  'aqa',
+  'veo',
+  'imagen',
+  'robotics',
+  'computer-use',
+  'deep-research',
+  'thinking',
+];
+
+const SAFE_STABLE_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
 @Injectable()
 export class GeminiService implements OnModuleInit {
   private readonly logger = new Logger(GeminiService.name);
   private readonly client: GoogleGenAI | null;
   private readonly defaultModel =
-    process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+    process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   private readonly fallbackModels = (process.env.GEMINI_FALLBACK_MODELS || '')
     .split(',')
     .map((m) => m.trim())
@@ -39,7 +55,7 @@ export class GeminiService implements OnModuleInit {
 
   /**
    * Gọi Google Gemini với Structured Outputs (JSON Schema),
-   * tích hợp retry cho lỗi 429/503 và timeout bảo vệ.
+   * tích hợp retry cho lỗi 429/503, tự bỏ thinkingConfig khi model không hỗ trợ và fallback model.
    */
   async generateStructuredJson<T>(options: {
     systemInstruction: string;
@@ -66,13 +82,20 @@ export class GeminiService implements OnModuleInit {
 
     const dynamicFallbacks = await this.getAvailableFallbackModels();
     const candidateModels = Array.from(
-      new Set([model, ...this.fallbackModels, ...dynamicFallbacks]),
+      new Set([
+        model,
+        ...this.fallbackModels,
+        ...SAFE_STABLE_MODELS,
+        ...dynamicFallbacks,
+      ]),
     ).filter((m) => !this.deadModels.has(m));
 
     const maxAttemptsPerModel = 2;
     let lastError: unknown;
+    let lastModel = model;
 
     for (const currentModel of candidateModels) {
+      lastModel = currentModel;
       for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt++) {
         try {
           const response = await this.callGenerateContent({
@@ -109,6 +132,16 @@ export class GeminiService implements OnModuleInit {
             break;
           }
 
+          if (
+            this.isBadRequestError(error) &&
+            !this.isInvalidApiKeyError(error)
+          ) {
+            this.logger.warn(
+              `Model ${currentModel} trả về 400 (không tương thích cấu hình/schema), chuyển sang model dự phòng...`,
+            );
+            break;
+          }
+
           if (isRetryable && attempt < maxAttemptsPerModel) {
             const delayMs = attempt * 1000;
             this.logger.warn(
@@ -127,15 +160,21 @@ export class GeminiService implements OnModuleInit {
         }
       }
 
-      if (
-        !this.isRetryableError(lastError) &&
-        !this.isNotFoundError(lastError)
-      ) {
+      const canFallbackModel =
+        this.isRetryableError(lastError) ||
+        this.isNotFoundError(lastError) ||
+        (this.isBadRequestError(lastError) &&
+          !this.isInvalidApiKeyError(lastError));
+
+      if (!canFallbackModel) {
         break;
       }
     }
 
-    this.logger.error('Lỗi khi gọi Gemini API:', lastError);
+    this.logger.error(
+      `Lỗi khi gọi Gemini API (model=${lastModel}):`,
+      lastError,
+    );
 
     if (this.isRetryableError(lastError)) {
       throw new ServiceUnavailableException(
@@ -168,48 +207,74 @@ export class GeminiService implements OnModuleInit {
       const models: string[] = [];
       for await (const m of pager) {
         const name = (m.name || '').replace(/^models\//, '');
+        const isExcluded = EXCLUDED_MODEL_KEYWORDS.some((kw) =>
+          name.includes(kw),
+        );
         if (
           name.startsWith('gemini-') &&
-          !name.includes('embedding') &&
-          !name.includes('image') &&
-          !name.includes('tts') &&
-          !name.includes('audio') &&
+          !isExcluded &&
           (!m.supportedActions ||
             m.supportedActions.includes('generateContent'))
         ) {
           models.push(name);
         }
       }
-      // Ưu tiên flash trước pro
-      models.sort((a, b) => {
-        const aFlash = a.includes('flash') ? 0 : 1;
-        const bFlash = b.includes('flash') ? 0 : 1;
-        return aFlash - bFlash;
-      });
-      this.discoveredModelsCache = models.slice(0, 5);
+
+      models.sort(
+        (a, b) => this.rankModelPriority(a) - this.rankModelPriority(b),
+      );
+      this.discoveredModelsCache = models.slice(0, 6);
       return this.discoveredModelsCache;
     } catch {
       return [];
     }
   }
 
-  private isNotFoundError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') return false;
+  private rankModelPriority(name: string): number {
+    const isUnstable = name.includes('exp') || name.includes('preview');
+    const isFlash = name.includes('flash');
+    if (isFlash && !isUnstable) return 0;
+    if (!isUnstable) return 1;
+    if (isFlash) return 2;
+    return 3;
+  }
+
+  private getErrorMetadata(error: unknown): {
+    status?: number;
+    message: string;
+  } {
+    if (!error || typeof error !== 'object') {
+      return { message: '' };
+    }
     const err = error as { status?: number; code?: number; message?: string };
+    return {
+      status: err.status ?? err.code,
+      message: (err.message ?? '').toLowerCase(),
+    };
+  }
+
+  private isNotFoundError(error: unknown): boolean {
+    const { status, message } = this.getErrorMetadata(error);
+    return status === 404 || message.includes('not_found');
+  }
+
+  private isBadRequestError(error: unknown): boolean {
+    const { status, message } = this.getErrorMetadata(error);
+    return status === 400 || message.includes('invalid_argument');
+  }
+
+  private isInvalidApiKeyError(error: unknown): boolean {
+    const { message } = this.getErrorMetadata(error);
     return (
-      err.status === 404 ||
-      err.code === 404 ||
-      (err.message ?? '').includes('NOT_FOUND')
+      message.includes('api key not valid') ||
+      message.includes('api_key_invalid')
     );
   }
 
   private isRetryableError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') return false;
-    const err = error as { status?: number; code?: number; message?: string };
-    const status = err.status ?? err.code;
+    const { status, message } = this.getErrorMetadata(error);
     if (status === 429 || status === 503) return true;
 
-    const message = (err.message ?? '').toLowerCase();
     return (
       message.includes('429') ||
       message.includes('rate limit') ||
@@ -258,9 +323,13 @@ export class GeminiService implements OnModuleInit {
         timeoutMs,
       );
     } catch (error) {
-      if (disableThinking && this.isThinkingConfigUnsupportedError(error)) {
+      if (
+        disableThinking &&
+        this.isBadRequestError(error) &&
+        !this.isInvalidApiKeyError(error)
+      ) {
         this.logger.warn(
-          `Model ${model} không hỗ trợ thinkingConfig, thử gọi lại không kèm thinkingConfig...`,
+          `Model ${model} trả về 400 khi kèm thinkingConfig, thử gọi lại không kèm thinkingConfig...`,
         );
         return await this.withTimeout(
           this.client!.models.generateContent({
@@ -273,17 +342,6 @@ export class GeminiService implements OnModuleInit {
       }
       throw error;
     }
-  }
-
-  private isThinkingConfigUnsupportedError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') return false;
-    const err = error as { status?: number; code?: number; message?: string };
-    const status = err.status ?? err.code;
-    const msg = (err.message ?? '').toLowerCase();
-    return (
-      status === 400 &&
-      (msg.includes('thinkingconfig') || msg.includes('thinkingbudget'))
-    );
   }
 
   private async withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

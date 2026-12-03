@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,7 +13,9 @@ import type {
   AdminJobStatus,
   AdminJobsListResponse,
   DeleteAdminJobResponse,
+  JobDeleteCheckResponse,
 } from '@viecngon/types';
+import { evaluateJobDeleteConstraints } from '../../job/job-delete-guard.helper';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   ADMIN_JOB_LIST_SELECT,
@@ -247,6 +250,18 @@ export class AdminJobsService {
     return { message: actionMessage, job: mapAdminJobListItem(updatedJob) };
   }
 
+  async checkDeleteConstraints(id: string): Promise<JobDeleteCheckResponse> {
+    const job = await this.prisma.congViec.findFirst({
+      where: { maCongViec: id, deletedAt: null },
+      select: { maCongViec: true, trangThai: true },
+    });
+    if (!job) {
+      throw new NotFoundException('Không tìm thấy tin tuyển dụng.');
+    }
+
+    return evaluateJobDeleteConstraints(this.prisma, job);
+  }
+
   async softDelete(
     id: string,
     dto?: DeleteAdminJobDto,
@@ -259,11 +274,23 @@ export class AdminJobsService {
         select: {
           maCongViec: true,
           tenCongViec: true,
+          trangThai: true,
           nhaTuyenDung: { select: { maTaiKhoan: true } },
         },
       });
       if (!target) {
         throw new NotFoundException('Không tìm thấy tin tuyển dụng.');
+      }
+
+      const check = await evaluateJobDeleteConstraints(tx, target);
+      if (!check.canDelete) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'JOB_DELETE_BLOCKED',
+          message: check.blockers.map((b) => b.detail).join(' '),
+          blockers: check.blockers,
+          suggestHide: check.suggestHide,
+        });
       }
 
       await tx.congViec.update({

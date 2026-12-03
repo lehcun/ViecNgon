@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import type {
   AdminUserActionResponse,
+  AdminUserDeleteCheckResponse,
   AdminUserDetailResponse,
   AdminUserQueryParams,
   AdminUsersListResponse,
@@ -90,6 +91,24 @@ export function useAdminUserDetail(userId: string | null) {
       ),
     enabled: Boolean(userId),
     staleTime: 30 * 1000,
+  });
+}
+
+export function useAdminUserDeleteCheck(
+  userId: string | null,
+  enabled: boolean,
+) {
+  return useQuery<AdminUserDeleteCheckResponse>({
+    queryKey: adminUserKeys.deleteCheck(userId ?? ""),
+    queryFn: () =>
+      requestAdminUsersApi<AdminUserDeleteCheckResponse>(
+        `/admin/users/${userId}/delete-check`,
+        { method: "GET" },
+        "Không thể kiểm tra ràng buộc xóa tài khoản.",
+      ),
+    enabled: Boolean(userId && enabled),
+    staleTime: 0,
+    retry: false,
   });
 }
 

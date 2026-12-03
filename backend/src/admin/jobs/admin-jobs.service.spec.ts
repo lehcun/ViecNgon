@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminJobsService } from './admin-jobs.service';
@@ -11,6 +15,12 @@ describe('AdminJobsService', () => {
       findFirst: jest.Mock;
       count: jest.Mock;
       update: jest.Mock;
+    };
+    donXinViec: {
+      findMany: jest.Mock;
+    };
+    lichPhongVan: {
+      findMany: jest.Mock;
     };
     thongBao: {
       create: jest.Mock;
@@ -58,6 +68,12 @@ describe('AdminJobsService', () => {
         findFirst: jest.fn(),
         count: jest.fn(),
         update: jest.fn(),
+      },
+      donXinViec: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      lichPhongVan: {
+        findMany: jest.fn().mockResolvedValue([]),
       },
       thongBao: {
         create: jest.fn(),
@@ -190,5 +206,55 @@ describe('AdminJobsService', () => {
 
     expect(res.deletedId).toBe('job-1');
     expect(prismaMock.thongBao.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('chặn xóa tin tuyển dụng (ConflictException 409) khi có đơn đang xử lý, trúng tuyển hoặc lịch phỏng vấn', async () => {
+    prismaMock.congViec.findFirst.mockResolvedValue({
+      maCongViec: 'job-busy',
+      tenCongViec: 'Backend NestJS',
+      trangThai: 'DA_DUYET',
+      nhaTuyenDung: { maTaiKhoan: 'hr-acc-1' },
+    });
+    prismaMock.donXinViec.findMany.mockResolvedValue([
+      { trangThai: 'DUOC_NHAN' },
+      { trangThai: 'PHONG_VAN' },
+    ]);
+    prismaMock.lichPhongVan.findMany.mockResolvedValue([
+      { trangThaiLich: 'Đã lên lịch' },
+    ]);
+
+    const check = await service.checkDeleteConstraints('job-busy');
+    expect(check.canDelete).toBe(false);
+    expect(check.suggestHide).toBe(true);
+    expect(check.blockers.map((b) => b.code)).toEqual([
+      'JOB_EMPLOYED_CANDIDATES',
+      'JOB_PENDING_APPLICATIONS',
+      'JOB_UPCOMING_INTERVIEWS',
+    ]);
+
+    await expect(
+      service.softDelete('job-busy', { reason: 'Test' }),
+    ).rejects.toThrow(ConflictException);
+    expect(prismaMock.congViec.update).not.toHaveBeenCalled();
+  });
+
+  it('cho phép xóa tin tuyển dụng khi mọi đơn ứng tuyển đều đã từ chối hoặc đã nghỉ việc', async () => {
+    prismaMock.congViec.findFirst.mockResolvedValue({
+      maCongViec: 'job-clean',
+      tenCongViec: 'Old Job',
+      trangThai: 'DA_AN',
+      nhaTuyenDung: { maTaiKhoan: 'hr-acc-1' },
+    });
+    prismaMock.donXinViec.findMany.mockResolvedValue([
+      { trangThai: 'BI_LOAI' },
+      { trangThai: 'DA_NGHI_VIEC' },
+    ]);
+    prismaMock.congViec.update.mockResolvedValue({});
+
+    const check = await service.checkDeleteConstraints('job-clean');
+    expect(check.canDelete).toBe(true);
+
+    const res = await service.softDelete('job-clean');
+    expect(res.deletedId).toBe('job-clean');
   });
 });

@@ -226,6 +226,11 @@ function AdminUsersWorkspace() {
             deleteUserMutation.isPending
           }
           onClose={() => setModalState(null)}
+          onSwitchToLock={() =>
+            setModalState((prev) =>
+              prev ? { mode: "lock", user: prev.user } : null,
+            )
+          }
           onConfirmLock={handleConfirmLock}
           onConfirmActivate={handleConfirmActivate}
           onConfirmRole={handleConfirmRole}

@@ -126,3 +126,30 @@ export interface DeleteAdminUserResponse {
   message: string;
   deletedId: string;
 }
+
+export type AdminUserDeleteBlockerCode =
+  | 'SELF_DELETE'
+  | 'LAST_ACTIVE_ADMIN'
+  | 'HR_ACTIVE_JOBS'
+  | 'HR_PENDING_APPLICATIONS'
+  | 'HR_UPCOMING_INTERVIEWS'
+  | 'HR_ACTIVE_CAMPAIGNS_OR_PAYMENTS'
+  | 'HR_SOLE_COMPANY_OWNER'
+  | 'CANDIDATE_ACTIVE_APPLICATIONS'
+  | 'CANDIDATE_EMPLOYED_OR_PENDING_RESIGN'
+  | 'CANDIDATE_UPCOMING_INTERVIEWS';
+
+export interface AdminUserDeleteBlocker {
+  code: AdminUserDeleteBlockerCode;
+  label: string;
+  count: number;
+  detail: string;
+}
+
+export interface AdminUserDeleteCheckResponse {
+  canDelete: boolean;
+  userId: string;
+  role: AdminUserRole;
+  blockers: AdminUserDeleteBlocker[];
+  suggestLock: boolean;
+}

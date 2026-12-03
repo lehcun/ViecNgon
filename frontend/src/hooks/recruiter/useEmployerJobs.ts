@@ -5,10 +5,12 @@ import type {
   EmployerJobsResponse,
   EmployerJobStatus,
   EmployerJobsQueryParams,
+  JobDeleteCheckResponse,
   RepostJobPayload,
 } from "@viecngon/types";
 import toast from "react-hot-toast";
 import { API_BASE_URL } from "@/lib/env";
+import { jobKeys } from "@/queries/queryKeys";
 
 export const EMPLOYER_JOBS_QUERY_KEY = ["employerJobs"] as const;
 
@@ -111,6 +113,37 @@ export function useToggleJobVisibility() {
     onError: (error) => {
       toast.error(error.message || "Lỗi cập nhật trạng thái tin.");
     },
+  });
+}
+
+/**
+ * Hook kiểm tra ràng buộc dữ liệu trước khi xóa tin tuyển dụng (GET /employer/jobs/:id/delete-check)
+ */
+export function useEmployerJobDeleteCheck(
+  jobId: string | null,
+  enabled: boolean,
+) {
+  return useQuery<JobDeleteCheckResponse>({
+    queryKey: jobKeys.employerDeleteCheck(jobId ?? ""),
+    queryFn: async () => {
+      const res = await fetch(
+        `${API_BASE_URL}/employer/jobs/${jobId}/delete-check`,
+        {
+          method: "GET",
+          credentials: "include",
+        },
+      );
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(
+          errJson?.message || "Không thể kiểm tra ràng buộc xóa tin tuyển dụng.",
+        );
+      }
+      return res.json();
+    },
+    enabled: Boolean(jobId && enabled),
+    staleTime: 0,
+    retry: false,
   });
 }
 

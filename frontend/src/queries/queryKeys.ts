@@ -21,6 +21,8 @@ export const jobKeys = {
   // Chi tiết một công việc
   details: () => [...jobKeys.all, "detail"],
   detail: (id: string) => [...jobKeys.details(), id],
+  employerDeleteCheck: (id: string) =>
+    [...jobKeys.detail(id), "employer-delete-check"] as const,
 
   // (Tính năng mở rộng) Việc làm đã lưu, đã ứng tuyển của ứng viên
   saved: () => [...jobKeys.all, "saved"],
@@ -79,6 +81,8 @@ export const adminUserKeys = {
     [...adminUserKeys.lists(), params] as const,
   details: () => [...adminUserKeys.all, "detail"] as const,
   detail: (id: string) => [...adminUserKeys.details(), id] as const,
+  deleteCheck: (id: string) =>
+    [...adminUserKeys.detail(id), "delete-check"] as const,
 };
 
 // --- KIỂM DUYỆT TIN TUYỂN DỤNG (ADMIN) ---
@@ -89,6 +93,8 @@ export const adminJobKeys = {
     [...adminJobKeys.lists(), params] as const,
   details: () => [...adminJobKeys.all, "detail"] as const,
   detail: (id: string) => [...adminJobKeys.details(), id] as const,
+  deleteCheck: (id: string) =>
+    [...adminJobKeys.detail(id), "delete-check"] as const,
 };
 
 // --- QUẢN LÝ GÓI DỊCH VỤ & GIAO DỊCH (ADMIN) ---

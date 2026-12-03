@@ -184,6 +184,11 @@ function AdminJobsWorkspace() {
           job={modalState.job}
           isSubmitting={moderateMutation.isPending || deleteMutation.isPending}
           onClose={() => setModalState(null)}
+          onSwitchToHide={() =>
+            setModalState((prev) =>
+              prev ? { mode: "hide", job: prev.job } : null,
+            )
+          }
           onConfirmApprove={handleConfirmApprove}
           onConfirmReject={handleConfirmReject}
           onConfirmHide={handleConfirmHide}

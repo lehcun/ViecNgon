@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,11 +9,16 @@ import { MailerService } from '@nestjs-modules/mailer';
 import { Prisma } from '@prisma/client';
 import type {
   AdminUserActionResponse,
+  AdminUserDeleteCheckResponse,
   AdminUserDetailResponse,
   AdminUsersListResponse,
   DeleteAdminUserResponse,
 } from '@viecngon/types';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  evaluateUserDeleteConstraints,
+  TARGET_ACCOUNT_DELETE_SELECT,
+} from './admin-user-delete-guard.helper';
 import {
   COMPANY_ROLE_LABELS,
   mapAdminUserListItem,
@@ -406,6 +412,21 @@ export class AdminUsersService {
     };
   }
 
+  async checkDeleteConstraints(
+    targetId: string,
+    currentAdminId: string,
+  ): Promise<AdminUserDeleteCheckResponse> {
+    const target = await this.prisma.taiKhoan.findFirst({
+      where: { maTaiKhoan: targetId, deletedAt: null },
+      select: TARGET_ACCOUNT_DELETE_SELECT,
+    });
+    if (!target) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    return evaluateUserDeleteConstraints(this.prisma, target, currentAdminId);
+  }
+
   async softDelete(
     targetId: string,
     dto: DeleteUserDto | undefined,
@@ -420,26 +441,31 @@ export class AdminUsersService {
     const deletedAccount = await this.prisma.$transaction(async (tx) => {
       const target = await tx.taiKhoan.findFirst({
         where: { maTaiKhoan: targetId, deletedAt: null },
-        select: {
-          maTaiKhoan: true,
-          email: true,
-          vaiTro: true,
-          trangThai: true,
-        },
+        select: TARGET_ACCOUNT_DELETE_SELECT,
       });
       if (!target) {
         throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
       }
 
-      if (target.vaiTro === 'ADMIN' && target.trangThai === 'HOATDONG') {
-        const activeAdmins = await tx.taiKhoan.count({
-          where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
-        });
-        if (activeAdmins <= 1) {
-          throw new BadRequestException(
-            'Không thể xóa tài khoản quản trị viên hoạt động cuối cùng của hệ thống.',
-          );
+      const check = await evaluateUserDeleteConstraints(
+        tx,
+        target,
+        currentAdminId,
+      );
+      if (!check.canDelete) {
+        if (
+          check.blockers.length === 1 &&
+          check.blockers[0].code === 'LAST_ACTIVE_ADMIN'
+        ) {
+          throw new BadRequestException(check.blockers[0].detail);
         }
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'USER_DELETE_BLOCKED',
+          message: check.blockers.map((b) => b.detail).join(' '),
+          blockers: check.blockers,
+          suggestLock: check.suggestLock,
+        });
       }
 
       const now = new Date();
@@ -448,6 +474,10 @@ export class AdminUsersService {
         data: { trangThai: 'KHOA', deletedAt: now },
       });
       await tx.passwordResetToken.updateMany({
+        where: { maTaiKhoan: targetId, usedAt: null },
+        data: { usedAt: now },
+      });
+      await tx.emailVerificationToken.updateMany({
         where: { maTaiKhoan: targetId, usedAt: null },
         data: { usedAt: now },
       });

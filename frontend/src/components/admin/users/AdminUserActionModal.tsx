@@ -1,11 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, Lock, Shield, Trash2, Unlock, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  Lock,
+  Shield,
+  Trash2,
+  Unlock,
+  X,
+} from "lucide-react";
 import type {
   AdminUserListItem,
   EmployerCompanyRole,
 } from "@viecngon/types";
+import { useAdminUserDeleteCheck } from "@/hooks/admin/useAdminUsers";
 import { ROLE_META } from "./AdminUsersTable";
 
 export type AdminUserModalMode = "lock" | "activate" | "role" | "delete";
@@ -15,6 +25,7 @@ interface AdminUserActionModalProps {
   user: AdminUserListItem;
   isSubmitting: boolean;
   onClose: () => void;
+  onSwitchToLock?: () => void;
   onConfirmLock: (reason: string) => void;
   onConfirmActivate: () => void;
   onConfirmRole: (nextCompanyRole: EmployerCompanyRole) => void;
@@ -26,6 +37,7 @@ export default function AdminUserActionModal({
   user,
   isSubmitting,
   onClose,
+  onSwitchToLock,
   onConfirmLock,
   onConfirmActivate,
   onConfirmRole,
@@ -37,6 +49,15 @@ export default function AdminUserActionModal({
   const [selectedCompanyRole, setSelectedCompanyRole] =
     useState<EmployerCompanyRole>(currentCompanyRole);
 
+  const {
+    data: deleteCheck,
+    isLoading: isCheckingDelete,
+    isError: isCheckError,
+  } = useAdminUserDeleteCheck(user.maTaiKhoan, mode === "delete");
+
+  const isDeleteBlocked =
+    mode === "delete" && Boolean(deleteCheck && !deleteCheck.canDelete);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === "lock") {
@@ -44,6 +65,7 @@ export default function AdminUserActionModal({
     } else if (mode === "activate") {
       onConfirmActivate();
     } else if (mode === "delete") {
+      if (isCheckingDelete || isDeleteBlocked) return;
       onConfirmDelete(reason.trim());
     } else {
       onConfirmRole(selectedCompanyRole);
@@ -110,7 +132,7 @@ export default function AdminUserActionModal({
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
           <div className="bg-surface-page border border-border-default rounded-xl p-3.5 text-sm">
             <p className="font-semibold text-text-primary">{user.tenNguoiDung}</p>
             <p className="text-xs text-text-muted mt-0.5">{user.email}</p>
@@ -122,7 +144,75 @@ export default function AdminUserActionModal({
             </p>
           </div>
 
-          {(mode === "lock" || mode === "delete") && (
+          {mode === "delete" && isCheckingDelete && (
+            <div className="rounded-xl border border-border-default p-4 space-y-2.5 animate-pulse">
+              <div className="h-4 w-48 rounded bg-surface-muted" />
+              <div className="h-3.5 w-full rounded bg-surface-muted" />
+              <div className="h-3.5 w-4/5 rounded bg-surface-muted" />
+            </div>
+          )}
+
+          {mode === "delete" && !isCheckingDelete && isDeleteBlocked && deleteCheck && (
+            <div className="rounded-xl border border-warning-border bg-warning-soft p-4 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle
+                  size={18}
+                  className="text-warning-text shrink-0 mt-0.5"
+                />
+                <div className="text-xs sm:text-sm text-warning-text">
+                  <p className="font-bold">
+                    Không thể xóa vì còn ràng buộc dữ liệu đang hoạt động
+                  </p>
+                  <p className="text-text-secondary mt-0.5 text-xs">
+                    Hãy xử lý các mục sau trước khi xóa hoặc chuyển sang{" "}
+                    <strong>Khóa tài khoản</strong> để bảo toàn dữ liệu:
+                  </p>
+                </div>
+              </div>
+
+              <ul className="space-y-2">
+                {deleteCheck.blockers.map((blocker) => (
+                  <li
+                    key={blocker.code}
+                    className="rounded-lg bg-surface-card border border-warning-border/70 p-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-text-primary">
+                        {blocker.label}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-warning-light text-warning-text font-bold tabular-nums shrink-0">
+                        {blocker.count}
+                      </span>
+                    </div>
+                    <p className="text-text-secondary mt-1">{blocker.detail}</p>
+                  </li>
+                ))}
+              </ul>
+
+              {!deleteCheck.suggestLock && user.trangThai === "KHOA" && (
+                <p className="text-xs text-text-muted italic">
+                  Tài khoản này hiện đã ở trạng thái Khóa (KHOA) nên không thể
+                  đăng nhập.
+                </p>
+              )}
+            </div>
+          )}
+
+          {mode === "delete" && !isCheckingDelete && deleteCheck?.canDelete && (
+            <div className="rounded-xl border border-success-border bg-success-soft px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-success-text">
+              <CheckCircle2 size={15} className="shrink-0" />
+              <span>Không có ràng buộc đang hoạt động — Có thể xóa an toàn.</span>
+            </div>
+          )}
+
+          {mode === "delete" && !isCheckingDelete && isCheckError && (
+            <p className="text-xs text-warning-text">
+              Không thể kiểm tra trước ràng buộc. Hệ thống vẫn sẽ xác thực an toàn
+              khi bạn bấm Xác nhận xóa.
+            </p>
+          )}
+
+          {(mode === "lock" || (mode === "delete" && !isDeleteBlocked)) && (
             <div className="space-y-2">
               <p className="text-sm text-text-secondary">
                 {mode === "lock"
@@ -205,19 +295,32 @@ export default function AdminUserActionModal({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-border-default bg-surface-page flex items-center justify-end gap-2.5">
+        <div className="px-6 py-4 border-t border-border-default bg-surface-page flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
             className="h-10 px-4 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-sm font-semibold text-text-secondary transition-colors"
           >
-            Hủy
+            {isDeleteBlocked ? "Đóng" : "Hủy"}
           </button>
+
+          {isDeleteBlocked && deleteCheck?.suggestLock && onSwitchToLock && (
+            <button
+              type="button"
+              onClick={onSwitchToLock}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-warning hover:bg-warning-hover text-white text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <Lock size={15} />
+              <span>Chuyển sang Khóa tài khoản</span>
+            </button>
+          )}
 
           <button
             type="submit"
-            disabled={isSubmitting || roleUnchanged}
+            disabled={
+              isSubmitting || roleUnchanged || isCheckingDelete || isDeleteBlocked
+            }
             className={`inline-flex items-center gap-2 h-10 px-4 rounded-lg text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
               mode === "lock" || mode === "delete"
                 ? "bg-danger hover:bg-danger-hover"

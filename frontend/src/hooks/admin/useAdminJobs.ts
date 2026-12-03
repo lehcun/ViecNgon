@@ -13,6 +13,7 @@ import type {
   AdminJobsListResponse,
   DeleteAdminJobPayload,
   DeleteAdminJobResponse,
+  JobDeleteCheckResponse,
   ModerateAdminJobPayload,
 } from "@viecngon/types";
 import { toast } from "react-hot-toast";
@@ -87,6 +88,24 @@ export function useAdminJobDetail(jobId: string | null) {
       ),
     enabled: Boolean(jobId),
     staleTime: 30 * 1000,
+  });
+}
+
+export function useAdminJobDeleteCheck(
+  jobId: string | null,
+  enabled: boolean,
+) {
+  return useQuery<JobDeleteCheckResponse>({
+    queryKey: adminJobKeys.deleteCheck(jobId ?? ""),
+    queryFn: () =>
+      requestAdminJobsApi<JobDeleteCheckResponse>(
+        `/admin/jobs/${jobId}/delete-check`,
+        { method: "GET" },
+        "Không thể kiểm tra ràng buộc xóa tin tuyển dụng.",
+      ),
+    enabled: Boolean(jobId && enabled),
+    staleTime: 0,
+    retry: false,
   });
 }
 

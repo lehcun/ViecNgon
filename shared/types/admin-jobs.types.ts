@@ -107,3 +107,22 @@ export interface DeleteAdminJobResponse {
   message: string;
   deletedId: string;
 }
+
+export type JobDeleteBlockerCode =
+  | 'JOB_PENDING_APPLICATIONS'
+  | 'JOB_EMPLOYED_CANDIDATES'
+  | 'JOB_UPCOMING_INTERVIEWS';
+
+export interface JobDeleteBlocker {
+  code: JobDeleteBlockerCode;
+  label: string;
+  count: number;
+  detail: string;
+}
+
+export interface JobDeleteCheckResponse {
+  canDelete: boolean;
+  jobId: string;
+  blockers: JobDeleteBlocker[];
+  suggestHide: boolean;
+}

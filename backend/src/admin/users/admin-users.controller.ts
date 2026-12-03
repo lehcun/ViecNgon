@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type {
   AdminUserActionResponse,
+  AdminUserDeleteCheckResponse,
   AdminUserDetailResponse,
   AdminUsersListResponse,
   DeleteAdminUserResponse,
@@ -29,6 +30,14 @@ export class AdminUsersController {
   @Get()
   findAll(@Query() query: QueryAdminUsersDto): Promise<AdminUsersListResponse> {
     return this.adminUsersService.findAll(query);
+  }
+
+  @Get(':id/delete-check')
+  checkDeleteConstraints(
+    @Param('id') id: string,
+    @CurrentUser('userId') currentAdminId: string,
+  ): Promise<AdminUserDeleteCheckResponse> {
+    return this.adminUsersService.checkDeleteConstraints(id, currentAdminId);
   }
 
   @Get(':id')

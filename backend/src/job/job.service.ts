@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,7 +18,9 @@ import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { RepostJobDto } from './dto/repost-job.dto';
 import { SearchJobsDto } from './dto/search-jobs.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
+import { evaluateJobDeleteConstraints } from './job-delete-guard.helper';
 import {
+  checkEmployerJobDelete,
   removeEmployerJobRecord,
   repostEmployerJobRecord,
   toggleEmployerJobVisibility,
@@ -240,13 +243,33 @@ export class JobService {
   }
 
   async remove(id: string) {
-    const job = await this.prisma.congViec.findUnique({
-      where: { maCongViec: id },
+    await this.prisma.$transaction(async (tx) => {
+      const job = await tx.congViec.findFirst({
+        where: { maCongViec: id, deletedAt: null },
+        select: { maCongViec: true, trangThai: true },
+      });
+      if (!job) {
+        throw new NotFoundException(`Không tìm thấy việc làm với ID: ${id}`);
+      }
+
+      const check = await evaluateJobDeleteConstraints(tx, job);
+      if (!check.canDelete) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'JOB_DELETE_BLOCKED',
+          message: check.blockers.map((b) => b.detail).join(' '),
+          blockers: check.blockers,
+          suggestHide: check.suggestHide,
+        });
+      }
+
+      const now = new Date();
+      await tx.congViec.update({
+        where: { maCongViec: id },
+        data: { trangThai: 'DA_AN', deletedAt: now, ngayCapNhat: now },
+      });
     });
-    if (!job) {
-      throw new NotFoundException(`Không tìm thấy việc làm với ID: ${id}`);
-    }
-    await this.prisma.congViec.delete({ where: { maCongViec: id } });
+
     return { message: 'Xóa việc làm thành công' };
   }
 
@@ -297,6 +320,10 @@ export class JobService {
 
   async toggleJobVisibility(userId: string, jobId: string) {
     return toggleEmployerJobVisibility(this.prisma, userId, jobId);
+  }
+
+  async checkEmployerJobDeleteConstraints(userId: string, jobId: string) {
+    return checkEmployerJobDelete(this.prisma, userId, jobId);
   }
 
   async removeEmployerJob(userId: string, jobId: string) {

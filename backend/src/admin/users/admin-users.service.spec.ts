@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminUsersService } from './admin-users.service';
@@ -14,9 +18,25 @@ describe('AdminUsersService', () => {
       update: jest.Mock;
     };
     nhaTuyenDung: {
+      findMany: jest.Mock;
       update: jest.Mock;
     };
+    congViec: {
+      findMany: jest.Mock;
+    };
+    donXinViec: {
+      findMany: jest.Mock;
+    };
+    lichPhongVan: {
+      findMany: jest.Mock;
+    };
+    muaQuangCao: {
+      findMany: jest.Mock;
+    };
     passwordResetToken: {
+      updateMany: jest.Mock;
+    };
+    emailVerificationToken: {
       updateMany: jest.Mock;
     };
     thongBao: {
@@ -50,9 +70,25 @@ describe('AdminUsersService', () => {
         update: jest.fn(),
       },
       nhaTuyenDung: {
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
       },
+      congViec: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      donXinViec: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      lichPhongVan: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      muaQuangCao: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       passwordResetToken: {
+        updateMany: jest.fn(),
+      },
+      emailVerificationToken: {
         updateMany: jest.fn(),
       },
       thongBao: {
@@ -285,5 +321,121 @@ describe('AdminUsersService', () => {
     expect(updateCall[0].data.deletedAt).toBeInstanceOf(Date);
     expect(prismaMock.passwordResetToken.updateMany).toHaveBeenCalledTimes(1);
     expect(prismaMock.thongBao.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('chặn xóa HR (ConflictException 409) khi có tin đang mở, đơn chờ, lịch phỏng vấn, chiến dịch và là Owner duy nhất', async () => {
+    prismaMock.taiKhoan.findFirst.mockResolvedValue({
+      maTaiKhoan: 'hr-owner-1',
+      email: 'owner@fpt.com',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'HOATDONG',
+      ungVien: null,
+      nhaTuyenDung: {
+        maNTD: 'ntd-1',
+        maCongTy: 'ct-1',
+        vaiTroTrongCongTy: 'OWNER',
+      },
+    });
+    prismaMock.congViec.findMany.mockResolvedValue([
+      { trangThai: 'DANG_TUYEN', ngayHetHan: new Date(Date.now() + 86_400_000) },
+      { trangThai: 'DA_DUYET', ngayHetHan: null },
+    ]);
+    prismaMock.donXinViec.findMany.mockResolvedValue([
+      { trangThai: 'PHONG_VAN' },
+    ]);
+    prismaMock.lichPhongVan.findMany.mockResolvedValue([
+      { trangThaiLich: 'Đã lên lịch' },
+    ]);
+    prismaMock.muaQuangCao.findMany.mockResolvedValue([
+      {
+        trangThai: 'DANG_CHAY',
+        ngayKetThuc: new Date(Date.now() + 86_400_000),
+        thanhToans: [],
+      },
+    ]);
+    prismaMock.nhaTuyenDung.findMany.mockResolvedValue([
+      { vaiTroTrongCongTy: 'RECRUITER' },
+    ]);
+
+    const check = await service.checkDeleteConstraints('hr-owner-1', 'admin-1');
+    expect(check.canDelete).toBe(false);
+    expect(check.suggestLock).toBe(true);
+    expect(check.blockers.map((b) => b.code)).toEqual([
+      'HR_ACTIVE_JOBS',
+      'HR_PENDING_APPLICATIONS',
+      'HR_UPCOMING_INTERVIEWS',
+      'HR_ACTIVE_CAMPAIGNS_OR_PAYMENTS',
+      'HR_SOLE_COMPANY_OWNER',
+    ]);
+    expect(check.blockers[0].count).toBe(2);
+
+    await expect(
+      service.softDelete('hr-owner-1', { reason: 'Test' }, 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+    expect(prismaMock.taiKhoan.update).not.toHaveBeenCalled();
+  });
+
+  it('chặn xóa Ứng viên (ConflictException 409) khi có đơn đang xử lý, trúng tuyển hoặc lịch phỏng vấn', async () => {
+    prismaMock.taiKhoan.findFirst.mockResolvedValue({
+      maTaiKhoan: 'uv-1',
+      email: 'uv@viecngon.vn',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      ungVien: { maUngVien: 'uv-profile-1' },
+      nhaTuyenDung: null,
+    });
+    prismaMock.donXinViec.findMany.mockResolvedValue([
+      { trangThai: 'DUOC_NHAN' },
+      { trangThai: 'DA_XEM' },
+    ]);
+    prismaMock.lichPhongVan.findMany.mockResolvedValue([
+      { trangThaiLich: 'Đã lên lịch' },
+    ]);
+
+    const check = await service.checkDeleteConstraints('uv-1', 'admin-1');
+    expect(check.canDelete).toBe(false);
+    expect(check.blockers.map((b) => b.code)).toEqual([
+      'CANDIDATE_EMPLOYED_OR_PENDING_RESIGN',
+      'CANDIDATE_ACTIVE_APPLICATIONS',
+      'CANDIDATE_UPCOMING_INTERVIEWS',
+    ]);
+
+    await expect(
+      service.softDelete('uv-1', { reason: 'Test' }, 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('cho phép xóa HR khi chỉ có tin đã đóng và đơn đã kết thúc', async () => {
+    prismaMock.taiKhoan.findFirst.mockResolvedValue({
+      maTaiKhoan: 'hr-clean',
+      email: 'hr-clean@fpt.com',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'HOATDONG',
+      ungVien: null,
+      nhaTuyenDung: {
+        maNTD: 'ntd-clean',
+        maCongTy: 'ct-1',
+        vaiTroTrongCongTy: 'RECRUITER',
+      },
+    });
+    prismaMock.congViec.findMany.mockResolvedValue([
+      { trangThai: 'DA_DONG', ngayHetHan: null },
+    ]);
+    prismaMock.donXinViec.findMany.mockResolvedValue([
+      { trangThai: 'TU_CHOI' },
+      { trangThai: 'DA_NGHI_VIEC' },
+    ]);
+    prismaMock.taiKhoan.update.mockResolvedValue({});
+
+    const check = await service.checkDeleteConstraints('hr-clean', 'admin-1');
+    expect(check.canDelete).toBe(true);
+    expect(check.blockers).toEqual([]);
+
+    const deleted = await service.softDelete(
+      'hr-clean',
+      { reason: 'Nghỉ việc' },
+      'admin-1',
+    );
+    expect(deleted.deletedId).toBe('hr-clean');
   });
 });
