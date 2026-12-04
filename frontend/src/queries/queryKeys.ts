@@ -142,6 +142,8 @@ export const packageKeys = {
 export const recruiterKeys = {
   all: ["recruiter"] as const,
   profile: () => ["recruiterProfile"] as const,
+  dashboardOverview: (range: string, scope?: string) =>
+    [...recruiterKeys.all, "dashboard-overview", range, scope ?? "default"] as const,
   companyProfile: () => [...recruiterKeys.all, "company-profile"] as const,
   companyHrs: () => [...recruiterKeys.all, "company-hrs"] as const,
   spotlightBanner: () => [...recruiterKeys.all, "spotlight-banner"] as const,

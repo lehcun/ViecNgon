@@ -4,12 +4,14 @@ import {
   Get,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RecruiterService } from './recruiter.service';
+import { GetDashboardOverviewQueryDto } from './dto/get-dashboard-overview-query.dto';
 import { UpdateRecruiterDto } from './dto/update-recruiter.dto';
 import { UpdateSpotlightBannerDto } from './dto/update-spotlight-banner.dto';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
@@ -38,7 +40,17 @@ export class RecruiterController {
     return this.recruiterService.updateProfile(user.id, updateDto);
   }
 
+  @Get('dashboard/overview')
+  @Roles('NHATUYENDUNG')
+  async getDashboardOverview(
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+    @Query() query: GetDashboardOverviewQueryDto,
+  ) {
+    return await this.recruiterService.getDashboardOverview(user.id, query);
+  }
+
   @Get('job/metrics')
+  @Roles('NHATUYENDUNG')
   async getJobMetrics(@CurrentUser() user: { id: string }) {
     return await this.recruiterService.getJobMetrics(user.id);
   }

@@ -13,9 +13,12 @@ import { stripHtmlTags } from '../common/utils/html.util';
 import { UpdateRecruiterDto } from './dto/update-recruiter.dto';
 import { UpdateSpotlightBannerDto } from './dto/update-spotlight-banner.dto';
 import {
+  type EmployerDashboardOverviewResponse,
   RecruiterJobMetricsResponse,
   SpotlightBannerConfigResponse,
 } from '@viecngon/types';
+import { GetDashboardOverviewQueryDto } from './dto/get-dashboard-overview-query.dto';
+import { buildEmployerDashboardOverview } from './recruiter-dashboard.helper';
 import {
   CloudinaryService,
   type UploadedBinaryFile,
@@ -574,5 +577,12 @@ export class RecruiterService {
       'viecngon_banners',
     );
     return { url };
+  }
+
+  async getDashboardOverview(
+    userId: string,
+    query: GetDashboardOverviewQueryDto,
+  ): Promise<EmployerDashboardOverviewResponse> {
+    return buildEmployerDashboardOverview(this.prisma, userId, query);
   }
 }

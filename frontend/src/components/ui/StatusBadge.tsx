@@ -48,13 +48,20 @@ const APPLICATION_STATUS_MAP: Record<string, StatusMeta> = {
 
 const JOB_STATUS_MAP: Record<string, StatusMeta> = {
   "ĐANG TUYỂN": { label: "Đang tuyển", tone: "success" },
+  "ĐANG NHẬN HỒ SƠ": { label: "Đang tuyển", tone: "success" },
   DANG_TUYEN: { label: "Đang tuyển", tone: "success" },
+  DA_DUYET: { label: "Đang tuyển", tone: "success" },
   ACTIVE: { label: "Đang tuyển", tone: "success" },
   CHO_DUYET: { label: "Chờ duyệt", tone: "warning" },
+  "CHỜ DUYỆT": { label: "Chờ duyệt", tone: "warning" },
   "TẠM DỪNG": { label: "Tạm dừng", tone: "neutral" },
   TAM_DUNG: { label: "Tạm dừng", tone: "neutral" },
+  DA_AN: { label: "Đã ẩn", tone: "neutral" },
+  "ĐÃ ẨN": { label: "Đã ẩn", tone: "neutral" },
   "ĐÃ ĐÓNG": { label: "Đã đóng", tone: "neutral" },
   DA_DONG: { label: "Đã đóng", tone: "neutral" },
+  BI_TU_CHOI: { label: "Từ chối", tone: "danger" },
+  TU_CHOI: { label: "Từ chối", tone: "danger" },
   "HẾT HẠN": { label: "Hết hạn", tone: "danger" },
   HET_HAN: { label: "Hết hạn", tone: "danger" },
 };

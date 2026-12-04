@@ -13,15 +13,17 @@ import {
   User,
   Globe,
   HelpCircle,
-  BadgeCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useLogout } from "@/hooks/auth/useLogout";
 import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
+import { EmployerRoleBadge } from "./dashboard/EmployerRoleBadge";
 
 export default function EmployerDashboardDropdown() {
   const { user } = useAuthStore();
   const { mutate: logout } = useLogout({ redirectTo: "/", replace: true });
+  const { recruiterProfile } = useRecruiterProfile();
   const {
     remainingCredits,
     highestActiveCampaign,
@@ -29,6 +31,8 @@ export default function EmployerDashboardDropdown() {
   } = useCampaigns({
     enabled: Boolean(user),
   });
+  const companyRole = recruiterProfile?.companyRole ?? "RECRUITER";
+  const companyName = recruiterProfile?.company?.name;
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -90,11 +94,14 @@ export default function EmployerDashboardDropdown() {
               className={`text-text-muted transition-transform duration-300 ${isOpen ? "rotate-180 text-primary" : "group-hover:text-primary"}`}
             />
           </div>
-          <div className="flex items-center gap-1 mt-0.5">
-            <BadgeCheck size={12} className="text-primary" />
-            <span className="text-[10px] font-semibold text-primary bg-primary-light px-1.5 py-0.5 rounded uppercase tracking-wide">
-              Đã xác thực
-            </span>
+          <div className="mt-1">
+            <EmployerRoleBadge
+              role={companyRole}
+              companyName={companyName}
+              variant="light"
+              compact
+              className="px-2 py-0.5 text-[10px]"
+            />
           </div>
         </div>
       </button>
@@ -104,9 +111,13 @@ export default function EmployerDashboardDropdown() {
         <div className="absolute top-[calc(100%+12px)] right-0 w-72 md:w-80 bg-white rounded-2xl shadow-xl border border-slate-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200">
           {/* Khối Header bên trong Menu */}
           <div className="p-5 border-b border-slate-100">
-            <p className="text-xs text-slate-500 mb-1 font-medium">
-              Tài khoản Quản trị
-            </p>
+            <div className="mb-2">
+              <EmployerRoleBadge
+                role={companyRole}
+                companyName={companyName}
+                variant="light"
+              />
+            </div>
             <p className="font-bold text-slate-800 text-base line-clamp-1 mb-0.5">
               {displayName}
             </p>
