@@ -19,10 +19,12 @@ describe('AdminUsersService', () => {
     };
     nhaTuyenDung: {
       findMany: jest.Mock;
+      count: jest.Mock;
       update: jest.Mock;
     };
     congViec: {
       findMany: jest.Mock;
+      updateMany: jest.Mock;
     };
     donXinViec: {
       findMany: jest.Mock;
@@ -71,10 +73,12 @@ describe('AdminUsersService', () => {
       },
       nhaTuyenDung: {
         findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
         update: jest.fn(),
       },
       congViec: {
         findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       donXinViec: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -337,7 +341,10 @@ describe('AdminUsersService', () => {
       },
     });
     prismaMock.congViec.findMany.mockResolvedValue([
-      { trangThai: 'DANG_TUYEN', ngayHetHan: new Date(Date.now() + 86_400_000) },
+      {
+        trangThai: 'DANG_TUYEN',
+        ngayHetHan: new Date(Date.now() + 86_400_000),
+      },
       { trangThai: 'DA_DUYET', ngayHetHan: null },
     ]);
     prismaMock.donXinViec.findMany.mockResolvedValue([
@@ -437,5 +444,70 @@ describe('AdminUsersService', () => {
       'admin-1',
     );
     expect(deleted.deletedId).toBe('hr-clean');
+  });
+
+  it('chặn hạ quyền Owner duy nhất đang hoạt động của doanh nghiệp xuống RECRUITER', async () => {
+    prismaMock.taiKhoan.findFirst.mockResolvedValue({
+      maTaiKhoan: 'hr-owner-only',
+      email: 'owner@viecngon.vn',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'HOATDONG',
+      nhaTuyenDung: {
+        maNTD: 'ntd-owner-1',
+        maCongTy: 'ct-1',
+        vaiTroTrongCongTy: 'OWNER',
+        congTy: { tenCongTy: 'ViecNgon Corp' },
+      },
+    });
+    prismaMock.nhaTuyenDung.count.mockResolvedValue(0);
+
+    await expect(
+      service.updateRole(
+        'hr-owner-only',
+        { vaiTroTrongCongTy: 'RECRUITER' },
+        'admin-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(prismaMock.nhaTuyenDung.update).not.toHaveBeenCalled();
+  });
+
+  it('khóa tài khoản HR tự động ẩn các tin đang tuyển và ghi rõ số lượng vào thông báo', async () => {
+    prismaMock.taiKhoan.findFirst.mockResolvedValue({
+      maTaiKhoan: 'hr-active-1',
+      email: 'hr@viecngon.vn',
+      tenNguoiDung: 'HR Vi Pham',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'HOATDONG',
+      nhaTuyenDung: { maNTD: 'ntd-1' },
+    });
+    prismaMock.taiKhoan.update.mockResolvedValue({
+      ...sampleRow,
+      maTaiKhoan: 'hr-active-1',
+      email: 'hr@viecngon.vn',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'KHOA',
+    });
+    prismaMock.congViec.updateMany.mockResolvedValue({ count: 3 });
+
+    const res = await service.updateStatus(
+      'hr-active-1',
+      { trangThai: 'KHOA', reason: 'Vi phạm chính sách' },
+      'admin-1',
+    );
+
+    expect(prismaMock.congViec.updateMany).toHaveBeenCalledTimes(1);
+    const hideJobsCall = prismaMock.congViec.updateMany.mock.calls[0] as [
+      {
+        where: { maNTD: string; deletedAt: null };
+        data: { trangThai: string };
+      },
+    ];
+    expect(hideJobsCall[0].where.maNTD).toBe('ntd-1');
+    expect(hideJobsCall[0].data.trangThai).toBe('DA_AN');
+    expect(res.message).toContain('tự động ẩn 3 tin tuyển dụng');
+    const thongBaoCall = prismaMock.thongBao.create.mock.calls[0] as [
+      { data: { noiDung: string } },
+    ];
+    expect(thongBaoCall[0].data.noiDung).toContain('3 tin tuyển dụng');
   });
 });

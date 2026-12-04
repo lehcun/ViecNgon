@@ -14,11 +14,13 @@ import {
   useAdminTransactions,
   useConfirmAdminTransaction,
   useCreateAdminPackage,
+  useDeleteAdminPackage,
   useToggleAdminPackageStatus,
   useUpdateAdminPackage,
 } from "@/hooks/admin/useAdminPackages";
 import AdminPackagesTable from "@/components/admin/packages/AdminPackagesTable";
 import AdminPackageFormModal from "@/components/admin/packages/AdminPackageFormModal";
+import AdminDeletePackageModal from "@/components/admin/packages/AdminDeletePackageModal";
 import AdminTransactionsTable from "@/components/admin/packages/AdminTransactionsTable";
 import AdminTransactionDetailDrawer from "@/components/admin/packages/AdminTransactionDetailDrawer";
 import AdminConfirmModal from "@/components/admin/AdminConfirmModal";
@@ -53,6 +55,7 @@ export default function AdminPackagesPage() {
     | { type: "confirmTx"; tx: AdminTransactionItem }
     | null
   >(null);
+  const [deletingPkg, setDeletingPkg] = useState<AdminPackageItem | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(
@@ -86,6 +89,7 @@ export default function AdminPackagesPage() {
   const createMutation = useCreateAdminPackage();
   const updateMutation = useUpdateAdminPackage();
   const toggleStatusMutation = useToggleAdminPackageStatus();
+  const deleteMutation = useDeleteAdminPackage();
   const confirmTxMutation = useConfirmAdminTransaction();
 
   const handleSubmitPackage = (payload: CreateAdminPackagePayload) => {
@@ -198,6 +202,7 @@ export default function AdminPackagesPage() {
           onCreateNew={() => setFormModal({ open: true, editing: null })}
           onEdit={(pkg) => setFormModal({ open: true, editing: pkg })}
           onToggleStatus={handleToggleStatus}
+          onDelete={setDeletingPkg}
         />
       ) : (
         <AdminTransactionsTable
@@ -279,14 +284,26 @@ export default function AdminPackagesPage() {
         description={
           confirmAction?.type === "togglePackage" ? (
             confirmAction.pkg.trangThai === "HOATDONG" ? (
-              <p>
-                Bạn có chắc chắn muốn ẩn gói{" "}
-                <strong className="text-text-primary">
-                  {confirmAction.pkg.tieuDe}
-                </strong>{" "}
-                khỏi trang bảng giá? Các doanh nghiệp đã mua trước đó vẫn giữ
-                nguyên quyền lợi.
-              </p>
+              <div className="space-y-2.5">
+                <p>
+                  Bạn có chắc chắn muốn ẩn gói{" "}
+                  <strong className="text-text-primary">
+                    {confirmAction.pkg.tieuDe}
+                  </strong>{" "}
+                  khỏi trang bảng giá?
+                </p>
+                {confirmAction.pkg.activeCampaignsCount > 0 && (
+                  <p className="p-2.5 rounded-lg bg-warning-soft border border-warning-border text-xs text-warning-text">
+                    Hiện có{" "}
+                    <strong>
+                      {confirmAction.pkg.activeCampaignsCount} chiến dịch đang
+                      chạy
+                    </strong>{" "}
+                    sử dụng gói này. Các doanh nghiệp đã mua vẫn giữ nguyên
+                    quyền lợi cho đến hết hạn.
+                  </p>
+                )}
+              </div>
             ) : (
               <p>
                 Bạn có chắc chắn muốn mở bán lại gói{" "}
@@ -322,6 +339,25 @@ export default function AdminPackagesPage() {
         }
         onClose={() => setConfirmAction(null)}
         onConfirm={executeConfirmAction}
+      />
+
+      <AdminDeletePackageModal
+        pkg={deletingPkg}
+        activePackagesCount={packagesQuery.data?.summary.active ?? 0}
+        isSubmitting={deleteMutation.isPending}
+        onClose={() => setDeletingPkg(null)}
+        onConfirmDelete={() => {
+          if (!deletingPkg) return;
+          deleteMutation.mutate(deletingPkg.maGoi, {
+            onSuccess: () => setDeletingPkg(null),
+          });
+        }}
+        onSwitchToHide={() => {
+          if (!deletingPkg) return;
+          const target = deletingPkg;
+          setDeletingPkg(null);
+          setConfirmAction({ type: "togglePackage", pkg: target });
+        }}
       />
     </div>
   );

@@ -32,6 +32,7 @@ async function setupAdminPackagesMockApi(
       trangThai: "HOATDONG",
       ngayTao: "2026-01-01T00:00:00.000Z",
       purchasesCount: 2,
+      activeCampaignsCount: 1,
       totalRevenue: 5_000_000,
     },
   ];
@@ -145,6 +146,7 @@ async function setupAdminPackagesMockApi(
         trangThai: "HOATDONG",
         ngayTao: new Date().toISOString(),
         purchasesCount: 0,
+        activeCampaignsCount: 0,
         totalRevenue: 0,
       };
       packages.push(created);

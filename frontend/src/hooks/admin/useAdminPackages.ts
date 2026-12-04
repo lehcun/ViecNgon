@@ -14,6 +14,7 @@ import type {
   AdminTransactionsListResponse,
   ConfirmAdminTransactionResponse,
   CreateAdminPackagePayload,
+  DeleteAdminPackageResponse,
   UpdateAdminPackagePayload,
   UpdateAdminPackageStatusPayload,
 } from "@viecngon/types";
@@ -169,6 +170,27 @@ export function useToggleAdminPackageStatus() {
     },
     onError: (error) => {
       toast.error(error.message || "Không thể cập nhật trạng thái gói.");
+    },
+  });
+}
+
+export function useDeleteAdminPackage() {
+  const queryClient = useQueryClient();
+
+  return useMutation<DeleteAdminPackageResponse, Error, string>({
+    mutationFn: (packageId) =>
+      requestAdminPackagesApi<DeleteAdminPackageResponse>(
+        `/admin/packages/${packageId}`,
+        { method: "DELETE" },
+        "Không thể xóa gói dịch vụ.",
+      ),
+    onSuccess: (data) => {
+      toast.success(data.message);
+      void queryClient.invalidateQueries({ queryKey: adminPackageKeys.all });
+      void queryClient.invalidateQueries({ queryKey: packageKeys.all });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Không thể xóa gói dịch vụ.");
     },
   });
 }

@@ -137,12 +137,33 @@ describe('AdminJobsService', () => {
       tenCongViec: 'Old Job',
       trangThai: 'CHO_DUYET',
       ngayHetHan: new Date('2020-01-01T00:00:00.000Z'),
-      nhaTuyenDung: { maTaiKhoan: 'hr-acc-1' },
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-acc-1',
+        taiKhoan: { trangThai: 'HOATDONG', deletedAt: null },
+      },
     });
 
     await expect(
       service.moderate('job-expired', { action: 'APPROVE' }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('chặn duyệt tin khi tài khoản Nhà tuyển dụng đang bị khóa hoặc chưa kích hoạt', async () => {
+    prismaMock.congViec.findFirst.mockResolvedValue({
+      maCongViec: 'job-locked-hr',
+      tenCongViec: 'Locked HR Job',
+      trangThai: 'CHO_DUYET',
+      ngayHetHan: new Date('2027-04-01T08:00:00.000Z'),
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-acc-locked',
+        taiKhoan: { trangThai: 'KHOA', deletedAt: null },
+      },
+    });
+
+    await expect(
+      service.moderate('job-locked-hr', { action: 'APPROVE' }),
+    ).rejects.toThrow(BadRequestException);
+    expect(prismaMock.congViec.update).not.toHaveBeenCalled();
   });
 
   it('duyệt tin thành công: cập nhật DA_DUYET và gửi ThongBao cho HR', async () => {
@@ -151,7 +172,10 @@ describe('AdminJobsService', () => {
       tenCongViec: 'Senior NestJS Engineer',
       trangThai: 'CHO_DUYET',
       ngayHetHan: new Date('2027-04-01T08:00:00.000Z'),
-      nhaTuyenDung: { maTaiKhoan: 'hr-acc-1' },
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-acc-1',
+        taiKhoan: { trangThai: 'HOATDONG', deletedAt: null },
+      },
     });
     prismaMock.congViec.update.mockResolvedValue({
       ...sampleJobRow,

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +10,7 @@ import type {
   AdminPackagesListResponse,
   AdminTransactionsListResponse,
   ConfirmAdminTransactionResponse,
+  DeleteAdminPackageResponse,
 } from '@viecngon/types';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -146,18 +148,31 @@ export class AdminPackagesService {
     id: string,
     dto: UpdatePackageStatusDto,
   ): Promise<AdminPackageActionResponse> {
-    const existing = await this.prisma.goiQuangCao.findUnique({
-      where: { maGoi: id },
-      select: { maGoi: true, tieuDe: true, trangThai: true },
-    });
-    if (!existing) {
-      throw new NotFoundException('Không tìm thấy gói dịch vụ.');
-    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.goiQuangCao.findUnique({
+        where: { maGoi: id },
+        select: { maGoi: true, tieuDe: true, trangThai: true },
+      });
+      if (!existing) {
+        throw new NotFoundException('Không tìm thấy gói dịch vụ.');
+      }
 
-    const updated = await this.prisma.goiQuangCao.update({
-      where: { maGoi: id },
-      data: { trangThai: dto.trangThai },
-      select: PACKAGE_SELECT,
+      if (dto.trangThai === 'DA_AN' && existing.trangThai !== 'DA_AN') {
+        const otherActiveCount = await tx.goiQuangCao.count({
+          where: { maGoi: { not: id }, trangThai: 'HOATDONG' },
+        });
+        if (otherActiveCount === 0) {
+          throw new BadRequestException(
+            'Không thể ẩn gói dịch vụ đang mở bán cuối cùng trên hệ thống. Vui lòng tạo hoặc mở bán ít nhất 1 gói khác trước.',
+          );
+        }
+      }
+
+      return tx.goiQuangCao.update({
+        where: { maGoi: id },
+        data: { trangThai: dto.trangThai },
+        select: PACKAGE_SELECT,
+      });
     });
 
     return {
@@ -166,6 +181,64 @@ export class AdminPackagesService {
           ? `Đã ẩn gói "${updated.tieuDe}" khỏi trang bảng giá.`
           : `Đã hiển thị lại gói "${updated.tieuDe}" trên trang bảng giá.`,
       package: mapAdminPackage(updated),
+    };
+  }
+
+  async deletePackage(id: string): Promise<DeleteAdminPackageResponse> {
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.goiQuangCao.findUnique({
+        where: { maGoi: id },
+        select: { maGoi: true, tieuDe: true, trangThai: true },
+      });
+      if (!existing) {
+        throw new NotFoundException('Không tìm thấy gói dịch vụ.');
+      }
+
+      const [purchasesCount, otherActiveCount] = await Promise.all([
+        tx.muaQuangCao.count({ where: { maGoi: id } }),
+        existing.trangThai === 'HOATDONG'
+          ? tx.goiQuangCao.count({
+              where: { maGoi: { not: id }, trangThai: 'HOATDONG' },
+            })
+          : Promise.resolve(1),
+      ]);
+
+      const blockers: Array<{ code: string; count: number; detail: string }> =
+        [];
+      if (purchasesCount > 0) {
+        blockers.push({
+          code: 'PACKAGE_HAS_PURCHASES',
+          count: purchasesCount,
+          detail: `Gói đã có ${purchasesCount} lượt mua trong lịch sử giao dịch. Không thể xóa để giữ toàn vẹn hóa đơn; hãy dùng chức năng "Ẩn gói" nếu muốn ngừng bán.`,
+        });
+      }
+      if (existing.trangThai === 'HOATDONG' && otherActiveCount === 0) {
+        blockers.push({
+          code: 'PACKAGE_LAST_ACTIVE',
+          count: 1,
+          detail:
+            'Đây là gói dịch vụ đang mở bán cuối cùng trên hệ thống. Vui lòng tạo hoặc mở bán ít nhất 1 gói khác trước khi xóa.',
+        });
+      }
+
+      if (blockers.length > 0) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'PACKAGE_DELETE_BLOCKED',
+          message: blockers.map((b) => b.detail).join(' '),
+          blockers,
+          suggestHide:
+            existing.trangThai === 'HOATDONG' && otherActiveCount > 0,
+        });
+      }
+
+      await tx.goiQuangCao.delete({ where: { maGoi: id } });
+      return existing;
+    });
+
+    return {
+      message: `Đã xóa vĩnh viễn gói dịch vụ "${deleted.tieuDe}".`,
+      deletedId: deleted.maGoi,
     };
   }
 

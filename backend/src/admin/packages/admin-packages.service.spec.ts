@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminPackagesService } from './admin-packages.service';
 
@@ -8,8 +12,10 @@ describe('AdminPackagesService', () => {
     goiQuangCao: {
       findMany: jest.Mock;
       findUnique: jest.Mock;
+      count: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
     };
     thanhToan: {
       findMany: jest.Mock;
@@ -19,6 +25,7 @@ describe('AdminPackagesService', () => {
       update: jest.Mock;
     };
     muaQuangCao: {
+      count: jest.Mock;
       update: jest.Mock;
     };
     thongBao: {
@@ -41,8 +48,16 @@ describe('AdminPackagesService', () => {
     trangThai: 'HOATDONG',
     ngayTao: new Date('2026-01-01T00:00:00.000Z'),
     muaQuangCaos: [
-      { giaTaiThoiDiemMua: 2500000 },
-      { giaTaiThoiDiemMua: 2500000 },
+      {
+        giaTaiThoiDiemMua: 2500000,
+        trangThai: 'Đang chạy',
+        ngayKetThuc: new Date(Date.now() + 86_400_000),
+      },
+      {
+        giaTaiThoiDiemMua: 2500000,
+        trangThai: 'Hết hạn',
+        ngayKetThuc: new Date('2025-01-01T00:00:00.000Z'),
+      },
     ],
   };
 
@@ -93,8 +108,10 @@ describe('AdminPackagesService', () => {
       goiQuangCao: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        count: jest.fn().mockResolvedValue(1),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
       thanhToan: {
         findMany: jest.fn(),
@@ -104,6 +121,7 @@ describe('AdminPackagesService', () => {
         update: jest.fn(),
       },
       muaQuangCao: {
+        count: jest.fn().mockResolvedValue(0),
         update: jest.fn(),
       },
       thongBao: {
@@ -124,6 +142,7 @@ describe('AdminPackagesService', () => {
 
     expect(res.items).toHaveLength(1);
     expect(res.items[0].purchasesCount).toBe(2);
+    expect(res.items[0].activeCampaignsCount).toBe(1);
     expect(res.items[0].totalRevenue).toBe(5000000);
     expect(res.items[0].quyenLoi).toEqual([
       'Huy hiệu SUPER_HOT',
@@ -156,12 +175,27 @@ describe('AdminPackagesService', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
+  it('chặn ẩn gói dịch vụ đang mở bán cuối cùng trên hệ thống', async () => {
+    prismaMock.goiQuangCao.findUnique.mockResolvedValue({
+      maGoi: 'pkg-last',
+      tieuDe: 'Gói Duy Nhất',
+      trangThai: 'HOATDONG',
+    });
+    prismaMock.goiQuangCao.count.mockResolvedValue(0);
+
+    await expect(
+      service.updatePackageStatus('pkg-last', { trangThai: 'DA_AN' }),
+    ).rejects.toThrow(BadRequestException);
+    expect(prismaMock.goiQuangCao.update).not.toHaveBeenCalled();
+  });
+
   it('ẩn gói dịch vụ thành công sang DA_AN', async () => {
     prismaMock.goiQuangCao.findUnique.mockResolvedValue({
       maGoi: 'pkg-1',
       tieuDe: 'Gói VIP Đẩy Tin',
       trangThai: 'HOATDONG',
     });
+    prismaMock.goiQuangCao.count.mockResolvedValue(2);
     prismaMock.goiQuangCao.update.mockResolvedValue({
       ...samplePackageRow,
       trangThai: 'DA_AN',
@@ -230,5 +264,61 @@ describe('AdminPackagesService', () => {
     expect(res.transaction.trangThaiTT).toBe('THANH_CONG');
     expect(prismaMock.muaQuangCao.update).toHaveBeenCalledTimes(1);
     expect(prismaMock.thongBao.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('ném NotFoundException khi xóa gói dịch vụ không tồn tại', async () => {
+    prismaMock.goiQuangCao.findUnique.mockResolvedValue(null);
+
+    await expect(service.deletePackage('missing-pkg')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('chặn xóa gói dịch vụ (ConflictException 409) khi đã phát sinh lượt mua', async () => {
+    prismaMock.goiQuangCao.findUnique.mockResolvedValue({
+      maGoi: 'pkg-used',
+      tieuDe: 'Gói VIP',
+      trangThai: 'HOATDONG',
+    });
+    prismaMock.muaQuangCao.count.mockResolvedValue(3);
+    prismaMock.goiQuangCao.count.mockResolvedValue(2);
+
+    await expect(service.deletePackage('pkg-used')).rejects.toThrow(
+      ConflictException,
+    );
+    expect(prismaMock.goiQuangCao.delete).not.toHaveBeenCalled();
+  });
+
+  it('chặn xóa gói dịch vụ đang mở bán cuối cùng trên hệ thống', async () => {
+    prismaMock.goiQuangCao.findUnique.mockResolvedValue({
+      maGoi: 'pkg-last',
+      tieuDe: 'Gói Duy Nhất',
+      trangThai: 'HOATDONG',
+    });
+    prismaMock.muaQuangCao.count.mockResolvedValue(0);
+    prismaMock.goiQuangCao.count.mockResolvedValue(0);
+
+    await expect(service.deletePackage('pkg-last')).rejects.toThrow(
+      ConflictException,
+    );
+    expect(prismaMock.goiQuangCao.delete).not.toHaveBeenCalled();
+  });
+
+  it('xóa vĩnh viễn gói dịch vụ chưa có lượt mua và không phải gói mở bán cuối cùng', async () => {
+    prismaMock.goiQuangCao.findUnique.mockResolvedValue({
+      maGoi: 'pkg-empty',
+      tieuDe: 'Gói Nháp Mới',
+      trangThai: 'HOATDONG',
+    });
+    prismaMock.muaQuangCao.count.mockResolvedValue(0);
+    prismaMock.goiQuangCao.count.mockResolvedValue(2);
+    prismaMock.goiQuangCao.delete.mockResolvedValue({ maGoi: 'pkg-empty' });
+
+    const res = await service.deletePackage('pkg-empty');
+
+    expect(res.deletedId).toBe('pkg-empty');
+    expect(prismaMock.goiQuangCao.delete).toHaveBeenCalledWith({
+      where: { maGoi: 'pkg-empty' },
+    });
   });
 });

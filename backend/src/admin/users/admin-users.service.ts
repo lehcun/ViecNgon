@@ -248,77 +248,100 @@ export class AdminUsersService {
       );
     }
 
-    const updatedUser = await this.prisma.$transaction(async (tx) => {
-      const target = await tx.taiKhoan.findFirst({
-        where: { maTaiKhoan: targetId, deletedAt: null },
-        select: {
-          maTaiKhoan: true,
-          email: true,
-          tenNguoiDung: true,
-          vaiTro: true,
-          trangThai: true,
-        },
-      });
-      if (!target) {
-        throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
-      }
-      if (target.trangThai === dto.trangThai) {
-        throw new BadRequestException(
-          dto.trangThai === 'KHOA'
-            ? 'Tài khoản này hiện đã ở trạng thái bị khóa.'
-            : 'Tài khoản này hiện đã đang hoạt động.',
-        );
-      }
-
-      if (target.vaiTro === 'ADMIN' && dto.trangThai === 'KHOA') {
-        const activeAdmins = await tx.taiKhoan.count({
-          where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
+    const { updatedUser, hiddenJobsCount } = await this.prisma.$transaction(
+      async (tx) => {
+        const target = await tx.taiKhoan.findFirst({
+          where: { maTaiKhoan: targetId, deletedAt: null },
+          select: {
+            maTaiKhoan: true,
+            email: true,
+            tenNguoiDung: true,
+            vaiTro: true,
+            trangThai: true,
+            nhaTuyenDung: { select: { maNTD: true } },
+          },
         });
-        if (activeAdmins <= 1) {
+        if (!target) {
+          throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+        }
+        if (target.trangThai === dto.trangThai) {
           throw new BadRequestException(
-            'Không thể khóa tài khoản quản trị viên hoạt động cuối cùng của hệ thống.',
+            dto.trangThai === 'KHOA'
+              ? 'Tài khoản này hiện đã ở trạng thái bị khóa.'
+              : 'Tài khoản này hiện đã đang hoạt động.',
           );
         }
-      }
 
-      const updated = await tx.taiKhoan.update({
-        where: { maTaiKhoan: targetId },
-        data: { trangThai: dto.trangThai },
-        select: USER_LIST_SELECT,
-      });
+        if (target.vaiTro === 'ADMIN' && dto.trangThai === 'KHOA') {
+          const activeAdmins = await tx.taiKhoan.count({
+            where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
+          });
+          if (activeAdmins <= 1) {
+            throw new BadRequestException(
+              'Không thể khóa tài khoản quản trị viên hoạt động cuối cùng của hệ thống.',
+            );
+          }
+        }
 
-      if (dto.trangThai === 'KHOA') {
-        await tx.passwordResetToken.updateMany({
-          where: { maTaiKhoan: targetId, usedAt: null },
-          data: { usedAt: new Date() },
+        const updated = await tx.taiKhoan.update({
+          where: { maTaiKhoan: targetId },
+          data: { trangThai: dto.trangThai },
+          select: USER_LIST_SELECT,
         });
-      }
 
-      const reasonText = dto.reason?.trim();
-      const title =
-        dto.trangThai === 'KHOA'
-          ? 'Tài khoản của bạn đã bị khóa bởi Quản trị viên'
-          : target.trangThai === 'CHUAKICHHOAT'
-            ? 'Tài khoản của bạn đã được kích hoạt'
-            : 'Tài khoản của bạn đã được mở khóa';
+        let autoHiddenJobs = 0;
+        if (dto.trangThai === 'KHOA') {
+          await tx.passwordResetToken.updateMany({
+            where: { maTaiKhoan: targetId, usedAt: null },
+            data: { usedAt: new Date() },
+          });
+          if (target.vaiTro === 'NHATUYENDUNG' && target.nhaTuyenDung) {
+            const hiddenRes = await tx.congViec.updateMany({
+              where: {
+                maNTD: target.nhaTuyenDung.maNTD,
+                deletedAt: null,
+                trangThai: {
+                  in: ['DA_DUYET', 'DANG_TUYEN', 'Đang tuyển', 'ACTIVE'],
+                },
+              },
+              data: { trangThai: 'DA_AN' },
+            });
+            autoHiddenJobs = hiddenRes.count;
+          }
+        }
 
-      const content =
-        dto.trangThai === 'KHOA'
-          ? reasonText
-            ? `Tài khoản đã bị tạm khóa do vi phạm chính sách hệ thống. Lý do: ${reasonText}`
-            : 'Tài khoản đã bị tạm khóa do vi phạm chính sách sử dụng của ViecNgon. Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.'
-          : 'Tài khoản của bạn đã sẵn sàng hoạt động trở lại trên hệ thống ViecNgon.';
+        const reasonText = dto.reason?.trim();
+        const title =
+          dto.trangThai === 'KHOA'
+            ? 'Tài khoản của bạn đã bị khóa bởi Quản trị viên'
+            : target.trangThai === 'CHUAKICHHOAT'
+              ? 'Tài khoản của bạn đã được kích hoạt'
+              : 'Tài khoản của bạn đã được mở khóa';
 
-      await tx.thongBao.create({
-        data: {
-          maTaiKhoan: targetId,
-          tieuDe: truncateAdminUserText(title, 255),
-          noiDung: content,
-          trangThai: 'CHUA_DOC',
-        },
-      });
-      return updated;
-    });
+        const hiddenJobsNote =
+          autoHiddenJobs > 0
+            ? ` Đồng thời, ${autoHiddenJobs} tin tuyển dụng đang mở của bạn đã được tự động ẩn khỏi hệ thống.`
+            : '';
+
+        const content =
+          dto.trangThai === 'KHOA'
+            ? (reasonText
+                ? `Tài khoản đã bị tạm khóa do vi phạm chính sách hệ thống. Lý do: ${reasonText}`
+                : 'Tài khoản đã bị tạm khóa do vi phạm chính sách sử dụng của ViecNgon. Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.') +
+              hiddenJobsNote
+            : 'Tài khoản của bạn đã sẵn sàng hoạt động trở lại trên hệ thống ViecNgon.';
+
+        await tx.thongBao.create({
+          data: {
+            maTaiKhoan: targetId,
+            tieuDe: truncateAdminUserText(title, 255),
+            noiDung: content,
+            trangThai: 'CHUA_DOC',
+          },
+        });
+        return { updatedUser: updated, hiddenJobsCount: autoHiddenJobs };
+      },
+    );
 
     await sendAdminUserStatusEmail(
       this.mailerService,
@@ -332,7 +355,9 @@ export class AdminUsersService {
     return {
       message:
         dto.trangThai === 'KHOA'
-          ? `Đã khóa tài khoản ${updatedUser.email}.`
+          ? hiddenJobsCount > 0
+            ? `Đã khóa tài khoản ${updatedUser.email} và tự động ẩn ${hiddenJobsCount} tin tuyển dụng đang mở.`
+            : `Đã khóa tài khoản ${updatedUser.email}.`
           : `Đã kích hoạt tài khoản ${updatedUser.email}.`,
       user: mapAdminUserListItem(updatedUser),
     };
@@ -360,6 +385,7 @@ export class AdminUsersService {
           nhaTuyenDung: {
             select: {
               maNTD: true,
+              maCongTy: true,
               vaiTroTrongCongTy: true,
               congTy: { select: { tenCongTy: true } },
             },
@@ -378,6 +404,25 @@ export class AdminUsersService {
         throw new BadRequestException(
           `Nhà tuyển dụng này hiện đã giữ chức vụ ${COMPANY_ROLE_LABELS[dto.vaiTroTrongCongTy]}.`,
         );
+      }
+
+      if (
+        target.nhaTuyenDung.vaiTroTrongCongTy === 'OWNER' &&
+        dto.vaiTroTrongCongTy === 'RECRUITER'
+      ) {
+        const otherActiveOwners = await tx.nhaTuyenDung.count({
+          where: {
+            maCongTy: target.nhaTuyenDung.maCongTy,
+            maNTD: { not: target.nhaTuyenDung.maNTD },
+            vaiTroTrongCongTy: 'OWNER',
+            taiKhoan: { deletedAt: null, trangThai: 'HOATDONG' },
+          },
+        });
+        if (otherActiveOwners === 0) {
+          throw new BadRequestException(
+            'Không thể hạ quyền Owner duy nhất đang hoạt động của doanh nghiệp. Vui lòng chỉ định ít nhất 1 Owner khác trước khi thay đổi.',
+          );
+        }
       }
 
       await tx.nhaTuyenDung.update({

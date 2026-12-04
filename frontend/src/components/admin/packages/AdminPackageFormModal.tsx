@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, Package, X } from "lucide-react";
+import { AlertTriangle, Loader2, Package, X } from "lucide-react";
 import type {
   AdminPackageBadgeType,
   AdminPackageItem,
@@ -127,6 +127,19 @@ export default function AdminPackageFormModal({
         </div>
 
         <div className="p-6 overflow-y-auto space-y-4">
+          {editingPackage && editingPackage.activeCampaignsCount > 0 && (
+            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-warning-soft border border-warning-border text-xs text-warning-text">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                Đang có{" "}
+                <strong>{editingPackage.activeCampaignsCount} chiến dịch</strong>{" "}
+                của doanh nghiệp sử dụng gói này. Thay đổi về giá, số lượt hoặc
+                thời hạn chỉ áp dụng cho các đơn mua mới — chiến dịch đang chạy
+                vẫn giữ nguyên quyền lợi và giá lúc mua.
+              </p>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-3 rounded-lg bg-danger-soft border border-danger-border text-xs font-medium text-danger-text">
               {errorMsg}

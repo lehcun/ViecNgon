@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Eye, EyeOff, Pencil } from "lucide-react";
+import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import type { AdminPackageItem, AdminPackageStatus } from "@viecngon/types";
 import {
   AdminPackagesEmptyState,
@@ -31,6 +31,7 @@ interface AdminPackagesTableProps {
   onCreateNew: () => void;
   onEdit: (pkg: AdminPackageItem) => void;
   onToggleStatus: (pkg: AdminPackageItem) => void;
+  onDelete: (pkg: AdminPackageItem) => void;
 }
 
 export default function AdminPackagesTable({
@@ -49,6 +50,7 @@ export default function AdminPackagesTable({
   onCreateNew,
   onEdit,
   onToggleStatus,
+  onDelete,
 }: AdminPackagesTableProps) {
   const hasActiveFilters = Boolean(searchText.trim()) || statusFilter !== "ALL";
 
@@ -207,6 +209,16 @@ export default function AdminPackagesTable({
                           }`}
                         >
                           {isActive ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onDelete(pkg)}
+                          title="Xóa gói dịch vụ"
+                          aria-label={`Xóa gói ${pkg.tieuDe}`}
+                          className="p-2 rounded-lg border border-danger-border bg-danger-soft hover:bg-danger-light text-danger-text transition-colors"
+                        >
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>

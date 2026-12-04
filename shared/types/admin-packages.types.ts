@@ -35,6 +35,7 @@ export interface AdminPackageItem {
   trangThai: AdminPackageStatus;
   ngayTao: string;
   purchasesCount: number;
+  activeCampaignsCount: number;
   totalRevenue: number;
 }
 
@@ -68,6 +69,11 @@ export interface UpdateAdminPackageStatusPayload {
 export interface AdminPackageActionResponse {
   message: string;
   package: AdminPackageItem;
+}
+
+export interface DeleteAdminPackageResponse {
+  message: string;
+  deletedId: string;
 }
 
 export interface AdminTransactionQueryParams {

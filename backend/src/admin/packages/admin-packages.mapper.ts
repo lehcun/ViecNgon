@@ -40,7 +40,9 @@ export const PACKAGE_SELECT = {
   quyenLoiJson: true,
   trangThai: true,
   ngayTao: true,
-  muaQuangCaos: { select: { giaTaiThoiDiemMua: true } },
+  muaQuangCaos: {
+    select: { giaTaiThoiDiemMua: true, trangThai: true, ngayKetThuc: true },
+  },
 } satisfies Prisma.GoiQuangCaoSelect;
 
 export interface PackageRow {
@@ -56,7 +58,11 @@ export interface PackageRow {
   quyenLoiJson: string | null;
   trangThai: string;
   ngayTao: Date;
-  muaQuangCaos: Array<{ giaTaiThoiDiemMua: Prisma.Decimal | number }>;
+  muaQuangCaos: Array<{
+    giaTaiThoiDiemMua: Prisma.Decimal | number;
+    trangThai?: string | null;
+    ngayKetThuc?: Date | null;
+  }>;
 }
 
 export const TRANSACTION_SELECT = {
@@ -157,11 +163,25 @@ export function serializePackageFeatures(quyenLoi?: string[]): string | null {
   return cleaned.length > 0 ? JSON.stringify(cleaned) : null;
 }
 
+const ACTIVE_CAMPAIGN_STATUSES = [
+  'Đang chạy',
+  'DANG_CHAY',
+  'ACTIVE',
+  'HOATDONG',
+];
+
 export function mapAdminPackage(row: PackageRow): AdminPackageItem {
+  const now = new Date();
   const totalRevenue = row.muaQuangCaos.reduce(
     (sum, item) => sum + Number(item.giaTaiThoiDiemMua || 0),
     0,
   );
+  const activeCampaignsCount = row.muaQuangCaos.filter((item) => {
+    const status = (item.trangThai || '').trim();
+    const isRunning = ACTIVE_CAMPAIGN_STATUSES.includes(status);
+    const notExpired = !item.ngayKetThuc || item.ngayKetThuc >= now;
+    return isRunning && notExpired;
+  }).length;
   return {
     maGoi: row.maGoi,
     tieuDe: row.tieuDe,
@@ -176,6 +196,7 @@ export function mapAdminPackage(row: PackageRow): AdminPackageItem {
     trangThai: normalizePackageStatus(row.trangThai),
     ngayTao: row.ngayTao.toISOString(),
     purchasesCount: row.muaQuangCaos.length,
+    activeCampaignsCount,
     totalRevenue,
   };
 }

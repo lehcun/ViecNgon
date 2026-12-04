@@ -173,11 +173,26 @@ export class AdminJobsService {
           tenCongViec: true,
           trangThai: true,
           ngayHetHan: true,
-          nhaTuyenDung: { select: { maTaiKhoan: true } },
+          nhaTuyenDung: {
+            select: {
+              maTaiKhoan: true,
+              taiKhoan: { select: { trangThai: true, deletedAt: true } },
+            },
+          },
         },
       });
       if (!target) {
         throw new NotFoundException('Không tìm thấy tin tuyển dụng.');
+      }
+
+      if (
+        dto.action === 'APPROVE' &&
+        (target.nhaTuyenDung.taiKhoan.deletedAt ||
+          target.nhaTuyenDung.taiKhoan.trangThai !== 'HOATDONG')
+      ) {
+        throw new BadRequestException(
+          'Không thể duyệt tin tuyển dụng vì tài khoản Nhà tuyển dụng đang bị khóa hoặc chưa được kích hoạt.',
+        );
       }
 
       if (

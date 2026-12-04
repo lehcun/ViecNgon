@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -12,6 +13,7 @@ import type {
   AdminPackagesListResponse,
   AdminTransactionsListResponse,
   ConfirmAdminTransactionResponse,
+  DeleteAdminPackageResponse,
 } from '@viecngon/types';
 import { AdminOnly } from '../../auth/decorators/admin-only.decorator';
 import { AdminPackagesService } from './admin-packages.service';
@@ -68,5 +70,10 @@ export class AdminPackagesController {
     @Body() dto: UpdatePackageStatusDto,
   ): Promise<AdminPackageActionResponse> {
     return this.adminPackagesService.updatePackageStatus(id, dto);
+  }
+
+  @Delete(':id')
+  deletePackage(@Param('id') id: string): Promise<DeleteAdminPackageResponse> {
+    return this.adminPackagesService.deletePackage(id);
   }
 }
