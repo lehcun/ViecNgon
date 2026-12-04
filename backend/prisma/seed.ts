@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { seedRealisticExpansion } from './seed-realistic-expansion';
 import { seedStatusFlowScenarios } from './seed-status-flow-scenarios';
+import { seedAuditLogs } from './seed-audit-logs';
 
 const prisma = new PrismaClient();
 
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
   await prisma.chiNhanh.deleteMany();
   await prisma.congTy.deleteMany();
   await prisma.taiKhoan.deleteMany();
+  await prisma.nhatKyHoatDong.deleteMany();
 
   console.log('✅ Dọn dẹp cơ sở dữ liệu hoàn tất.');
 
@@ -2550,6 +2552,7 @@ async function main(): Promise<void> {
 
   await seedRealisticExpansion(prisma, hashedPassword, tkAdmin.maTaiKhoan);
   await seedStatusFlowScenarios(prisma, hashedPassword);
+  await seedAuditLogs(prisma, tkAdmin.maTaiKhoan);
 
   console.log('🎉 SEED THÀNH CÔNG RỰC RỠ!');
 }

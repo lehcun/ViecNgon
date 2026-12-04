@@ -1064,5 +1064,6 @@ export * from "./admin-users.types";
 export * from "./admin-jobs.types";
 export * from "./admin-packages.types";
 export * from "./admin-skills.types";
+export * from "./admin-audit-logs.types";
 export * from "./ai-cv.types";
 export * from "./reviews.types";

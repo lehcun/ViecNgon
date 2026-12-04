@@ -1,7 +1,13 @@
-import { Module } from '@nestjs/common';
+import {
+  Module,
+  type MiddlewareConsumer,
+  type NestModule,
+} from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
+import { AuditModule } from './audit/audit.module';
+import { RequestContextMiddleware } from './audit/request-context.middleware';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -23,6 +29,7 @@ import { AdminJobsModule } from './admin/jobs/admin-jobs.module';
 import { AdminPackagesModule } from './admin/packages/admin-packages.module';
 import { AdminSkillsModule } from './admin/skills/admin-skills.module';
 import { AdminReviewsModule } from './admin/reviews/admin-reviews.module';
+import { AdminAuditLogsModule } from './admin/audit-logs/admin-audit-logs.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { AiModule } from './ai/ai.module';
 import { AiMatchModule } from './ai/ai-match.module';
@@ -36,6 +43,7 @@ import { CvParserModule } from './cv-parser/cv-parser.module';
         limit: 120,
       },
     ]),
+    AuditModule,
     CandidateModule,
     PrismaModule,
     AuthModule,
@@ -52,6 +60,7 @@ import { CvParserModule } from './cv-parser/cv-parser.module';
     AdminPackagesModule,
     AdminSkillsModule,
     AdminReviewsModule,
+    AdminAuditLogsModule,
     ReviewsModule,
     MailerModule.forRoot({
       transport: {
@@ -84,4 +93,8 @@ import { CvParserModule } from './cv-parser/cv-parser.module';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}

@@ -4,8 +4,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { AuditLogService } from 'src/audit/audit-log.service';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 import type {
   ApplicationDetailResponse,
@@ -36,6 +38,7 @@ export class ApplicationsService {
     private readonly mailerService: MailerService,
     private readonly googleCalendarService: GoogleCalendarService,
     private readonly aiMatchService: AiMatchService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   async createApplication(dto: CreateDonXinViecDto, userId: string) {
@@ -135,6 +138,16 @@ export class ApplicationsService {
 
     // Chạy ngầm chấm điểm AI ngay khi nộp đơn để HR có sẵn kết quả
     void this.aiMatchService.triggerBackgroundAnalysis(newApplication.maDon);
+    void this.auditLog?.record({
+      action: 'CANDIDATE_APPLY_JOB',
+      module: 'APPLICATION',
+      entityType: 'APPLICATION',
+      entityId: newApplication.maDon,
+      actorId: userId,
+      actorRole: 'UNGVIEN',
+      summary: `Ứng viên nộp đơn ứng tuyển vào tin tuyển dụng (${maCongViec}).`,
+      metadata: { jobId: maCongViec },
+    });
 
     return {
       message: 'Nộp đơn xin việc thành công!',
@@ -313,6 +326,21 @@ export class ApplicationsService {
           'Đã cập nhật trạng thái nhưng gửi email thất bại. Bạn có thể dùng nút Gửi Email để gửi lại.';
       }
     }
+
+    void this.auditLog?.record({
+      action: 'EMPLOYER_UPDATE_APPLICATION_STATUS',
+      module: 'APPLICATION',
+      entityType: 'APPLICATION',
+      entityId: updated.maDon,
+      actorId: employerAccountId,
+      actorRole: 'NHATUYENDUNG',
+      summary: `NTD đổi trạng thái đơn "${jobTitle}" từ ${application.trangThai} -> ${updated.trangThai}.`,
+      metadata: {
+        before: application.trangThai,
+        after: updated.trangThai,
+        emailSent,
+      },
+    });
 
     return {
       maDon: updated.maDon,
@@ -535,6 +563,20 @@ export class ApplicationsService {
       });
 
       return createdInterview;
+    });
+
+    void this.auditLog?.record({
+      action: 'EMPLOYER_SCHEDULE_INTERVIEW',
+      module: 'APPLICATION',
+      entityType: 'INTERVIEW',
+      entityId: newInterview.maLich,
+      actorRole: 'NHATUYENDUNG',
+      summary: `NTD mời phỏng vấn "${dto.tieuDe}" cho đơn ${maDon}.`,
+      metadata: {
+        maDon,
+        thoiGian: dto.thoiGian,
+        calendarSynced: googleEvent.calendarSynced,
+      },
     });
 
     return {

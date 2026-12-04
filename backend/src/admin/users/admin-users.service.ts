@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { Prisma } from '@prisma/client';
@@ -14,6 +15,7 @@ import type {
   AdminUsersListResponse,
   DeleteAdminUserResponse,
 } from '@viecngon/types';
+import { AuditLogService } from '../../audit/audit-log.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   evaluateUserDeleteConstraints,
@@ -38,6 +40,7 @@ export class AdminUsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailerService: MailerService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   async findAll(query: QueryAdminUsersDto): Promise<AdminUsersListResponse> {
@@ -352,6 +355,21 @@ export class AdminUsersService {
       dto.reason,
     );
 
+    void this.auditLog?.record({
+      action: 'ADMIN_UPDATE_USER_STATUS',
+      module: 'USER',
+      entityType: 'ACCOUNT',
+      entityId: updatedUser.maTaiKhoan,
+      actorRole: 'ADMIN',
+      severity: dto.trangThai === 'KHOA' ? 'WARN' : 'INFO',
+      summary: `Admin đổi trạng thái tài khoản ${updatedUser.email} -> ${dto.trangThai}.`,
+      metadata: {
+        after: dto.trangThai,
+        hiddenJobsCount,
+        reason: dto.reason || null,
+      },
+    });
+
     return {
       message:
         dto.trangThai === 'KHOA'
@@ -451,6 +469,17 @@ export class AdminUsersService {
       return updated;
     });
 
+    void this.auditLog?.record({
+      action: 'ADMIN_UPDATE_USER_ROLE',
+      module: 'USER',
+      entityType: 'ACCOUNT',
+      entityId: updatedUser.maTaiKhoan,
+      actorRole: 'ADMIN',
+      severity: 'WARN',
+      summary: `Admin đổi chức vụ của ${updatedUser.email} thành ${dto.vaiTroTrongCongTy}.`,
+      metadata: { after: dto.vaiTroTrongCongTy },
+    });
+
     return {
       message: `Đã cập nhật chức vụ của ${updatedUser.email} thành ${COMPANY_ROLE_LABELS[dto.vaiTroTrongCongTy]}.`,
       user: mapAdminUserListItem(updatedUser),
@@ -542,6 +571,17 @@ export class AdminUsersService {
         },
       });
       return target;
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_DELETE_USER',
+      module: 'USER',
+      entityType: 'ACCOUNT',
+      entityId: deletedAccount.maTaiKhoan,
+      actorRole: 'ADMIN',
+      severity: 'CRITICAL',
+      summary: `Admin xóa tài khoản ${deletedAccount.email}.`,
+      metadata: { reason: dto?.reason || null },
     });
 
     return {

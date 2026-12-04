@@ -1,4 +1,5 @@
 import type {
+  AdminAuditLogQueryParams,
   AdminJobQueryParams,
   AdminPackageQueryParams,
   AdminReviewsQueryParams,
@@ -160,5 +161,13 @@ export const adminReviewKeys = {
   lists: () => [...adminReviewKeys.all, "list"] as const,
   list: (params: AdminReviewsQueryParams) =>
     [...adminReviewKeys.lists(), params] as const,
+};
+
+// --- NHẬT KÝ HOẠT ĐỘNG HỆ THỐNG (ADMIN AUDIT LOGS) ---
+export const adminAuditLogKeys = {
+  all: ["admin", "audit-logs"] as const,
+  lists: () => [...adminAuditLogKeys.all, "list"] as const,
+  list: (params: AdminAuditLogQueryParams) =>
+    [...adminAuditLogKeys.lists(), params] as const,
 };
 

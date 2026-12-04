@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   AdminReviewGrowthBucket,
@@ -9,13 +10,17 @@ import type {
   AdminReviewsListResponse,
   ReviewModerationStatus,
 } from '@viecngon/types';
+import { AuditLogService } from '../../audit/audit-log.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { QueryAdminReviewsDto } from './dto/query-admin-reviews.dto';
 import { ModerateReviewDto } from './dto/moderate-review.dto';
 
 @Injectable()
 export class AdminReviewsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly auditLog?: AuditLogService,
+  ) {}
 
   private buildDateRange(query: QueryAdminReviewsDto): {
     gte?: Date;
@@ -243,9 +248,9 @@ export class AdminReviewsService {
       : null;
 
     const companyName = company?.tenCongTy || 'doanh nghiệp';
-    const companyHref = (
-      company?.slug ? `/companies/${company.slug}` : '/companies'
-    ).slice(0, 255);
+    const companyHref = company?.slug
+      ? `/company/${company.slug}`.slice(0, 255)
+      : null;
 
     await this.prisma.$transaction(async (tx) => {
       await tx.danhGia.update({
@@ -270,6 +275,16 @@ export class AdminReviewsService {
           duongDan: companyHref,
         },
       });
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_APPROVE_REVIEW',
+      module: 'REVIEW',
+      entityType: 'REVIEW',
+      entityId: reviewId,
+      actorRole: 'ADMIN',
+      summary: `Admin duyệt đánh giá về ${companyName}.`,
+      metadata: { after: 'DA_DUYET', companyName },
     });
 
     return {
@@ -307,9 +322,9 @@ export class AdminReviewsService {
       : null;
 
     const companyName = company?.tenCongTy || 'doanh nghiệp';
-    const companyHref = (
-      company?.slug ? `/companies/${company.slug}` : '/companies'
-    ).slice(0, 255);
+    const companyHref = company?.slug
+      ? `/company/${company.slug}`.slice(0, 255)
+      : null;
     const cleanReason = dto.lyDoTuChoi.trim().slice(0, 500);
 
     await this.prisma.$transaction(async (tx) => {
@@ -337,6 +352,21 @@ export class AdminReviewsService {
           duongDan: companyHref,
         },
       });
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_MODERATE_REVIEW',
+      module: 'REVIEW',
+      entityType: 'REVIEW',
+      entityId: reviewId,
+      actorRole: 'ADMIN',
+      severity: 'WARN',
+      summary: `Admin xử lý đánh giá về ${companyName} -> ${dto.trangThai}.`,
+      metadata: {
+        before: existing.trangThai,
+        after: dto.trangThai,
+        reason: cleanReason,
+      },
     });
 
     return {

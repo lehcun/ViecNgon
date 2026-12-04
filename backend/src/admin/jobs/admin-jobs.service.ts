@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { Prisma } from '@prisma/client';
@@ -15,6 +16,7 @@ import type {
   DeleteAdminJobResponse,
   JobDeleteCheckResponse,
 } from '@viecngon/types';
+import { AuditLogService } from '../../audit/audit-log.service';
 import { evaluateJobDeleteConstraints } from '../../job/job-delete-guard.helper';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -35,6 +37,7 @@ export class AdminJobsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailerService: MailerService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   async findAll(query: QueryAdminJobsDto): Promise<AdminJobsListResponse> {
@@ -262,6 +265,22 @@ export class AdminJobsService {
           ? `Đã từ chối tin "${updatedJob.tenCongViec}".`
           : `Đã ẩn tin "${updatedJob.tenCongViec}".`;
 
+    void this.auditLog?.record({
+      action:
+        dto.action === 'APPROVE'
+          ? 'ADMIN_APPROVE_JOB'
+          : dto.action === 'REJECT'
+            ? 'ADMIN_REJECT_JOB'
+            : 'ADMIN_HIDE_JOB',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: updatedJob.maCongViec,
+      actorRole: 'ADMIN',
+      severity: dto.action === 'APPROVE' ? 'INFO' : 'WARN',
+      summary: actionMessage,
+      metadata: { after: updatedJob.trangThai, reason: reasonText || null },
+    });
+
     return { message: actionMessage, job: mapAdminJobListItem(updatedJob) };
   }
 
@@ -327,6 +346,21 @@ export class AdminJobsService {
         },
       });
       return target;
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_DELETE_JOB',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: deletedJob.maCongViec,
+      actorRole: 'ADMIN',
+      severity: 'WARN',
+      summary: `Admin xóa tin tuyển dụng "${deletedJob.tenCongViec}".`,
+      metadata: {
+        before: deletedJob.trangThai,
+        after: 'DELETED',
+        reason: reasonText || null,
+      },
     });
 
     return {

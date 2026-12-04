@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
@@ -12,6 +13,7 @@ import type {
   ConfirmAdminTransactionResponse,
   DeleteAdminPackageResponse,
 } from '@viecngon/types';
+import { AuditLogService } from '../../audit/audit-log.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   buildAdminTxStatusFilter,
@@ -31,7 +33,10 @@ import type { UpdatePackageStatusDto } from './dto/update-package-status.dto';
 
 @Injectable()
 export class AdminPackagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly auditLog?: AuditLogService,
+  ) {}
 
   async findAllPackages(
     query: QueryAdminPackagesDto,
@@ -87,6 +92,19 @@ export class AdminPackagesService {
       select: PACKAGE_SELECT,
     });
 
+    void this.auditLog?.record({
+      action: 'ADMIN_CREATE_PACKAGE',
+      module: 'PACKAGE',
+      entityType: 'PACKAGE',
+      entityId: created.maGoi,
+      actorRole: 'ADMIN',
+      summary: `Admin tạo gói dịch vụ "${created.tieuDe}".`,
+      metadata: {
+        gia: Number(created.gia),
+        soLuotDangTin: created.soLuotDangTin,
+      },
+    });
+
     return {
       message: `Đã tạo gói dịch vụ "${created.tieuDe}".`,
       package: mapAdminPackage(created),
@@ -136,6 +154,19 @@ export class AdminPackagesService {
       where: { maGoi: id },
       data,
       select: PACKAGE_SELECT,
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_UPDATE_PACKAGE',
+      module: 'PACKAGE',
+      entityType: 'PACKAGE',
+      entityId: updated.maGoi,
+      actorRole: 'ADMIN',
+      summary: `Admin cập nhật gói dịch vụ "${updated.tieuDe}".`,
+      metadata: {
+        gia: Number(updated.gia),
+        soLuotDangTin: updated.soLuotDangTin,
+      },
     });
 
     return {
@@ -234,6 +265,17 @@ export class AdminPackagesService {
 
       await tx.goiQuangCao.delete({ where: { maGoi: id } });
       return existing;
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_DELETE_PACKAGE',
+      module: 'PACKAGE',
+      entityType: 'PACKAGE',
+      entityId: deleted.maGoi,
+      actorRole: 'ADMIN',
+      severity: 'WARN',
+      summary: `Admin xóa gói dịch vụ "${deleted.tieuDe}".`,
+      metadata: { before: deleted.trangThai, after: 'DELETED' },
     });
 
     return {
@@ -379,6 +421,19 @@ export class AdminPackagesService {
         },
       });
       return updated;
+    });
+
+    void this.auditLog?.record({
+      action: 'ADMIN_CONFIRM_TRANSACTION',
+      module: 'PACKAGE',
+      entityType: 'TRANSACTION',
+      entityId: updatedTx.maThanhToan,
+      actorRole: 'ADMIN',
+      summary: `Admin xác nhận thanh toán giao dịch ${updatedTx.maGiaoDichDoiTac}.`,
+      metadata: {
+        amount: Number(updatedTx.soTienThanhToan),
+        after: 'Thành công',
+      },
     });
 
     return {

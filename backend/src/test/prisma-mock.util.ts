@@ -49,6 +49,7 @@ export function createPrismaMock(
     thanhToan: modelProxy(),
     banner: modelProxy(),
     congViecDaLuu: modelProxy(),
+    nhatKyHoatDong: modelProxy(),
     $transaction: jest.fn(
       async (
         cbOrOps:

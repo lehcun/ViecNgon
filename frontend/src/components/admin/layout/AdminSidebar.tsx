@@ -11,6 +11,7 @@ import {
   Package,
   Code2,
   Bell,
+  ScrollText,
   ShieldAlert,
   Settings,
   HelpCircle,
@@ -66,6 +67,11 @@ const NAV_ITEMS: NavItem[] = [
     href: "/admin/notifications",
     icon: Bell,
     badgeVariant: "danger",
+  },
+  {
+    label: "Nhật ký hệ thống",
+    href: "/admin/audit-logs",
+    icon: ScrollText,
   },
   {
     label: "Báo cáo & Vi phạm",

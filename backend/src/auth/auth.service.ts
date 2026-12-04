@@ -4,12 +4,14 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
+import { AuditLogService } from '../audit/audit-log.service';
 import {
   fieldBadRequest,
   fieldUnauthorized,
@@ -57,6 +59,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private jwtService: JwtService,
     private readonly mailerService: MailerService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   async googleRegister(dto: GoogleAuthDto) {
@@ -107,6 +110,17 @@ export class AuthService {
       name: newUser.tenNguoiDung,
       email,
     };
+
+    void this.auditLog?.record({
+      action: 'REGISTER_CANDIDATE',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      entityId: newUser.maTaiKhoan,
+      actorId: newUser.maTaiKhoan,
+      actorEmail: email,
+      actorRole: newUser.vaiTro,
+      summary: `Ứng viên đăng ký tài khoản Google: ${email}.`,
+    });
 
     return {
       access_token: await this.jwtService.signAsync(payload),
@@ -163,6 +177,17 @@ export class AuthService {
       email,
     };
 
+    void this.auditLog?.record({
+      action: 'LOGIN_SUCCESS',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      entityId: user.maTaiKhoan,
+      actorId: user.maTaiKhoan,
+      actorEmail: email,
+      actorRole: user.vaiTro,
+      summary: `Ứng viên đăng nhập Google thành công: ${email}.`,
+    });
+
     return {
       access_token: await this.jwtService.signAsync(payload),
       user: {
@@ -212,6 +237,18 @@ export class AuthService {
           where: { maTaiKhoan: user.maTaiKhoan },
           data: { failedLoginAttempts: nextAttempts, lockedUntil },
         });
+        void this.auditLog?.record({
+          action: 'ACCOUNT_LOCKED',
+          module: 'AUTH',
+          entityType: 'ACCOUNT',
+          entityId: user.maTaiKhoan,
+          actorId: user.maTaiKhoan,
+          actorEmail: user.email,
+          actorRole: user.vaiTro,
+          status: 'FAILED',
+          severity: 'CRITICAL',
+          summary: `Khóa tạm thời 15 phút tài khoản ${user.email} do nhập sai mật khẩu ${nextAttempts} lần.`,
+        });
         const retryAfterSeconds = Math.ceil(LOGIN_LOCKOUT_DURATION_MS / 1000);
         throw new HttpException(
           {
@@ -228,6 +265,18 @@ export class AuthService {
       await this.prisma.taiKhoan.update({
         where: { maTaiKhoan: user.maTaiKhoan },
         data: { failedLoginAttempts: nextAttempts, lockedUntil: null },
+      });
+      void this.auditLog?.record({
+        action: 'LOGIN_FAILED',
+        module: 'AUTH',
+        entityType: 'ACCOUNT',
+        entityId: user.maTaiKhoan,
+        actorId: user.maTaiKhoan,
+        actorEmail: user.email,
+        actorRole: user.vaiTro,
+        status: 'FAILED',
+        severity: 'WARN',
+        summary: `Đăng nhập thất bại cho ${user.email} (sai mật khẩu lần ${nextAttempts}).`,
       });
 
       const remaining = MAX_FAILED_LOGIN_ATTEMPTS - nextAttempts;
@@ -287,6 +336,17 @@ export class AuthService {
       name: user.tenNguoiDung,
       email: user.email,
     };
+
+    void this.auditLog?.record({
+      action: 'LOGIN_SUCCESS',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      entityId: user.maTaiKhoan,
+      actorId: user.maTaiKhoan,
+      actorEmail: user.email,
+      actorRole: user.vaiTro,
+      summary: `Tài khoản ${user.email} (${user.vaiTro}) đăng nhập thành công.`,
+    });
 
     return {
       access_token: await this.jwtService.signAsync(payload),
@@ -361,6 +421,17 @@ export class AuthService {
       email: newUser.email,
       displayName: newUser.tenNguoiDung,
       enforceCooldown: false,
+    });
+
+    void this.auditLog?.record({
+      action: 'REGISTER_CANDIDATE',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      entityId: newUser.maTaiKhoan,
+      actorId: newUser.maTaiKhoan,
+      actorEmail: newUser.email,
+      actorRole: 'UNGVIEN',
+      summary: `Ứng viên mới đăng ký tài khoản: ${newUser.email}.`,
     });
 
     return {
@@ -596,6 +667,17 @@ export class AuthService {
       email: created.account.email,
     };
 
+    void this.auditLog?.record({
+      action: 'REGISTER_EMPLOYER',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      entityId: created.account.maTaiKhoan,
+      actorId: created.account.maTaiKhoan,
+      actorEmail: created.account.email,
+      actorRole: 'NHATUYENDUNG',
+      summary: `Nhà tuyển dụng mới đăng ký (${created.account.email}) cho công ty "${created.companyName}".`,
+    });
+
     return {
       access_token: await this.jwtService.signAsync(payload),
       pendingApproval: normalizedStatus === 'CHUAKICHHOAT',
@@ -613,7 +695,16 @@ export class AuthService {
   }
 
   async changePassword(maTaiKhoan: string, dto: ChangePasswordDto) {
-    return changeAccountPassword(this.prisma, maTaiKhoan, dto);
+    const res = await changeAccountPassword(this.prisma, maTaiKhoan, dto);
+    void this.auditLog?.record({
+      action: 'CHANGE_PASSWORD',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      entityId: maTaiKhoan,
+      actorId: maTaiKhoan,
+      summary: 'Người dùng đổi mật khẩu tài khoản.',
+    });
+    return res;
   }
 
   async getMeProfile(maTaiKhoan: string) {
@@ -676,6 +767,13 @@ export class AuthService {
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    return confirmPasswordReset(this.prisma, dto);
+    const res = await confirmPasswordReset(this.prisma, dto);
+    void this.auditLog?.record({
+      action: 'RESET_PASSWORD',
+      module: 'AUTH',
+      entityType: 'ACCOUNT',
+      summary: 'Người dùng đặt lại mật khẩu qua email khôi phục.',
+    });
+    return res;
   }
 }

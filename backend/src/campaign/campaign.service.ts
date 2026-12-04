@@ -1,11 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { PackageResponse } from '@viecngon/types';
+import { AuditLogService } from 'src/audit/audit-log.service';
 import { resolvePackageTierTemplate } from 'src/common/utils/package-tiers.util';
 
 @Injectable()
 export class CampaignService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly auditLog?: AuditLogService,
+  ) {}
 
   private parseStoredFeatures(
     quyenLoiJson: string | null | undefined,
@@ -129,11 +133,9 @@ export class CampaignService {
     const endDate = new Date(now);
     endDate.setDate(now.getDate() + durationDays);
 
-    return await this.prisma.$transaction(async (tx) => {
-      const campaignTitle = `Chiến dịch ${pkg.tieuDe} - Tháng ${now.getMonth() + 1}`.slice(
-        0,
-        100,
-      );
+    const purchaseResult = await this.prisma.$transaction(async (tx) => {
+      const campaignTitle =
+        `Chiến dịch ${pkg.tieuDe} - Tháng ${now.getMonth() + 1}`.slice(0, 100);
 
       // 3.1 Tạo bản ghi Mua Quảng Cáo
       const newCampaign = await tx.muaQuangCao.create({
@@ -181,10 +183,11 @@ export class CampaignService {
       await tx.thongBao.create({
         data: {
           tieuDe: '💳 Thanh toán gói dịch vụ thành công'.slice(0, 100),
-          noiDung: `Bạn đã kích hoạt ${pkg.tieuDe} (+${postCredits} lượt đăng tin, hiệu lực ${durationDays} ngày).`.slice(
-            0,
-            255,
-          ),
+          noiDung:
+            `Bạn đã kích hoạt ${pkg.tieuDe} (+${postCredits} lượt đăng tin, hiệu lực ${durationDays} ngày).`.slice(
+              0,
+              255,
+            ),
           trangThai: 'CHUA_DOC',
           maTaiKhoan,
         },
@@ -218,12 +221,30 @@ export class CampaignService {
         });
       }
 
-      return {
+      const result = {
         message: 'Thanh toán và kích hoạt gói thành công!',
         campaignId: newCampaign.maMua,
         priorityLevel,
         badgeType,
       };
+      return result;
     });
+
+    void this.auditLog?.record({
+      action: 'EMPLOYER_PURCHASE_PACKAGE',
+      module: 'PACKAGE',
+      entityType: 'CAMPAIGN',
+      entityId: purchaseResult.campaignId,
+      actorId: maTaiKhoan,
+      actorRole: 'NHATUYENDUNG',
+      summary: `Nhà tuyển dụng mua và kích hoạt gói "${pkg.tieuDe}" (+${postCredits} lượt đăng tin).`,
+      metadata: {
+        packageId: pkg.maGoi,
+        amount: Number(pkg.gia),
+        postCredits,
+      },
+    });
+
+    return purchaseResult;
   }
 }
