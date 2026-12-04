@@ -1040,6 +1040,14 @@ export interface CampaignResponse {
 
 export type NotificationStatus = "CHUA_DOC" | "DA_DOC";
 
+export type EmployerNotificationCategory =
+  | "CANDIDATE"
+  | "JOB"
+  | "INTERVIEW"
+  | "CAMPAIGN"
+  | "PERMISSION"
+  | "SYSTEM";
+
 export interface NotificationItemResponse {
   id: string;
   title: string;

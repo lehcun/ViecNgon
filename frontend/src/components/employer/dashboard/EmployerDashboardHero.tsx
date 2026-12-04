@@ -118,7 +118,9 @@ export function EmployerDashboardHero({
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              href="/applications?status=CHO_DUYET"
+              href={`/applications?status=CHO_DUYET&quick=unreviewed${
+                data.canSwitchScope && isCompanyScope ? "&scope=company" : ""
+              }`}
               className="inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors"
             >
               Xem hồ sơ chờ duyệt

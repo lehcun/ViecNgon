@@ -82,4 +82,41 @@ describe('NotificationService', () => {
       where: { maTaiKhoan: 'admin-1', trangThai: 'DA_DOC' },
     });
   });
+
+  it('tài khoản HR nhận danh sách phân trang có actionUrl và bị chặn đánh dấu đã đọc thông báo của người khác (anti-IDOR)', async () => {
+    prisma.thongBao.findMany.mockResolvedValue([
+      {
+        maThongBao: 'tb-hr-1',
+        tieuDe: 'Ứng viên mới: Nguyễn Minh Tuấn',
+        noiDung: 'AI Match 92% phù hợp',
+        trangThai: 'CHUA_DOC',
+        duongDan: '/applications/app-1',
+        ngayTao: new Date('2026-12-04T06:00:00.000Z'),
+      },
+    ]);
+    prisma.thongBao.count
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(2);
+
+    const res = await service.getNotifications('hr-1', {
+      filter: NotificationFilter.ALL,
+      page: 1,
+      limit: 5,
+    });
+
+    expect(res.data[0]).toMatchObject({
+      id: 'tb-hr-1',
+      actionUrl: '/applications/app-1',
+      status: 'CHUA_DOC',
+    });
+    expect(res.unreadCount).toBe(1);
+    expect(res.readCount).toBe(2);
+    expect(res.allCount).toBe(3);
+
+    prisma.thongBao.findFirst.mockResolvedValue(null);
+    await expect(service.markAsRead('tb-other', 'hr-1')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
 });

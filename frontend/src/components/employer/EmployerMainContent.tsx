@@ -65,7 +65,11 @@ const EmployerMainContent = () => {
           range={range}
           onRangeChange={setRange}
         />
-        <EmployerActionQueueCard queue={data.actionQueue} />
+        <EmployerActionQueueCard
+          queue={data.actionQueue}
+          effectiveScope={data.effectiveScope}
+          canSwitchScope={data.canSwitchScope}
+        />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

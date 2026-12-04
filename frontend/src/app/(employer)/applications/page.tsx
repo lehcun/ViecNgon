@@ -32,10 +32,35 @@ import CandidateApplicationCard from "@/components/employer/CandidateApplication
 import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 
+function resolveInitialFilterState(
+  initialStatusParam: string | null,
+  initialQuickParam: string | null,
+): {
+  statusTab: PipelineTabKey;
+  quickFilter: TodayQuickFilterKey;
+  aiFilter: AiMatchFilterKey;
+} {
+  if (initialQuickParam === "interviews") {
+    return { statusTab: "ALL", quickFilter: "interviews", aiFilter: "ALL" };
+  }
+  if (initialQuickParam === "highAi") {
+    return { statusTab: "ALL", quickFilter: "highAi", aiFilter: "HIGH" };
+  }
+  const statusTab: PipelineTabKey = initialStatusParam
+    ? normalizeApplicationStatus(initialStatusParam)
+    : "ALL";
+  if (initialQuickParam === "unreviewed" || statusTab === "CHO_DUYET") {
+    return { statusTab: "CHO_DUYET", quickFilter: "unreviewed", aiFilter: "ALL" };
+  }
+  return { statusTab, quickFilter: null, aiFilter: "ALL" };
+}
+
 function EmployerApplicationsInner({
   initialStatusParam,
+  initialQuickParam,
 }: {
   initialStatusParam: string | null;
+  initialQuickParam: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -51,18 +76,21 @@ function EmployerApplicationsInner({
   const { applications, isLoading, isError, error } =
     useEmployerApplication(currentScope);
 
-  const initialTab: PipelineTabKey = initialStatusParam
-    ? normalizeApplicationStatus(initialStatusParam)
-    : "ALL";
+  const initialFilters = resolveInitialFilterState(
+    initialStatusParam,
+    initialQuickParam,
+  );
 
-  const [statusTab, setStatusTab] = useState<PipelineTabKey>(initialTab);
+  const [statusTab, setStatusTab] = useState<PipelineTabKey>(
+    initialFilters.statusTab,
+  );
   const [activeQuickFilter, setActiveQuickFilter] =
-    useState<TodayQuickFilterKey>(
-      initialTab === "CHO_DUYET" ? "unreviewed" : null,
-    );
+    useState<TodayQuickFilterKey>(initialFilters.quickFilter);
   const [searchQuery, setSearchQuery] = useState("");
   const [jobFilter, setJobFilter] = useState("ALL");
-  const [aiFilter, setAiFilter] = useState<AiMatchFilterKey>("ALL");
+  const [aiFilter, setAiFilter] = useState<AiMatchFilterKey>(
+    initialFilters.aiFilter,
+  );
   const [educationFilter, setEducationFilter] =
     useState<EducationFilterKey>("ALL");
   const [sortBy, setSortBy] = useState<ApplicationSortKey>("NEWEST");
@@ -307,10 +335,12 @@ function EmployerApplicationsInner({
 function EmployerApplicationsContent() {
   const searchParams = useSearchParams();
   const initialStatusParam = searchParams.get("status");
+  const initialQuickParam = searchParams.get("quick");
   return (
     <EmployerApplicationsInner
-      key={initialStatusParam ?? "ALL"}
+      key={`${initialStatusParam ?? "ALL"}:${initialQuickParam ?? "none"}`}
       initialStatusParam={initialStatusParam}
+      initialQuickParam={initialQuickParam}
     />
   );
 }

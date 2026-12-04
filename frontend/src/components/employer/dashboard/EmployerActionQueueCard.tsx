@@ -3,13 +3,23 @@
 import React from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight } from "lucide-react";
-import type { DashboardActionQueue } from "@viecngon/types";
+import type { DashboardActionQueue, EmployerScope } from "@viecngon/types";
 
 interface EmployerActionQueueCardProps {
   queue: DashboardActionQueue;
+  effectiveScope?: EmployerScope;
+  canSwitchScope?: boolean;
 }
 
-export function EmployerActionQueueCard({ queue }: EmployerActionQueueCardProps) {
+export function EmployerActionQueueCard({
+  queue,
+  effectiveScope,
+  canSwitchScope = false,
+}: EmployerActionQueueCardProps) {
+  const companyQuery =
+    canSwitchScope && effectiveScope === "company" ? "&scope=company" : "";
+  const jobsScopeQuery =
+    canSwitchScope && effectiveScope === "company" ? "?scope=company" : "";
   const interviewSubtitle =
     queue.todayInterviewsCount > 0
       ? `${queue.todayInterviewTimes.slice(0, 3).join(" & ") || "Trong hôm nay"} • ${
@@ -32,7 +42,7 @@ export function EmployerActionQueueCard({ queue }: EmployerActionQueueCardProps)
   const items = [
     {
       id: "unreviewed",
-      href: "/applications?status=CHO_DUYET",
+      href: `/applications?status=CHO_DUYET&quick=unreviewed${companyQuery}`,
       count: queue.unreviewedApplicationsCount,
       title: `${queue.unreviewedApplicationsCount} hồ sơ mới chưa xem`,
       subtitle: unreviewedSubtitle,
@@ -40,7 +50,7 @@ export function EmployerActionQueueCard({ queue }: EmployerActionQueueCardProps)
     },
     {
       id: "interviews",
-      href: "/applications?status=PHONG_VAN",
+      href: `/applications?quick=interviews${companyQuery}`,
       count: queue.todayInterviewsCount,
       title: `${queue.todayInterviewsCount} lịch phỏng vấn hôm nay`,
       subtitle: interviewSubtitle,
@@ -48,7 +58,7 @@ export function EmployerActionQueueCard({ queue }: EmployerActionQueueCardProps)
     },
     {
       id: "expiring",
-      href: "/employer-jobs",
+      href: `/employer-jobs${jobsScopeQuery}`,
       count: queue.expiringJobsCount,
       title: `${queue.expiringJobsCount} tin tuyển dụng sắp hết hạn`,
       subtitle: expiringSubtitle,

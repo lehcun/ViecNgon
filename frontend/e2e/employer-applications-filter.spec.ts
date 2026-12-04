@@ -289,5 +289,12 @@ test.describe("Employer Applications Filter & Quick Review", () => {
     await expect(
       page.getByRole("button", { name: "Bàn giao tin" }),
     ).toBeVisible();
+
+    await page.goto("/applications?quick=interviews&scope=company");
+    await expect(
+      page.getByRole("button", { name: /lịch phỏng vấn hôm nay/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Trần Thu Hà")).toBeVisible();
+    await expect(page.getByText("Nguyễn Minh Tuấn")).toHaveCount(0);
   });
 });

@@ -208,6 +208,15 @@ test.describe("Employer Dashboard Overview", () => {
     await expect(page.getByText("6 hồ sơ mới chưa xem")).toBeVisible();
     await expect(page.getByText("2 lịch phỏng vấn hôm nay")).toBeVisible();
     await expect(page.getByText("1 tin tuyển dụng sắp hết hạn")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /6 hồ sơ mới chưa xem/ }),
+    ).toHaveAttribute(
+      "href",
+      "/applications?status=CHO_DUYET&quick=unreviewed&scope=company",
+    );
+    await expect(
+      page.getByRole("link", { name: /2 lịch phỏng vấn hôm nay/ }),
+    ).toHaveAttribute("href", "/applications?quick=interviews&scope=company");
 
     await expect(
       page.getByText("Senior Backend Engineer (NestJS)").first(),

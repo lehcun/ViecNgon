@@ -8,18 +8,21 @@ import {
   PlusCircle,
   Briefcase,
   Users,
+  Bell,
   Building2,
   CreditCard,
   Megaphone,
   ShieldCheck,
 } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
+import { useEmployerNotifications } from "@/hooks/recruiter/useEmployerNotifications";
 
 const menuItems = [
   { name: "Tổng quan", href: "/employer-dashboard", icon: LayoutDashboard },
   { name: "Đăng tin tuyển dụng", href: "/post-job", icon: PlusCircle },
   { name: "Quản lý đăng tin", href: "/employer-jobs", icon: Briefcase },
   { name: "Quản lý ứng viên", href: "/applications", icon: Users },
+  { name: "Thông báo", href: "/employer-notifications", icon: Bell },
   { name: "Hồ sơ công ty", href: "/company-profile", icon: Building2 },
   { name: "Chiến dịch quảng cáo", href: "/campaigns", icon: Megaphone },
   { name: "Gói dịch vụ & Bảng giá", href: "/pricing", icon: CreditCard },
@@ -32,6 +35,7 @@ const menuItems = [
 
 export default function EmployerSidebar() {
   const pathname = usePathname();
+  const { unreadCount } = useEmployerNotifications({ limit: 1 });
 
   return (
     <aside className="hidden lg:flex w-64 bg-primary-dark border-r border-slate-800 flex-col h-screen shrink-0 text-slate-300 select-none">
@@ -73,7 +77,12 @@ export default function EmployerSidebar() {
                         : "text-slate-400 shrink-0"
                     }
                   />
-                  <span className="truncate">{item.name}</span>
+                  <span className="truncate flex-1">{item.name}</span>
+                  {item.href === "/employer-notifications" && unreadCount > 0 && (
+                    <span className="bg-danger text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums shrink-0">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}

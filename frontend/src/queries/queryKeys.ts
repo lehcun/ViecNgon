@@ -133,6 +133,15 @@ export const adminNotificationKeys = {
   unreadCount: () => [...adminNotificationKeys.all, "unread-count"] as const,
 };
 
+// --- THÔNG BÁO NHÀ TUYỂN DỤNG (EMPLOYER) ---
+export const employerNotificationKeys = {
+  all: ["employer", "notifications"] as const,
+  lists: () => [...employerNotificationKeys.all, "list"] as const,
+  list: (params: { filter?: string; q?: string; page?: number; limit?: number }) =>
+    [...employerNotificationKeys.lists(), params] as const,
+  unreadCount: () => [...employerNotificationKeys.all, "unread-count"] as const,
+};
+
 // --- QUẢN LÝ GÓI DỊCH VỤ TUYỂN DỤNG ---
 export const packageKeys = {
   all: ["packages"] as const,
