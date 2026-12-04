@@ -221,10 +221,10 @@ export function CompanyTeamPanel({
                 <tr className="border-b border-border-default bg-surface-page/70 text-[11px] font-bold uppercase tracking-wider text-text-muted">
                   <th className="py-3 px-5">Nhân sự HR</th>
                   <th className="py-3 px-4">Vai trò &amp; Trạng thái</th>
-                  <th className="py-3 px-4 text-center">Tin đang mở</th>
-                  <th className="py-3 px-4 text-center">Hồ sơ chưa xem</th>
-                  <th className="py-3 px-4 text-center">PV hôm nay</th>
-                  <th className="py-3 px-5 text-right">Điều phối nhanh</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Tin đang mở</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">Hồ sơ chưa xem</th>
+                  <th className="py-3 px-4 text-center whitespace-nowrap">PV hôm nay</th>
+                  <th className="py-3 px-5 text-right whitespace-nowrap">Điều phối nhanh</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-default text-sm">
@@ -233,6 +233,17 @@ export function CompanyTeamPanel({
                     label: member.accountStatus,
                     tone: "warning" as const,
                   };
+                  const hrQuery = `scope=company&ownerHrId=${encodeURIComponent(member.maNTD)}&ownerHrName=${encodeURIComponent(member.hoTen)}`;
+                  const jobsHref = member.isCurrentUser
+                    ? "/employer-jobs"
+                    : `/employer-jobs?${hrQuery}`;
+                  const appsHref = member.isCurrentUser
+                    ? "/applications"
+                    : `/applications?${hrQuery}`;
+                  const unreviewedHref = member.isCurrentUser
+                    ? "/applications?status=CHO_DUYET&quick=unreviewed"
+                    : `/applications?${hrQuery}&status=CHO_DUYET&quick=unreviewed`;
+
                   return (
                     <tr
                       key={member.maNTD}
@@ -285,32 +296,39 @@ export function CompanyTeamPanel({
                         </span>
                       </td>
                       <td className="py-4 px-4 text-center tabular-nums">
-                        <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                            member.unreviewedApplicationsCount > 0
-                              ? "bg-warning-light text-warning-text"
-                              : "bg-surface-muted text-text-muted"
-                          }`}
-                        >
-                          {member.unreviewedApplicationsCount} chưa xem
-                        </span>
+                        {member.unreviewedApplicationsCount > 0 ? (
+                          <Link
+                            href={unreviewedHref}
+                            className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-warning-light text-warning-text hover:ring-2 hover:ring-warning/30 transition-all"
+                          >
+                            {member.unreviewedApplicationsCount} chưa xem
+                          </Link>
+                        ) : (
+                          <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-surface-muted text-text-muted">
+                            0 chưa xem
+                          </span>
+                        )}
                       </td>
                       <td className="py-4 px-4 text-center tabular-nums font-semibold text-text-primary">
                         {member.todayInterviewsCount}
                       </td>
                       <td className="py-4 px-5 text-right">
-                        <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex items-center justify-end gap-2">
                           <Link
-                            href="/employer-jobs?scope=company"
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-muted text-text-primary hover:bg-surface-subtle transition-colors"
+                            href={jobsHref}
+                            aria-label="Xem tin"
+                            title="Xem tin tuyển dụng"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-surface-muted text-text-secondary hover:text-text-primary hover:bg-surface-subtle border border-border-default transition-colors"
                           >
-                            Xem tin
+                            <Briefcase size={16} />
                           </Link>
                           <Link
-                            href="/applications?scope=company"
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-primary-light text-primary hover:bg-primary/15 transition-colors"
+                            href={appsHref}
+                            aria-label="Ứng viên"
+                            title="Xem hồ sơ ứng viên"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-primary-light text-primary hover:bg-primary/15 border border-primary-subtle transition-colors"
                           >
-                            Ứng viên
+                            <Users size={16} />
                           </Link>
                         </div>
                       </td>

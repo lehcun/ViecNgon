@@ -26,12 +26,13 @@ export function useEmployerJobs(params: EmployerJobsQueryParams = {}) {
     status = "ALL",
     sortBy = "newest",
     scope = "mine",
+    ownerHrId,
   } = params;
 
   return useQuery<EmployerJobsResponse, Error>({
     queryKey: [
       ...EMPLOYER_JOBS_QUERY_KEY,
-      { page, limit, search, status, sortBy, scope },
+      { page, limit, search, status, sortBy, scope, ownerHrId: ownerHrId ?? "" },
     ],
     queryFn: async ({ signal }) => {
       const searchParams = new URLSearchParams();
@@ -41,6 +42,9 @@ export function useEmployerJobs(params: EmployerJobsQueryParams = {}) {
       if (status && status !== "ALL") searchParams.set("status", status);
       if (sortBy) searchParams.set("sortBy", sortBy);
       if (scope) searchParams.set("scope", scope);
+      if (ownerHrId && ownerHrId.trim() !== "") {
+        searchParams.set("ownerHrId", ownerHrId.trim());
+      }
 
       const url = `${API_BASE_URL}/employer/jobs?${searchParams.toString()}`;
 

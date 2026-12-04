@@ -206,4 +206,49 @@ describe('JobService', () => {
       }),
     );
   });
+
+  it('getEmployerJobs cho phép OWNER lọc theo ownerHrId trong phạm vi công ty và bỏ qua với RECRUITER', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-owner',
+      maTaiKhoan: 'tk-owner',
+      maCongTy: 'ct-1',
+      hoTen: 'Owner',
+      vaiTroTrongCongTy: 'OWNER',
+    });
+    prisma.congViec.findMany.mockResolvedValue([]);
+    prisma.congViec.count.mockResolvedValue(0);
+
+    await service.getEmployerJobs('tk-owner', {
+      scope: 'company',
+      ownerHrId: 'hr-member-1',
+    });
+
+    expect(prisma.congViec.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          nhaTuyenDung: { maCongTy: 'ct-1' },
+          maNTD: 'hr-member-1',
+        },
+      }),
+    );
+
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-member-1',
+      maTaiKhoan: 'tk-member',
+      maCongTy: 'ct-1',
+      hoTen: 'HR Member',
+      vaiTroTrongCongTy: 'RECRUITER',
+    });
+
+    await service.getEmployerJobs('tk-member', {
+      scope: 'company',
+      ownerHrId: 'hr-owner',
+    });
+
+    expect(prisma.congViec.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { maNTD: 'hr-member-1' },
+      }),
+    );
+  });
 });

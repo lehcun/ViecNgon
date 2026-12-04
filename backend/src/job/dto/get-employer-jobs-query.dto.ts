@@ -30,4 +30,8 @@ export class GetEmployerJobsQueryDto {
   @IsOptional()
   @IsIn(['mine', 'company'])
   scope?: 'mine' | 'company';
+
+  @IsOptional()
+  @IsString()
+  ownerHrId?: string;
 }

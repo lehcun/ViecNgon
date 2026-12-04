@@ -17,6 +17,30 @@ export interface ApplicationsFilterState {
   aiFilter: AiMatchFilterKey;
   educationFilter: EducationFilterKey;
   sortBy: ApplicationSortKey;
+  ownerHrId?: string;
+}
+
+export function resolveInitialFilterState(
+  initialStatusParam: string | null,
+  initialQuickParam: string | null,
+): {
+  statusTab: PipelineTabKey;
+  quickFilter: TodayQuickFilterKey;
+  aiFilter: AiMatchFilterKey;
+} {
+  if (initialQuickParam === "interviews") {
+    return { statusTab: "ALL", quickFilter: "interviews", aiFilter: "ALL" };
+  }
+  if (initialQuickParam === "highAi") {
+    return { statusTab: "ALL", quickFilter: "highAi", aiFilter: "HIGH" };
+  }
+  const statusTab: PipelineTabKey = initialStatusParam
+    ? normalizeApplicationStatus(initialStatusParam)
+    : "ALL";
+  if (initialQuickParam === "unreviewed" || statusTab === "CHO_DUYET") {
+    return { statusTab: "CHO_DUYET", quickFilter: "unreviewed", aiFilter: "ALL" };
+  }
+  return { statusTab, quickFilter: null, aiFilter: "ALL" };
 }
 
 export function computeTodayStats(apps: ApplicationItem[]) {
@@ -93,6 +117,9 @@ export function filterAndSortApplications(
       return false;
     }
     if (state.jobFilter !== "ALL" && app.jobId !== state.jobFilter) {
+      return false;
+    }
+    if (state.ownerHrId && app.ownerHrId !== state.ownerHrId) {
       return false;
     }
     if (state.aiFilter !== "ALL") {

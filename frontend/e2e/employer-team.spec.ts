@@ -176,12 +176,89 @@ test.describe("Employer Company HR Team Tab", () => {
     await expect(page.locator("table").getByText("Lê Thảo HR")).toBeVisible();
     await expect(page.getByText("4 chưa xem")).toBeVisible();
 
+    const ownerRow = page.locator("tbody tr").nth(0);
     await expect(
-      page.locator("table").getByRole("link", { name: "Xem tin" }).first(),
-    ).toHaveAttribute("href", "/employer-jobs?scope=company");
+      ownerRow.getByRole("link", { name: "Xem tin" }),
+    ).toHaveAttribute("href", "/employer-jobs");
     await expect(
-      page.locator("table").getByRole("link", { name: "Ứng viên" }).first(),
-    ).toHaveAttribute("href", "/applications?scope=company");
+      ownerRow.getByRole("link", { name: "Ứng viên" }),
+    ).toHaveAttribute("href", "/applications");
+    await expect(
+      ownerRow.getByRole("link", { name: "3 chưa xem" }),
+    ).toHaveAttribute("href", "/applications?status=CHO_DUYET&quick=unreviewed");
+
+    const memberRow = page.locator("tbody tr").nth(1);
+    const expectedQuery =
+      "scope=company&ownerHrId=hr-1&ownerHrName=L%C3%AA%20Th%E1%BA%A3o%20HR";
+    await expect(
+      memberRow.getByRole("link", { name: "Xem tin" }),
+    ).toHaveAttribute("href", `/employer-jobs?${expectedQuery}`);
+    await expect(
+      memberRow.getByRole("link", { name: "Ứng viên" }),
+    ).toHaveAttribute("href", `/applications?${expectedQuery}`);
+    await expect(
+      memberRow.getByRole("link", { name: "4 chưa xem" }),
+    ).toHaveAttribute(
+      "href",
+      `/applications?${expectedQuery}&status=CHO_DUYET&quick=unreviewed`,
+    );
+
+    await page.route("**/applications/employer*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            applicationId: "app-owner",
+            candidateId: "uv-1",
+            candidateName: "Ứng viên của Owner",
+            avatarUrl: null,
+            contactEmail: "uv1@vn.vn",
+            jobId: "j-owner",
+            jobTitle: "Job Owner",
+            jobStatus: "DANG_TUYEN",
+            isJobActive: true,
+            appliedAt: "2026-12-04T02:00:00.000Z",
+            status: "CHO_DUYET",
+            cvUrl: null,
+            aiMatchScore: 80,
+            ownerHrId: "hr-owner",
+            ownerHrName: "Trần Hoàng Owner",
+            isOwnedByCurrentHr: true,
+          },
+          {
+            applicationId: "app-thao",
+            candidateId: "uv-2",
+            candidateName: "Ứng viên của Thảo",
+            avatarUrl: null,
+            contactEmail: "uv2@vn.vn",
+            jobId: "j-thao",
+            jobTitle: "Job Thảo",
+            jobStatus: "DANG_TUYEN",
+            isJobActive: true,
+            appliedAt: "2026-12-04T03:00:00.000Z",
+            status: "CHO_DUYET",
+            cvUrl: null,
+            aiMatchScore: 91,
+            ownerHrId: "hr-1",
+            ownerHrName: "Lê Thảo HR",
+            isOwnedByCurrentHr: false,
+          },
+        ]),
+      }),
+    );
+
+    await memberRow.getByRole("link", { name: "4 chưa xem" }).click();
+    await expect(page).toHaveURL(/ownerHrId=hr-1/);
+    await expect(
+      page.getByText("Đang lọc hồ sơ của HR: Lê Thảo HR"),
+    ).toBeVisible();
+    await expect(page.getByText("Ứng viên của Thảo")).toBeVisible();
+    await expect(page.getByText("Ứng viên của Owner")).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Bỏ lọc HR" }).click();
+    await expect(page).not.toHaveURL(/ownerHrId=/);
+    await expect(page.getByText("Ứng viên của Owner")).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   });

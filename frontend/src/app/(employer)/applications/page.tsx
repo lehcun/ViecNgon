@@ -1,12 +1,12 @@
 "use client";
 
 import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Users } from "lucide-react";
+import { Users, X } from "lucide-react";
 import type { ApplicationItem, EmployerScope } from "@viecngon/types";
 import { useEmployerApplication } from "@/hooks/recruiter/useEmployerCandidates";
 import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
-import { normalizeApplicationStatus } from "@/lib/application-status";
 import {
   ApplicationsListSkeleton,
   ApplicationsPageHeader,
@@ -27,33 +27,11 @@ import {
   computeTodayStats,
   extractJobFilterOptions,
   filterAndSortApplications,
+  resolveInitialFilterState,
 } from "@/components/employer/applications/employer-applications.util";
 import CandidateApplicationCard from "@/components/employer/CandidateApplicationCard";
 import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
-
-function resolveInitialFilterState(
-  initialStatusParam: string | null,
-  initialQuickParam: string | null,
-): {
-  statusTab: PipelineTabKey;
-  quickFilter: TodayQuickFilterKey;
-  aiFilter: AiMatchFilterKey;
-} {
-  if (initialQuickParam === "interviews") {
-    return { statusTab: "ALL", quickFilter: "interviews", aiFilter: "ALL" };
-  }
-  if (initialQuickParam === "highAi") {
-    return { statusTab: "ALL", quickFilter: "highAi", aiFilter: "HIGH" };
-  }
-  const statusTab: PipelineTabKey = initialStatusParam
-    ? normalizeApplicationStatus(initialStatusParam)
-    : "ALL";
-  if (initialQuickParam === "unreviewed" || statusTab === "CHO_DUYET") {
-    return { statusTab: "CHO_DUYET", quickFilter: "unreviewed", aiFilter: "ALL" };
-  }
-  return { statusTab, quickFilter: null, aiFilter: "ALL" };
-}
 
 function EmployerApplicationsInner({
   initialStatusParam,
@@ -72,6 +50,9 @@ function EmployerApplicationsInner({
   const isOwner = companyRole === "OWNER";
   const currentScope: EmployerScope =
     isOwner && searchParams.get("scope") === "company" ? "company" : "mine";
+  const ownerHrId =
+    currentScope === "company" ? searchParams.get("ownerHrId") || "" : "";
+  const ownerHrName = searchParams.get("ownerHrName") || "";
 
   const { applications, isLoading, isError, error } =
     useEmployerApplication(currentScope);
@@ -105,56 +86,52 @@ function EmployerApplicationsInner({
 
   const handleScopeChange = (nextScope: EmployerScope) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (nextScope === "mine") params.delete("scope");
-    else params.set("scope", "company");
+    if (nextScope === "mine") {
+      params.delete("scope");
+      params.delete("ownerHrId");
+      params.delete("ownerHrName");
+    } else {
+      params.set("scope", "company");
+    }
     const qs = params.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
   };
 
+  const clearOwnerHrHref = useMemo(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("ownerHrId");
+    params.delete("ownerHrName");
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }, [pathname, searchParams]);
+
   const inactiveJobAppsCount = useMemo(
-    () => applications.filter((app) => app.isJobActive === false).length,
-    [applications],
+    () =>
+      applications.filter(
+        (app) =>
+          app.isJobActive === false && (!ownerHrId || app.ownerHrId === ownerHrId),
+      ).length,
+    [applications, ownerHrId],
   );
   const baseApplications = useMemo(
     () =>
-      includeInactiveJobs
-        ? applications
-        : applications.filter((app) => app.isJobActive !== false),
-    [applications, includeInactiveJobs],
+      applications.filter(
+        (app) =>
+          (includeInactiveJobs || app.isJobActive !== false) &&
+          (!ownerHrId || app.ownerHrId === ownerHrId),
+      ),
+    [applications, includeInactiveJobs, ownerHrId],
   );
-  const jobOptions = useMemo(
-    () => extractJobFilterOptions(baseApplications),
-    [baseApplications],
-  );
-  const tabCounts = useMemo(
-    () => computeTabCounts(baseApplications),
-    [baseApplications],
-  );
-  const todayStats = useMemo(
-    () => computeTodayStats(baseApplications),
-    [baseApplications],
-  );
+  const jobOptions = useMemo(() => extractJobFilterOptions(baseApplications), [baseApplications]);
+  const tabCounts = useMemo(() => computeTabCounts(baseApplications), [baseApplications]);
+  const todayStats = useMemo(() => computeTodayStats(baseApplications), [baseApplications]);
   const filteredApplications = useMemo(
     () =>
       filterAndSortApplications(baseApplications, {
-        statusTab,
-        activeQuickFilter,
-        searchQuery,
-        jobFilter,
-        aiFilter,
-        educationFilter,
-        sortBy,
+        statusTab, activeQuickFilter, searchQuery, jobFilter, aiFilter, educationFilter, sortBy,
+        ownerHrId: ownerHrId || undefined,
       }),
-    [
-      baseApplications,
-      statusTab,
-      activeQuickFilter,
-      searchQuery,
-      jobFilter,
-      aiFilter,
-      educationFilter,
-      sortBy,
-    ],
+    [baseApplications, statusTab, activeQuickFilter, searchQuery, jobFilter, aiFilter, educationFilter, sortBy, ownerHrId],
   );
 
   const handleToggleQuickFilter = (key: Exclude<TodayQuickFilterKey, null>) => {
@@ -201,6 +178,22 @@ function EmployerApplicationsInner({
         includeInactiveJobs={includeInactiveJobs}
         onScopeChange={handleScopeChange}
       />
+
+      {isOwner && currentScope === "company" && ownerHrId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-primary-light/60 border border-primary/25 text-xs">
+          <span className="font-semibold text-primary">
+            Đang lọc hồ sơ của HR:{" "}
+            {ownerHrName || baseApplications[0]?.ownerHrName || ownerHrId}
+          </span>
+          <Link
+            href={clearOwnerHrHref}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-card border border-primary/30 text-primary font-semibold hover:bg-primary-light transition-colors"
+          >
+            <span>Bỏ lọc HR</span>
+            <X size={12} />
+          </Link>
+        </div>
+      )}
 
       {!isLoading && !isError && (
         <ApplicationsTodayStrip

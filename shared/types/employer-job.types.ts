@@ -172,6 +172,7 @@ export interface EmployerJobsQueryParams {
   status?: EmployerJobStatus | string;
   sortBy?: "newest" | "expiring_soon" | "most_viewed" | string;
   scope?: EmployerScope;
+  ownerHrId?: string;
 }
 
 

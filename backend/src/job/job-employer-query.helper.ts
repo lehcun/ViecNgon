@@ -103,10 +103,17 @@ export async function getEmployerJobsList(
 
   const ctx = await getEmployerContext(prisma, userId);
   const scope = resolveEffectiveEmployerScope(ctx, query.scope);
+  const targetOwnerHrId =
+    ctx.isOwner && scope === 'company'
+      ? query.ownerHrId?.trim() || undefined
+      : undefined;
   const now = new Date();
   const baseScopeWhere: Prisma.CongViecWhereInput =
     scope === 'company'
-      ? { nhaTuyenDung: { maCongTy: ctx.maCongTy } }
+      ? {
+          nhaTuyenDung: { maCongTy: ctx.maCongTy },
+          ...(targetOwnerHrId ? { maNTD: targetOwnerHrId } : {}),
+        }
       : { maNTD: ctx.maNTD };
 
   const allScopedJobs = await prisma.congViec.findMany({
