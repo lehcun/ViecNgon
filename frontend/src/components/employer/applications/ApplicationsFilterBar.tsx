@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Archive, Search, X } from "lucide-react";
+import Link from "next/link";
+import { Archive, Search, UserCheck, X } from "lucide-react";
 import type { CandidateGraduationStatus } from "@viecngon/types";
 import type { CanonicalApplicationStatus } from "@/lib/application-status";
 
@@ -35,6 +36,8 @@ interface ApplicationsFilterBarProps {
   inactiveJobAppsCount: number;
   hasActiveFilters: boolean;
   onResetFilters: () => void;
+  ownerHrFilterLabel?: string | null;
+  clearOwnerHrHref?: string;
 }
 
 const PIPELINE_TABS: Array<{ key: PipelineTabKey; label: string }> = [
@@ -66,6 +69,8 @@ export function ApplicationsFilterBar({
   inactiveJobAppsCount,
   hasActiveFilters,
   onResetFilters,
+  ownerHrFilterLabel,
+  clearOwnerHrHref,
 }: ApplicationsFilterBarProps) {
   return (
     <div className="border-b border-border-default">
@@ -171,30 +176,48 @@ export function ApplicationsFilterBar({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            aria-pressed={includeInactiveJobs}
-            onClick={onToggleInactiveJobs}
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-              includeInactiveJobs
-                ? "bg-primary-light border-primary/40 text-primary"
-                : "bg-surface-card border-border-default text-text-secondary hover:border-border-strong"
-            }`}
-          >
-            <Archive size={13} />
-            <span>Gồm cả tin đã đóng/hết hạn</span>
-            {inactiveJobAppsCount > 0 && (
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
-                  includeInactiveJobs
-                    ? "bg-primary text-white"
-                    : "bg-surface-muted text-text-muted"
-                }`}
-              >
-                {inactiveJobAppsCount}
-              </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={includeInactiveJobs}
+              onClick={onToggleInactiveJobs}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                includeInactiveJobs
+                  ? "bg-primary-light border-primary/40 text-primary"
+                  : "bg-surface-card border-border-default text-text-secondary hover:border-border-strong"
+              }`}
+            >
+              <Archive size={13} />
+              <span>Gồm cả tin đã đóng/hết hạn</span>
+              {inactiveJobAppsCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                    includeInactiveJobs
+                      ? "bg-primary text-white"
+                      : "bg-surface-muted text-text-muted"
+                  }`}
+                >
+                  {inactiveJobAppsCount}
+                </span>
+              )}
+            </button>
+
+            {ownerHrFilterLabel && clearOwnerHrHref && (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-primary-light/70 border border-primary/30 text-xs">
+                <UserCheck size={13} className="text-primary shrink-0" />
+                <span className="font-semibold text-primary">
+                  Đang lọc hồ sơ của HR: {ownerHrFilterLabel}
+                </span>
+                <Link
+                  href={clearOwnerHrHref}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-card border border-primary/30 text-primary font-semibold hover:bg-primary-light transition-colors"
+                >
+                  <span>Bỏ lọc HR</span>
+                  <X size={11} />
+                </Link>
+              </div>
             )}
-          </button>
+          </div>
 
           {hasActiveFilters && (
             <button

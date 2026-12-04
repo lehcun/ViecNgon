@@ -139,7 +139,7 @@ export default function EmployerNotificationsPage() {
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-text-primary">Thông báo</h1>
+              <h1 className="text-2xl font-bold text-text-primary tracking-tight">Thông báo</h1>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-light text-primary border border-primary-subtle tabular-nums">
                 {unreadCount} chưa đọc
               </span>

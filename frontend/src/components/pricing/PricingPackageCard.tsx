@@ -3,28 +3,56 @@
 import React from "react";
 import {
   Check,
-  FileText,
-  CalendarDays,
-  Loader2,
-  Star,
-  Flame,
   Crown,
+  Flame,
+  Loader2,
   ShoppingBag,
   Sparkles,
+  Star,
 } from "lucide-react";
-import { PackageResponse } from "@viecngon/types";
+import type { PackageResponse } from "@viecngon/types";
 import { formatVnd } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 interface PricingPackageCardProps {
   pkg: PackageResponse;
+  index?: number;
+  totalCount?: number;
   isPurchasing: boolean;
   disabled: boolean;
   onPurchase: (pkg: PackageResponse) => void;
 }
 
+function renderTierTitle(title: string, isPopular: boolean, isDiamond: boolean) {
+  const clean = title.split(" /")[0].trim();
+  const accentMatch = clean.match(/\b(Plus|VIP|Kim Cương|Diamond)\s*$/i);
+  if (!accentMatch) {
+    return <span>{clean}</span>;
+  }
+  const suffix = accentMatch[0];
+  const prefix = clean.slice(0, clean.length - suffix.length).trimEnd();
+  return (
+    <>
+      <span>{prefix} </span>
+      <span
+        className={cn(
+          isPopular
+            ? "text-vip"
+            : isDiamond
+              ? "text-primary"
+              : "text-danger-text",
+        )}
+      >
+        {suffix}
+      </span>
+    </>
+  );
+}
+
 export default function PricingPackageCard({
   pkg,
+  index = 0,
+  totalCount = 4,
   isPurchasing,
   disabled,
   onPurchase,
@@ -33,173 +61,162 @@ export default function PricingPackageCard({
   const isPopular = Boolean(pkg.isPopular);
   const isVip = level === 3;
   const isDiamond = level >= 4;
+  const isHighlighted = isPopular || isDiamond;
 
   const badgeLabel =
     pkg.badgeText ||
     (isPopular
       ? "Phổ biến nhất"
-      : isVip
-        ? "VIP Đẩy Tin"
-        : isDiamond
-          ? "Doanh nghiệp"
+      : isDiamond
+        ? "Giá trị nhất"
+        : isVip
+          ? "VIP Đẩy Tin"
           : null);
+
+  const isFirst = index === 0;
+  const isLast = index === totalCount - 1;
+  const isOddSurface = !isHighlighted && index % 2 === 0;
 
   return (
     <div
       className={cn(
-        "relative rounded-2xl transition-all duration-200 flex flex-col justify-between",
-        isPopular
-          ? "bg-surface-card border-2 border-primary shadow-lg"
-          : isDiamond
-            ? "bg-linear-to-b from-ai-light/70 via-surface-card to-surface-card border-2 border-ai-border shadow-md"
-            : isVip
-              ? "bg-[#FFF5EE] border border-vip-border shadow-sm hover:shadow-md"
-              : "bg-surface-card border border-border-default shadow-xs hover:shadow-md",
+        "relative h-full flex flex-col border transition-colors duration-200",
+        isHighlighted
+          ? "bg-surface-card border-border-strong z-10"
+          : isOddSurface
+            ? "bg-surface-muted/70 border-border-default hover:bg-surface-card"
+            : "bg-surface-card border-border-default",
+        badgeLabel
+          ? "rounded-b-2xl rounded-t-none lg:rounded-none mt-7 lg:mt-0"
+          : "rounded-2xl lg:rounded-none",
+        !badgeLabel && isFirst && "lg:rounded-tl-2xl lg:rounded-bl-2xl",
+        !badgeLabel && isLast && "lg:rounded-tr-2xl lg:rounded-br-2xl",
+        badgeLabel && isFirst && "lg:rounded-bl-2xl",
+        badgeLabel && isLast && "lg:rounded-br-2xl",
+        index > 0 && "lg:-ml-px",
       )}
     >
-      {/* Badge nổi phía trên Card */}
       {badgeLabel && (
         <div
           className={cn(
-            "absolute -top-3.5 left-1/2 -translate-x-1/2 text-white text-[11px] font-bold px-3.5 py-1 rounded-full shadow-xs flex items-center gap-1.5 uppercase tracking-wider whitespace-nowrap",
+            "absolute -top-7.5 -left-px -right-px h-7.5 rounded-t-xl text-white text-[11px] font-bold px-3 flex items-center justify-center gap-1.5 uppercase tracking-wider whitespace-nowrap shadow-xs",
             isPopular
-              ? "bg-primary"
+              ? "bg-vip"
               : isDiamond
-                ? "bg-ai"
-                : isVip
-                  ? "bg-danger"
-                  : "bg-vip",
+                ? "bg-primary"
+                : "bg-danger",
           )}
         >
-          {isPopular && <Star size={12} className="fill-white" />}
-          {isVip && <Flame size={12} className="fill-white" />}
-          {isDiamond && <Crown size={12} />}
+          {isPopular && <Star size={12} className="fill-white shrink-0" />}
+          {isDiamond && <Crown size={12} className="shrink-0" />}
+          {isVip && !isPopular && !isDiamond && (
+            <Flame size={12} className="fill-white shrink-0" />
+          )}
           <span>{badgeLabel}</span>
         </div>
       )}
 
-      {/* Nội dung gói */}
-      <div className="p-6 flex-1 flex flex-col">
-        <div className="flex items-start justify-between gap-2 mb-2 pt-1">
-          <h3 className="text-lg font-bold text-text-primary leading-snug">
-            {pkg.tieuDe}
-          </h3>
-          {pkg.loaiQuangCao && (
-            <span
+      <div className="p-5 sm:p-6 flex-1 flex flex-col">
+        {/* Khối đầu căn thẳng hàng giữa các cột */}
+        <div className="flex flex-col justify-between min-h-48 pb-5 border-b border-border-default">
+          <div>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-lg font-bold text-text-primary leading-snug">
+                {renderTierTitle(pkg.tieuDe, isPopular, isDiamond)}
+              </h3>
+              {pkg.loaiQuangCao && (
+                <span
+                  className={cn(
+                    "text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide shrink-0 border",
+                    isDiamond
+                      ? "bg-primary-light text-primary border-primary-subtle"
+                      : isPopular || isVip
+                        ? "bg-vip-light text-vip border-vip-border"
+                        : "bg-surface-card text-text-secondary border-border-default",
+                  )}
+                >
+                  {pkg.loaiQuangCao.replace("_", " ")}
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-text-muted leading-relaxed mt-1.5 line-clamp-2 min-h-8">
+              {pkg.description ||
+                `Gói hiển thị ${pkg.thoiGianHieuLuc} ngày dành cho ${pkg.soLuotDangTin} tin tuyển dụng.`}
+            </p>
+          </div>
+
+          <div className="mt-4">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold text-text-primary tabular-nums">
+                {pkg.gia === 0 ? "Miễn phí" : formatVnd(pkg.gia)}
+              </span>
+            </div>
+            <p className="text-xs font-medium text-text-secondary mt-0.5 tabular-nums">
+              {pkg.soLuotDangTin} tin tuyển dụng · {pkg.thoiGianHieuLuc} ngày
+            </p>
+
+            <button
+              type="button"
+              onClick={() => onPurchase(pkg)}
+              disabled={disabled}
               className={cn(
-                "text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide shrink-0 border",
-                isDiamond
-                  ? "bg-ai-light text-ai border-ai-border"
-                  : isVip
-                    ? "bg-danger-light text-danger-text border-danger-border"
-                    : isPopular
-                      ? "bg-vip-light text-vip border-vip-border"
-                      : "bg-surface-subtle text-text-secondary border-border-default",
+                "mt-4 w-full h-10 px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer",
+                "bg-surface-card text-primary border border-primary hover:bg-primary hover:text-white shadow-xs",
+                "disabled:opacity-50 disabled:cursor-not-allowed",
               )}
             >
-              {pkg.loaiQuangCao.replace("_", " ")}
-            </span>
-          )}
-        </div>
+              {isPurchasing ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" />
+                  <span>Đang xử lý...</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag size={15} />
+                  <span>Chọn {pkg.tieuDe.split(" /")[0]}</span>
+                </>
+              )}
+            </button>
 
-        {pkg.description && (
-          <p className="text-xs text-text-muted leading-relaxed min-h-8">
-            {pkg.description}
-          </p>
-        )}
-
-        {/* Giá tiền */}
-        <div className="my-5 pb-5 border-b border-border-default">
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-bold text-text-primary tabular-nums">
-              {pkg.gia === 0 ? "Miễn phí" : formatVnd(pkg.gia)}
-            </span>
-          </div>
-          <p className="text-xs text-text-muted mt-1">
-            Thanh toán một lần · Hiệu lực {pkg.thoiGianHieuLuc} ngày
-          </p>
-        </div>
-
-        {/* Hạn mức tin & thời gian */}
-        <div
-          className={cn(
-            "space-y-2.5 mb-5 p-3.5 rounded-xl border",
-            isVip
-              ? "bg-surface-card/85 border-vip-border"
-              : "bg-surface-muted border-border-default",
-          )}
-        >
-          <div className="flex items-center gap-2.5 text-sm font-semibold text-text-primary">
-            <div className="p-1.5 bg-primary-light text-primary rounded-lg shrink-0">
-              <FileText size={15} />
+            <div
+              className={cn(
+                "items-center",
+                pkg.inheritedFrom
+                  ? "mt-3 flex lg:min-h-8"
+                  : "hidden lg:flex lg:mt-3 lg:min-h-8",
+              )}
+            >
+              {pkg.inheritedFrom && (
+                <div className="w-full px-2.5 py-1.5 rounded-lg bg-primary-light/70 border border-primary/15 text-[11px] font-semibold text-primary flex items-center gap-1.5">
+                  <Sparkles size={12} className="shrink-0" />
+                  <span className="truncate">{pkg.inheritedFrom}</span>
+                </div>
+              )}
             </div>
-            <span>{pkg.soLuotDangTin} tin tuyển dụng</span>
-          </div>
-          <div className="flex items-center gap-2.5 text-sm font-semibold text-text-primary">
-            <div className="p-1.5 bg-info-light text-info rounded-lg shrink-0">
-              <CalendarDays size={15} />
-            </div>
-            <span>Hiển thị {pkg.thoiGianHieuLuc} ngày</span>
           </div>
         </div>
-
-        {/* Kế thừa từ gói trước */}
-        {pkg.inheritedFrom && (
-          <div className="mb-3 px-3 py-2 rounded-lg bg-primary-light/70 border border-primary/15 text-xs font-semibold text-primary flex items-center gap-1.5">
-            <Sparkles size={13} className="shrink-0" />
-            <span>{pkg.inheritedFrom}</span>
-          </div>
-        )}
 
         {/* Danh sách quyền lợi */}
-        <div className="space-y-2 flex-1">
+        <div className="pt-5 space-y-3 flex-1">
           <p className="text-[11px] font-bold text-text-muted uppercase tracking-wider">
-            Quyền lợi chi tiết
+            Quyền lợi đặc biệt:
           </p>
-          <ul className="space-y-2">
+
+          <ul className="space-y-2.5">
             {pkg.features.map((feat, idx) => (
               <li
                 key={idx}
-                className="flex items-start gap-2 text-xs sm:text-sm text-text-secondary leading-relaxed"
+                className="flex items-start gap-2.5 text-xs sm:text-[13px] text-text-secondary leading-relaxed"
               >
-                <Check size={15} className="text-success shrink-0 mt-0.5" />
+                <span className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-white bg-primary">
+                  <Check size={10} strokeWidth={3} />
+                </span>
                 <span>{feat}</span>
               </li>
             ))}
           </ul>
         </div>
-      </div>
-
-      {/* Nút Mua */}
-      <div className="p-6 pt-0 mt-auto">
-        <button
-          type="button"
-          onClick={() => onPurchase(pkg)}
-          disabled={disabled}
-          className={cn(
-            "w-full h-11 px-4 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2",
-            isPopular
-              ? "bg-primary hover:bg-primary-hover text-white"
-              : isDiamond
-                ? "bg-ai hover:opacity-95 text-white"
-                : isVip
-                  ? "bg-danger hover:bg-danger-hover text-white"
-                  : "bg-primary-dark hover:opacity-90 text-white",
-            "disabled:opacity-50 disabled:cursor-not-allowed",
-          )}
-        >
-          {isPurchasing ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              <span>Đang xử lý...</span>
-            </>
-          ) : (
-            <>
-              <ShoppingBag size={16} />
-              <span>Chọn {pkg.tieuDe.split(" /")[0]}</span>
-            </>
-          )}
-        </button>
       </div>
     </div>
   );

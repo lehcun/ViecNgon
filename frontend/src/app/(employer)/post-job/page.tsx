@@ -17,10 +17,8 @@ import PostJobUpgradeModal from "@/components/employer/post-job/PostJobUpgradeMo
 
 export default function PostJobPage() {
   const queryClient = useQueryClient();
-  const {
-    remainingCredits: serverCredits,
-    isLoading: isCreditsLoading,
-  } = useCampaigns();
+  const { remainingCredits: serverCredits, isLoading: isCreditsLoading } =
+    useCampaigns();
 
   const {
     formData,
@@ -70,20 +68,14 @@ export default function PostJobPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-6 md:p-8 pb-12">
+    <div className="max-w-7xl mx-auto p-6 md:p-8 pb-12">
       <div className="mb-6">
-        <Link
-          href="/employer-dashboard"
-          className="text-sm text-slate-500 hover:text-primary flex items-center gap-1 mb-2 transition-colors"
-        >
-          <ChevronLeft size={16} /> Quay lại Dashboard
-        </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">
+            <h1 className="text-2xl font-bold text-text-primary tracking-tight">
               Tạo tin tuyển dụng mới
             </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
+            <p className="text-sm text-text-muted mt-1">
               Soạn thảo thông tin công việc chuyên nghiệp và tiếp cận hàng ngàn
               ứng viên tiềm năng
             </p>

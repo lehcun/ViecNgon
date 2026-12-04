@@ -294,7 +294,7 @@ function EditJobFormContent({
   };
 
   return (
-    <div className="max-w-5xl mx-auto pb-12 pt-4 px-4 sm:px-0">
+    <div className="max-w-7xl mx-auto p-6 md:p-8 pb-12">
       {/* Header */}
       <div className="mb-6">
         <Link
@@ -306,7 +306,7 @@ function EditJobFormContent({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-slate-800">
+              <h1 className="text-2xl font-bold text-text-primary tracking-tight">
                 {isRepostMode
                   ? "Đăng lại tin tuyển dụng"
                   : "Chỉnh sửa tin tuyển dụng"}
@@ -317,7 +317,7 @@ function EditJobFormContent({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-sm text-text-muted mt-1">
               Mã tin:{" "}
               <span className="font-mono text-slate-700 font-semibold">
                 {jobId}

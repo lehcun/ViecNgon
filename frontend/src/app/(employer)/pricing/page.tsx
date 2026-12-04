@@ -61,27 +61,29 @@ export default function EmployerPricingPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto p-6 md:p-8 space-y-10">
-        <div className="max-w-xl mx-auto text-center space-y-3 animate-pulse">
-          <div className="h-6 w-48 bg-surface-subtle rounded-full mx-auto" />
-          <div className="h-9 w-3/4 bg-surface-subtle rounded mx-auto" />
-          <div className="h-4 w-full bg-surface-muted rounded mx-auto" />
+      <div className="max-w-7xl mx-auto p-6 md:p-8 pb-12 space-y-8">
+        <div className="space-y-2 animate-pulse">
+          <div className="h-7 w-72 bg-surface-subtle rounded-lg" />
+          <div className="h-4 w-96 bg-surface-muted rounded" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-0 pt-6">
           {Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="bg-surface-card border border-border-default rounded-2xl p-6 space-y-5 animate-pulse h-125"
+              className={`border border-border-default p-6 space-y-5 animate-pulse h-120 ${
+                idx % 2 === 0 ? "bg-surface-muted/65" : "bg-surface-card"
+              } ${idx === 0 ? "lg:rounded-l-2xl" : ""} ${idx === 3 ? "lg:rounded-r-2xl" : ""} ${idx > 0 ? "lg:-ml-px" : ""}`}
             >
               <div className="h-6 w-2/3 bg-surface-subtle rounded" />
-              <div className="h-10 w-1/2 bg-surface-subtle rounded" />
-              <div className="space-y-2.5">
-                <div className="h-4 w-full bg-surface-muted rounded" />
-                <div className="h-4 w-5/6 bg-surface-muted rounded" />
-                <div className="h-4 w-4/5 bg-surface-muted rounded" />
-                <div className="h-4 w-3/4 bg-surface-muted rounded" />
+              <div className="h-4 w-full bg-surface-muted rounded" />
+              <div className="h-8 w-1/2 bg-surface-subtle rounded mt-4" />
+              <div className="h-10 w-full bg-surface-subtle rounded-lg" />
+              <div className="space-y-2.5 pt-4 border-t border-border-default">
+                <div className="h-3.5 w-full bg-surface-muted rounded" />
+                <div className="h-3.5 w-5/6 bg-surface-muted rounded" />
+                <div className="h-3.5 w-4/5 bg-surface-muted rounded" />
+                <div className="h-3.5 w-3/4 bg-surface-muted rounded" />
               </div>
-              <div className="h-11 w-full bg-surface-subtle rounded-xl mt-auto" />
             </div>
           ))}
         </div>
@@ -89,20 +91,28 @@ export default function EmployerPricingPage() {
     );
   }
 
+  const gridColsClass =
+    packages.length >= 5
+      ? "lg:grid-cols-3 xl:grid-cols-5"
+      : packages.length === 3
+        ? "lg:grid-cols-3"
+        : "lg:grid-cols-4";
+
   return (
-    <div className="max-w-7xl mx-auto p-6 md:p-8">
+    <div className="max-w-7xl mx-auto p-6 md:p-8 pb-12">
       {/* Header Page */}
-      <div className="max-w-4xl mx-auto text-center mb-12">
-        <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-semibold bg-primary-light text-primary border border-primary/20 mb-3">
-          <Zap size={14} /> Giải pháp Tuyển dụng ViecNgon
-        </span>
-        <h1 className="text-3xl font-bold text-text-primary tracking-tight">
-          Bảng giá Gói Tuyển dụng & Quảng cáo 4 Cấp
-        </h1>
-        <p className="mt-3 text-base text-text-secondary max-w-2xl mx-auto">
-          Lựa chọn gói dịch vụ phù hợp để tăng độ phủ tin tuyển dụng, ưu tiên
-          thứ hạng hiển thị và tiếp cận kỹ sư IT chất lượng cao.
-        </p>
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-semibold bg-primary-light text-primary border border-primary/20 mb-2">
+            <Zap size={12} /> Giải pháp Tuyển dụng ViecNgon
+          </span>
+          <h1 className="text-2xl font-bold text-text-primary tracking-tight">
+            Bảng giá Gói Tuyển dụng &amp; Quảng cáo
+          </h1>
+          <p className="mt-1 text-sm text-text-muted max-w-2xl">
+            Lựa chọn gói dịch vụ phù hợp để tăng độ phủ tin tuyển dụng, ưu tiên thứ hạng hiển thị và tiếp cận kỹ sư IT chất lượng cao.
+          </p>
+        </div>
       </div>
 
       {isRecruiterOnly && (
@@ -139,11 +149,15 @@ export default function EmployerPricingPage() {
           />
         </div>
       ) : (
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch pt-2">
-          {packages.map((pkg) => (
+        <div
+          className={`grid grid-cols-1 md:grid-cols-2 ${gridColsClass} gap-6 lg:gap-0 items-stretch pt-8`}
+        >
+          {packages.map((pkg, idx) => (
             <PricingPackageCard
               key={pkg.maGoi}
               pkg={pkg}
+              index={idx}
+              totalCount={packages.length}
               isPurchasing={loadingPackageId === pkg.maGoi}
               disabled={!!loadingPackageId || isRecruiterOnly}
               onPurchase={handlePurchase}

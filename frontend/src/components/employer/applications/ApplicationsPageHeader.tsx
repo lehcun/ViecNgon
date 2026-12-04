@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ChevronLeft, Info, UserCheck, Users } from "lucide-react";
+import { Info, UserCheck, Users } from "lucide-react";
 import type { EmployerCompanyRole, EmployerScope } from "@viecngon/types";
 import { EmployerRoleBadge } from "@/components/employer/dashboard/EmployerRoleBadge";
 
@@ -54,14 +53,8 @@ export function ApplicationsPageHeader({
     <>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <Link
-            href="/employer-dashboard"
-            className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary mb-2 transition-colors"
-          >
-            <ChevronLeft size={16} /> Quay lại Tổng quan
-          </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-text-primary">
+            <h1 className="text-2xl font-bold text-text-primary tracking-tight">
               Quản lý ứng viên nộp đơn
             </h1>
             {!isLoading && !isError && (
@@ -120,8 +113,10 @@ export function ApplicationsPageHeader({
         <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-info-soft border border-info-border text-xs text-info-text">
           <Info size={16} className="shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            Bạn đang xem hồ sơ ứng tuyển toàn công ty. Các hồ sơ thuộc tin do HR khác phụ trách đang ở{" "}
-            <strong>chế độ Chỉ đọc</strong> — nhấn <strong>Bàn giao tin</strong> nếu cần chuyển quyền phụ trách trước khi xử lý.
+            Bạn đang xem hồ sơ ứng tuyển toàn công ty. Các hồ sơ thuộc tin do HR
+            khác phụ trách đang ở <strong>chế độ Chỉ đọc</strong> — nhấn{" "}
+            <strong>Bàn giao tin</strong> nếu cần chuyển quyền phụ trách trước
+            khi xử lý.
           </p>
         </div>
       )}

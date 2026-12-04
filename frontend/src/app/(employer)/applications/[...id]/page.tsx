@@ -121,7 +121,7 @@ export default function ApplicationDetailPage() {
     !isReadOnly && canTransitionApplicationStatus(application.status, "BI_LOAI");
 
   return (
-    <div className="max-w-6xl mx-auto p-6 md:p-8 pb-14 space-y-6">
+    <div className="max-w-7xl mx-auto p-6 md:p-8 pb-14 space-y-6">
       {/* Breadcrumb Back */}
       <div>
         <Link

@@ -24,10 +24,8 @@ export default function EmployerDashboard() {
   }
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="max-w mx-auto">
-        <EmployerMainContent />
-      </div>
+    <div className="max-w-7xl mx-auto p-6 md:p-8 pb-10">
+      <EmployerMainContent />
     </div>
   );
 }

@@ -49,7 +49,7 @@ export function EmployerJobsHeader({
     <>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text-main tracking-tight">
+          <h1 className="text-2xl font-bold text-text-primary tracking-tight">
             Quản lý bài đăng tuyển dụng
           </h1>
           <p className="text-sm text-text-muted mt-1">

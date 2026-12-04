@@ -69,16 +69,10 @@ export function CompanyProfileHeaderBanner({
     <>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <Link
-            href="/employer-dashboard"
-            className="inline-flex items-center gap-1.5 text-xs md:text-sm text-text-muted hover:text-primary font-medium mb-1 transition"
-          >
-            <ArrowLeft size={16} /> Quay lại Dashboard
-          </Link>
-          <h1 className="text-2xl md:text-3xl font-bold text-text-primary tracking-tight">
+          <h1 className="text-2xl font-bold text-text-primary tracking-tight">
             Quản lý hồ sơ doanh nghiệp
           </h1>
-          <p className="text-xs md:text-sm text-text-muted mt-1">
+          <p className="text-sm text-text-muted mt-1">
             Tùy chỉnh đồng bộ 100% các mục hiển thị trên trang DetailCompany
             công khai của bạn.
           </p>
@@ -135,11 +129,34 @@ export function CompanyProfileHeaderBanner({
 
       <div className="border-b border-border-default bg-surface-card rounded-t-xl px-4 flex items-center gap-2 sm:gap-6 overflow-x-auto no-scrollbar shadow-2xs">
         {[
-          { id: "general" as const, label: "Thông tin chung", icon: <Info size={16} /> },
-          { id: "culture" as const, label: "Văn hóa & Đãi ngộ", icon: <Sparkles size={16} /> },
-          { id: "media" as const, label: "Ảnh theo Section", icon: <ImageIcon size={16} />, badge: totalSectionMedia },
-          { id: "branches" as const, label: "Chi nhánh & Bản đồ", icon: <MapPin size={16} />, badge: branchesCount },
-          { id: "posts" as const, label: "Bài viết", icon: <FileText size={16} />, badge: postsCount },
+          {
+            id: "general" as const,
+            label: "Thông tin chung",
+            icon: <Info size={16} />,
+          },
+          {
+            id: "culture" as const,
+            label: "Văn hóa & Đãi ngộ",
+            icon: <Sparkles size={16} />,
+          },
+          {
+            id: "media" as const,
+            label: "Ảnh theo Section",
+            icon: <ImageIcon size={16} />,
+            badge: totalSectionMedia,
+          },
+          {
+            id: "branches" as const,
+            label: "Chi nhánh & Bản đồ",
+            icon: <MapPin size={16} />,
+            badge: branchesCount,
+          },
+          {
+            id: "posts" as const,
+            label: "Bài viết",
+            icon: <FileText size={16} />,
+            badge: postsCount,
+          },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -188,7 +205,9 @@ export function CompanyProfileHeaderBanner({
             <div
               className={cn(
                 "relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-white/25 shadow-lg flex items-center justify-center font-extrabold text-xl sm:text-2xl shrink-0 overflow-hidden",
-                companyForm.logoUrl ? "bg-surface-card" : "bg-primary-light text-primary",
+                companyForm.logoUrl
+                  ? "bg-surface-card"
+                  : "bg-primary-light text-primary",
               )}
             >
               {companyForm.logoUrl ? (
@@ -232,14 +251,20 @@ export function CompanyProfileHeaderBanner({
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs sm:text-sm text-slate-200">
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin size={14} className="text-primary-disabled shrink-0" />
+                  <MapPin
+                    size={14}
+                    className="text-primary-disabled shrink-0"
+                  />
                   <span>{citiesPreview}</span>
                 </span>
                 <Link
                   href="/employer-jobs"
                   className="inline-flex items-center gap-1.5 hover:text-white underline-offset-2 hover:underline transition tabular-nums"
                 >
-                  <Briefcase size={14} className="text-primary-disabled shrink-0" />
+                  <Briefcase
+                    size={14}
+                    className="text-primary-disabled shrink-0"
+                  />
                   <span>{activeJobsCount} việc làm đang tuyển dụng</span>
                 </Link>
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
@@ -262,7 +287,9 @@ export function CompanyProfileHeaderBanner({
                   <Star
                     size={14}
                     className="text-amber-400"
-                    fill={stats.averageRating !== null ? "currentColor" : "none"}
+                    fill={
+                      stats.averageRating !== null ? "currentColor" : "none"
+                    }
                   />
                 </p>
                 <p className="text-[11px] text-slate-300">Đánh giá</p>
@@ -292,4 +319,3 @@ export function CompanyProfileHeaderBanner({
     </>
   );
 }
-

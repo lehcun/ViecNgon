@@ -1,9 +1,8 @@
 "use client";
 
 import React, { Suspense, useMemo, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Users, X } from "lucide-react";
+import { Users } from "lucide-react";
 import type { ApplicationItem, EmployerScope } from "@viecngon/types";
 import { useEmployerApplication } from "@/hooks/recruiter/useEmployerCandidates";
 import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
@@ -179,22 +178,6 @@ function EmployerApplicationsInner({
         onScopeChange={handleScopeChange}
       />
 
-      {isOwner && currentScope === "company" && ownerHrId && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-primary-light/60 border border-primary/25 text-xs">
-          <span className="font-semibold text-primary">
-            Đang lọc hồ sơ của HR:{" "}
-            {ownerHrName || baseApplications[0]?.ownerHrName || ownerHrId}
-          </span>
-          <Link
-            href={clearOwnerHrHref}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-card border border-primary/30 text-primary font-semibold hover:bg-primary-light transition-colors"
-          >
-            <span>Bỏ lọc HR</span>
-            <X size={12} />
-          </Link>
-        </div>
-      )}
-
       {!isLoading && !isError && (
         <ApplicationsTodayStrip
           activeQuickFilter={activeQuickFilter}
@@ -246,6 +229,12 @@ function EmployerApplicationsInner({
             inactiveJobAppsCount={inactiveJobAppsCount}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={handleResetFilters}
+            ownerHrFilterLabel={
+              isOwner && currentScope === "company" && ownerHrId
+                ? ownerHrName || baseApplications[0]?.ownerHrName || ownerHrId
+                : null
+            }
+            clearOwnerHrHref={clearOwnerHrHref}
           />
 
           {filteredApplications.length === 0 ? (
