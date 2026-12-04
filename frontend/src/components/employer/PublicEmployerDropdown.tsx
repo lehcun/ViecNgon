@@ -154,7 +154,7 @@ export default function PublicEmployerDropdown() {
 
             <div className="px-2 py-2">
               <Link
-                href="/employer-dashboard/jobs"
+                href="/employer-jobs"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
               >
@@ -163,7 +163,7 @@ export default function PublicEmployerDropdown() {
               </Link>
 
               <Link
-                href="/employer-dashboard/candidates"
+                href="/applications"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
               >
@@ -172,7 +172,7 @@ export default function PublicEmployerDropdown() {
               </Link>
 
               <Link
-                href="/employer-dashboard/billing"
+                href="/pricing"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
               >
@@ -181,12 +181,12 @@ export default function PublicEmployerDropdown() {
               </Link>
 
               <Link
-                href="/employer-dashboard/settings"
+                href="/employer-company-profile"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
               >
                 <Settings size={18} className="text-slate-400" />
-                Cài đặt công ty
+                Hồ sơ công ty
               </Link>
             </div>
 

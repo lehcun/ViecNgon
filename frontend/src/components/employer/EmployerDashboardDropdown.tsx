@@ -33,6 +33,7 @@ export default function EmployerDashboardDropdown() {
   });
   const companyRole = recruiterProfile?.companyRole ?? "RECRUITER";
   const companyName = recruiterProfile?.company?.name;
+  const companySlug = recruiterProfile?.company?.slug;
 
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -187,7 +188,11 @@ export default function EmployerDashboardDropdown() {
                 Trang chủ ViecNgon
               </Link>
               <Link
-                href="/companies/profile"
+                href={
+                  companySlug
+                    ? `/company/${companySlug}`
+                    : "/employer-company-profile"
+                }
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
@@ -204,36 +209,28 @@ export default function EmployerDashboardDropdown() {
                 Quản lý & Cài đặt
               </p>
               <Link
-                href="/employer-dashboard/profile"
+                href="/employer-company-profile"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
                 <User size={18} className="text-slate-400" />
-                Thông tin cá nhân HR
+                Hồ sơ công ty &amp; Tuyển dụng
               </Link>
               <Link
-                href="/employer-dashboard/company"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
-              >
-                <ShieldCheck size={18} className="text-slate-400" />
-                Hồ sơ & Giấy phép công ty
-              </Link>
-              <Link
-                href="/employer-dashboard/billing"
+                href="/campaigns"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
                 <Receipt size={18} className="text-slate-400" />
-                Lịch sử giao dịch & Hóa đơn
+                Chiến dịch &amp; Lịch sử mua gói
               </Link>
               <Link
-                href="/employer-dashboard/settings"
+                href="/pricing"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
                 <Settings size={18} className="text-slate-400" />
-                Cài đặt bảo mật & Mật khẩu
+                Bảng giá &amp; Mua gói dịch vụ
               </Link>
               <Link
                 href="/employer-permissions"
@@ -241,7 +238,7 @@ export default function EmployerDashboardDropdown() {
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
                 <ShieldCheck size={18} className="text-slate-400" />
-                Phân quyền & Hướng dẫn HR
+                Đội ngũ &amp; Phân quyền HR
               </Link>
             </div>
 
@@ -249,14 +246,14 @@ export default function EmployerDashboardDropdown() {
 
             {/* Nhóm 3: Trợ giúp & Đăng xuất */}
             <div className="px-3 py-1">
-              <Link
-                href="/support"
+              <a
+                href="mailto:love@viecngon.vn?subject=H%E1%BB%97%20tr%E1%BB%A3%20doanh%20nghi%E1%BB%87p%20ViecNgon"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
                 <HelpCircle size={18} className="text-slate-400" />
-                Trung tâm hỗ trợ / CSKH
-              </Link>
+                Hỗ trợ doanh nghiệp (love@viecngon.vn)
+              </a>
               <button
                 onClick={() => {
                   setIsOpen(false);

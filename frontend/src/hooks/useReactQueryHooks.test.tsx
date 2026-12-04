@@ -144,7 +144,10 @@ describe("React Query mutation invalidation hooks", () => {
       queryKey: ["employerJobDetail", "j-1"],
     });
     expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ["applicationDetail"],
+      queryKey: ["application-detail", "d-1"],
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["applications", "detail", "d-1"],
     });
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ["candidate-notifications"],

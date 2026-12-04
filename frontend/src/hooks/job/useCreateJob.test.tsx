@@ -81,7 +81,9 @@ describe("useCreateJob", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(toastSuccessMock).toHaveBeenCalledWith("Đăng tin tuyển dụng thành công!");
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      "Đăng tin tuyển dụng thành công! Tin đang chờ Quản trị viên duyệt.",
+    );
     expect(result.current.remainingCredits).toBe(1);
   });
 

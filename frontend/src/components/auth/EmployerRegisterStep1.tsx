@@ -135,7 +135,7 @@ export default function EmployerRegisterStep1({
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
-              placeholder="Tối thiểu 6 ký tự"
+              placeholder="Tối thiểu 8 ký tự"
               value={values.password}
               onChange={(e) => onChange("password", e.target.value)}
               onBlur={() => onBlur("password")}

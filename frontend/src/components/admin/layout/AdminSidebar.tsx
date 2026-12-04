@@ -73,16 +73,6 @@ const NAV_ITEMS: NavItem[] = [
     href: "/admin/audit-logs",
     icon: ScrollText,
   },
-  {
-    label: "Báo cáo & Vi phạm",
-    href: "/admin/reports",
-    icon: ShieldAlert,
-  },
-  {
-    label: "Cài đặt hệ thống",
-    href: "/admin/settings",
-    icon: Settings,
-  },
 ];
 
 export default function AdminSidebar() {
@@ -204,11 +194,11 @@ export default function AdminSidebar() {
       {/* Footer Sidebar */}
       <div className="p-4 border-t border-slate-800 shrink-0 space-y-2">
         <Link
-          href="/admin/settings"
+          href="/admin/audit-logs"
           className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
         >
           <HelpCircle size={16} />
-          <span>Tài liệu & Cấu hình</span>
+          <span>Nhật ký hệ thống</span>
         </Link>
 
         <div className="text-[11px] text-slate-400 text-center font-mono">

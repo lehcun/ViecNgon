@@ -5,6 +5,7 @@ import {
   X,
   Calendar as CalendarIcon,
   Clock,
+  MapPin,
   Video,
   AlignLeft,
   Send,
@@ -33,6 +34,7 @@ interface ScheduleInterviewValues {
   title: string;
   date: string;
   time: string;
+  location: string;
   description: string;
 }
 
@@ -47,8 +49,9 @@ export default function ScheduleInterviewModal({
     title: `Phỏng vấn vị trí ${jobTitle}`,
     date: "",
     time: "",
+    location: "",
     description:
-      "Chào bạn,\nChúng tôi rất ấn tượng với hồ sơ của bạn và muốn mời bạn tham gia buổi phỏng vấn trực tuyến...",
+      "Chào bạn,\nChúng tôi rất ấn tượng với hồ sơ của bạn và muốn mời bạn tham gia buổi phỏng vấn...",
   });
   const [isGoogleMeet, setIsGoogleMeet] = useState(true);
 
@@ -116,6 +119,7 @@ export default function ScheduleInterviewModal({
         tieuDe: values.title.trim(),
         thoiGian: interviewDateTime,
         moTa: values.description.trim(),
+        diaDiem: !isGoogleMeet ? values.location.trim() || undefined : undefined,
         taoGoogleMeet: isGoogleMeet,
       },
       {
@@ -262,6 +266,27 @@ export default function ScheduleInterviewModal({
               <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
             </label>
           </div>
+
+          {!isGoogleMeet && (
+            <div>
+              <FormLabel
+                htmlFor="location"
+                className="flex items-center gap-1.5"
+              >
+                <MapPin size={16} className="text-slate-400" /> Địa điểm phỏng vấn trực tiếp
+              </FormLabel>
+              <input
+                id="location"
+                name="location"
+                type="text"
+                maxLength={255}
+                placeholder="VD: Tầng 8, Tòa nhà ABC, Quận 1, TP.HCM"
+                value={values.location}
+                onChange={(e) => updateField("location", e.target.value)}
+                className={getInputClassName({ className: "h-10" })}
+              />
+            </div>
+          )}
 
           <div>
             <FormLabel

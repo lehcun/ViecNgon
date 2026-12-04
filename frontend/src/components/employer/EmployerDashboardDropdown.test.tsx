@@ -22,6 +22,15 @@ vi.mock("@/hooks/recruiter/useCampaigns", () => ({
   }),
 }));
 
+vi.mock("@/hooks/recruiter/useRecruiterProfile", () => ({
+  useRecruiterProfile: () => ({
+    recruiterProfile: {
+      companyRole: "OWNER",
+      company: { name: "ViecNgon Corp", slug: "viecngon-corp" },
+    },
+  }),
+}));
+
 describe("EmployerDashboardDropdown", () => {
   it("mở dropdown menu bằng nút button native, hiện đúng lượt đăng tin và gọi đăng xuất", () => {
     render(<EmployerDashboardDropdown />);

@@ -121,7 +121,10 @@ export default function AppliedJobCard({
           />
 
           {item.applicationStatus === "PHONG_VAN" && (
-            <InterviewDetails companyName={item.job.company?.name} />
+            <InterviewDetails
+              companyName={item.job.company?.name}
+              interviews={item.interviews}
+            />
           )}
 
           {item.sharedEvaluations && item.sharedEvaluations.length > 0 && (

@@ -217,7 +217,16 @@ export default function EmployerJobsTable({
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-1.5">
-                        {(isExpired || isHidden) && (
+                        {job.hiddenByAdmin && (
+                          <span
+                            className="px-2 py-1 rounded-md bg-danger-soft text-danger-text border border-danger-border text-[10px] font-semibold"
+                            title="Tin bị Quản trị viên ẩn do vi phạm chính sách"
+                          >
+                            Admin đã ẩn
+                          </span>
+                        )}
+
+                        {(isExpired || isHidden) && !job.hiddenByAdmin && (
                           <button
                             type="button"
                             onClick={() => onOpenRepostModal(job)}
@@ -248,16 +257,18 @@ export default function EmployerJobsTable({
                           <Pencil size={15} />
                         </Link>
 
-                        <button
-                          type="button"
-                          onClick={() => onToggleVisibility(job.id)}
-                          className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-subtle rounded-lg transition-colors cursor-pointer"
-                          title={
-                            isHidden ? "Hiện lại tin" : "Tạm dừng hiển thị"
-                          }
-                        >
-                          <EyeOff size={15} />
-                        </button>
+                        {(isApproved || isHidden) && !job.hiddenByAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleVisibility(job.id)}
+                            className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-subtle rounded-lg transition-colors cursor-pointer"
+                            title={
+                              isHidden ? "Hiện lại tin" : "Tạm dừng hiển thị"
+                            }
+                          >
+                            <EyeOff size={15} />
+                          </button>
+                        )}
 
                         <button
                           type="button"

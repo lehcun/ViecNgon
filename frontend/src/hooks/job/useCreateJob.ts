@@ -216,27 +216,30 @@ export function useCreateJob(
     clearErrors();
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-
+  const submitJob = async (status: "CHO_DUYET" | "NHAP") => {
     const userId = user?.id || user?.sub;
     if (!user || !userId) {
       toast.error("Bạn cần đăng nhập để thực hiện chức năng này!");
       return;
     }
 
-    if (options?.isCreditsLoading) {
-      toast.error("Đang tải số lượt đăng tin, vui lòng thử lại sau giây lát.");
-      return;
-    }
+    const isDraft = status === "NHAP";
+    if (!isDraft) {
+      if (options?.isCreditsLoading) {
+        toast.error("Đang tải số lượt đăng tin, vui lòng thử lại sau giây lát.");
+        return;
+      }
 
-    if (remainingCredits <= 0) {
-      setShowUpgradeModal(true);
-      return;
+      if (remainingCredits <= 0) {
+        setShowUpgradeModal(true);
+        return;
+      }
     }
 
     if (!validateAll(formData)) {
-      toast.error("Vui lòng kiểm tra lại các trường thông tin bị thiếu hoặc chưa hợp lệ.");
+      toast.error(
+        "Vui lòng kiểm tra lại các trường thông tin bị thiếu hoặc chưa hợp lệ.",
+      );
       return;
     }
 
@@ -272,10 +275,11 @@ export function useCreateJob(
         phucLoi: formData.phucLoi || undefined,
         ngayDang: new Date().toISOString(),
         ngayHetHan:
-          formData.ngayHetHan && !Number.isNaN(new Date(formData.ngayHetHan).getTime())
+          formData.ngayHetHan &&
+          !Number.isNaN(new Date(formData.ngayHetHan).getTime())
             ? new Date(formData.ngayHetHan).toISOString()
             : undefined,
-        trangThai: "Đang tuyển",
+        trangThai: status,
         maTaiKhoan: userId,
         kyNangs: formData.kyNangs,
       };
@@ -291,12 +295,18 @@ export function useCreateJob(
         await throwApiFormError(res, "Lỗi khi gọi API tạo việc làm.");
       }
 
-      toast.success("Đăng tin tuyển dụng thành công!");
-      setSpentCredits((prev) => prev + 1);
+      toast.success(
+        isDraft
+          ? "Đã lưu tin nháp thành công!"
+          : "Đăng tin tuyển dụng thành công! Tin đang chờ Quản trị viên duyệt.",
+      );
+      if (!isDraft) {
+        setSpentCredits((prev) => prev + 1);
+      }
       options?.onJobCreated?.();
       resetForm();
 
-      router.push("/employer-dashboard");
+      router.push(isDraft ? "/employer-jobs?status=NHAP" : "/employer-dashboard");
     } catch (error: unknown) {
       const applied = applyServerError(error, {
         fallbackMessage: "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.",
@@ -305,6 +315,15 @@ export function useCreateJob(
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitJob("CHO_DUYET");
+  };
+
+  const handleSaveDraft = async () => {
+    await submitJob("NHAP");
   };
 
   return {
@@ -318,6 +337,7 @@ export function useCreateJob(
     handleFieldBlur,
     handleRichTextChange,
     handleSubmit,
+    handleSaveDraft,
     handleToggleSkill,
     setFieldValue,
     resetForm,

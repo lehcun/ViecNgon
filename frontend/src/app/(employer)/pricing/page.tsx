@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
-import { Zap, ShoppingBag, Lock } from "lucide-react";
+import { Zap, ShoppingBag, Lock, X, Loader2, ShieldCheck } from "lucide-react";
 import { usePackages } from "@/hooks/recruiter/usePackages";
 import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import { PackageResponse } from "@viecngon/types";
@@ -22,6 +22,9 @@ export default function EmployerPricingPage() {
   const isRecruiterOnly = recruiterProfile?.companyRole === "RECRUITER";
 
   const [loadingPackageId, setLoadingPackageId] = useState<string | null>(null);
+  const [pendingPackage, setPendingPackage] = useState<PackageResponse | null>(
+    null,
+  );
 
   const purchaseMutation = useMutation({
     mutationFn: async (maGoi: string) => {
@@ -43,7 +46,9 @@ export default function EmployerPricingPage() {
     },
     onSuccess: () => {
       toast.success("Thanh toán và kích hoạt gói dịch vụ thành công!");
+      setPendingPackage(null);
       void queryClient.invalidateQueries({ queryKey: packageKeys.myCampaigns() });
+      void queryClient.invalidateQueries({ queryKey: packageKeys.quota() });
       router.push("/campaigns");
     },
     onError: (error: Error) => {
@@ -55,8 +60,13 @@ export default function EmployerPricingPage() {
   });
 
   const handlePurchase = (pkg: PackageResponse) => {
-    setLoadingPackageId(pkg.maGoi);
-    purchaseMutation.mutate(pkg.maGoi);
+    setPendingPackage(pkg);
+  };
+
+  const handleConfirmPurchase = () => {
+    if (!pendingPackage || loadingPackageId) return;
+    setLoadingPackageId(pendingPackage.maGoi);
+    purchaseMutation.mutate(pendingPackage.maGoi);
   };
 
   if (isLoading) {
@@ -163,6 +173,91 @@ export default function EmployerPricingPage() {
               onPurchase={handlePurchase}
             />
           ))}
+        </div>
+      )}
+
+      {pendingPackage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận đơn hàng gói dịch vụ"
+        >
+          <div className="bg-surface-card w-full max-w-lg rounded-2xl border border-border-default shadow-lg p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-text-primary">
+                  Xác nhận kích hoạt gói dịch vụ
+                </h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Kiểm tra lại thông tin gói trước khi xác nhận đơn hàng
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng hộp thoại xác nhận"
+                disabled={Boolean(loadingPackageId)}
+                onClick={() => setPendingPackage(null)}
+                className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-muted transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-surface-page border border-border-default p-4 space-y-2.5 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Tên gói dịch vụ</span>
+                <strong className="text-text-primary">{pendingPackage.tieuDe}</strong>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Số lượt đăng tin</span>
+                <strong className="text-text-primary tabular-nums">
+                  {pendingPackage.soLuotDangTin} lượt
+                </strong>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Thời hạn hiệu lực</span>
+                <strong className="text-text-primary tabular-nums">
+                  {pendingPackage.thoiGianHieuLuc} ngày
+                </strong>
+              </div>
+              <div className="pt-2.5 border-t border-border-default flex items-center justify-between gap-2">
+                <span className="font-semibold text-text-primary">Tổng thanh toán</span>
+                <span className="text-lg font-bold text-primary tabular-nums">
+                  {pendingPackage.gia.toLocaleString("vi-VN")} VNĐ
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-primary-light/70 border border-primary-subtle p-3.5 flex items-start gap-2.5 text-xs text-text-secondary">
+              <ShieldCheck size={16} className="text-primary shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong>Phương thức thanh toán:</strong> Thanh toán thử nghiệm (sắp tích hợp chuyển khoản VietQR tự động đối soát).
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-1">
+              <button
+                type="button"
+                disabled={Boolean(loadingPackageId)}
+                onClick={() => setPendingPackage(null)}
+                className="h-10 px-4 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-sm font-semibold text-text-secondary transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(loadingPackageId)}
+                onClick={handleConfirmPurchase}
+                className="h-10 px-5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {loadingPackageId && <Loader2 size={15} className="animate-spin" />}
+                <span>
+                  {loadingPackageId ? "Đang xử lý..." : "Xác nhận thanh toán"}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

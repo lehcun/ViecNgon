@@ -2,7 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ExternalLink,
+  Loader2,
+  Upload,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
   FieldError,
@@ -14,6 +21,8 @@ import {
 
 export interface EmployerStep2Values {
   companyName: string;
+  taxCode: string;
+  businessLicenseUrl: string;
   location: string;
   address: string;
   website: string;
@@ -27,11 +36,14 @@ interface EmployerRegisterStep2Props {
   errors: Partial<Record<keyof EmployerStep2Values, string>>;
   formError: string;
   isSubmitting: boolean;
+  isUploadingLicense: boolean;
+  uploadedLicenseName?: string;
   onChange: (
     field: keyof EmployerStep2Values,
     value: string | boolean,
   ) => void;
   onBlur: (field: keyof EmployerStep2Values) => void;
+  onUploadLicense: (file: File) => void;
   onBack: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -67,8 +79,11 @@ export default function EmployerRegisterStep2({
   errors,
   formError,
   isSubmitting,
+  isUploadingLicense,
+  uploadedLicenseName,
   onChange,
   onBlur,
+  onUploadLicense,
   onBack,
   onSubmit,
 }: EmployerRegisterStep2Props) {
@@ -94,6 +109,93 @@ export default function EmployerRegisterStep2({
           {...getFieldA11yProps("companyName", errors.companyName)}
         />
         <FieldError id="companyName-error" message={errors.companyName} />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <FormLabel htmlFor="taxCode" required>
+            Mã số thuế (MST)
+          </FormLabel>
+          <input
+            id="taxCode"
+            name="taxCode"
+            type="text"
+            placeholder="VD: 0123456789"
+            value={values.taxCode}
+            onChange={(e) => onChange("taxCode", e.target.value)}
+            onBlur={() => onBlur("taxCode")}
+            className={getInputClassName({
+              hasError: Boolean(errors.taxCode),
+            })}
+            {...getFieldA11yProps("taxCode", errors.taxCode)}
+          />
+          <FieldError id="taxCode-error" message={errors.taxCode} />
+        </div>
+
+        <div>
+          <FormLabel htmlFor="businessLicense" required>
+            Giấy phép kinh doanh (GPKD)
+          </FormLabel>
+          <label
+            htmlFor="businessLicense"
+            className={`flex items-center justify-between gap-2 h-11 px-3.5 rounded-lg border text-sm transition-colors cursor-pointer ${
+              errors.businessLicenseUrl
+                ? "border-danger bg-danger-soft/40 text-danger-text"
+                : values.businessLicenseUrl
+                  ? "border-success-border bg-success-soft/50 text-success-text"
+                  : "border-border-default bg-surface-card text-text-secondary hover:border-primary"
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0 truncate">
+              {isUploadingLicense ? (
+                <>
+                  <Loader2 size={15} className="animate-spin shrink-0 text-primary" />
+                  <span className="truncate">Đang tải GPKD...</span>
+                </>
+              ) : values.businessLicenseUrl ? (
+                <>
+                  <CheckCircle2 size={15} className="shrink-0 text-success-text" />
+                  <span className="truncate font-medium">
+                    {uploadedLicenseName || "Đã tải lên GPKD"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Upload size={15} className="shrink-0 text-text-muted" />
+                  <span className="truncate">PDF, JPG, PNG (≤ 5MB)</span>
+                </>
+              )}
+            </span>
+            <input
+              id="businessLicense"
+              name="businessLicense"
+              type="file"
+              accept=".pdf,image/jpeg,image/png,image/webp"
+              disabled={isUploadingLicense || isSubmitting}
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUploadLicense(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {values.businessLicenseUrl && (
+            <a
+              href={values.businessLicenseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <span>Xem tệp đã tải</span>
+              <ExternalLink size={11} />
+            </a>
+          )}
+          <FieldError
+            id="businessLicenseUrl-error"
+            message={errors.businessLicenseUrl}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

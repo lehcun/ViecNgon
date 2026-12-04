@@ -149,57 +149,61 @@ export function CompanyDetailAboutTab({
             <p className="text-xs text-text-muted mb-1.5 flex items-center gap-1.5">
               <Clock size={14} /> Thời gian làm việc
             </p>
-            <p className="font-semibold text-text-primary truncate" title={company.workingTime ?? "Thứ 2 - Thứ 6"}>
-              {company.workingTime ?? "Thứ 2 - Thứ 6"}
+            <p className="font-semibold text-text-primary truncate" title={company.workingTime || "Đang cập nhật"}>
+              {company.workingTime || "Đang cập nhật"}
             </p>
           </div>
           <div className="min-w-0">
             <p className="text-xs text-text-muted mb-1.5 flex items-center gap-1.5">
               <Clock size={14} /> Làm việc ngoài giờ
             </p>
-            <p className="font-semibold text-text-primary truncate" title={company.otPolicy ?? "Không có OT"}>
-              {company.otPolicy ?? "Không có OT"}
+            <p className="font-semibold text-text-primary truncate" title={company.otPolicy || "Đang cập nhật"}>
+              {company.otPolicy || "Đang cập nhật"}
             </p>
           </div>
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-amber-300/80 bg-linear-to-br from-amber-50/90 via-[#fffaf0] to-orange-50/75 p-6">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-4 -bottom-6 text-amber-500/12">
-          <Award size={180} strokeWidth={1.2} />
-        </div>
-        <h2 className="relative text-lg font-bold text-amber-700 mb-4 flex items-center gap-2">
-          <Award size={20} className="text-amber-600" />
-          <span>Giải thưởng</span>
-        </h2>
-        <div className="relative space-y-2.5">
-          {awards.map((awardTitle, index) => (
-            <div
-              key={`${awardTitle}-${index}`}
-              className="flex items-center justify-between bg-surface-card px-4 py-3.5 rounded-lg border border-amber-100/90 shadow-2xs gap-4"
-            >
-              <div className="font-semibold text-text-primary text-sm flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 bg-amber-50 border border-amber-200 rounded-full flex items-center justify-center text-amber-600 shrink-0">
-                  <Award size={16} />
+      {awards.length > 0 && (
+        <div className="relative overflow-hidden rounded-xl border border-amber-300/80 bg-linear-to-br from-amber-50/90 via-[#fffaf0] to-orange-50/75 p-6">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-4 -bottom-6 text-amber-500/12">
+            <Award size={180} strokeWidth={1.2} />
+          </div>
+          <h2 className="relative text-lg font-bold text-amber-700 mb-4 flex items-center gap-2">
+            <Award size={20} className="text-amber-600" />
+            <span>Giải thưởng</span>
+          </h2>
+          <div className="relative space-y-2.5">
+            {awards.map((awardTitle, index) => (
+              <div
+                key={`${awardTitle}-${index}`}
+                className="flex items-center justify-between bg-surface-card px-4 py-3.5 rounded-lg border border-amber-100/90 shadow-2xs gap-4"
+              >
+                <div className="font-semibold text-text-primary text-sm flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 bg-amber-50 border border-amber-200 rounded-full flex items-center justify-center text-amber-600 shrink-0">
+                    <Award size={16} />
+                  </div>
+                  <span className="truncate">{awardTitle}</span>
                 </div>
-                <span className="truncate">{awardTitle}</span>
+                {(company.reviewSummary?.totalReviews ?? 0) > 0 && (
+                  <div className="flex items-center gap-4 text-xs font-semibold shrink-0">
+                    <span className="inline-flex items-center gap-1 text-text-primary tabular-nums">
+                      <Star size={14} className="text-amber-400" fill="currentColor" />
+                      {averageRating.toFixed(1)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-success-text tabular-nums">
+                      <ThumbsUp size={14} /> {recommendPercent}%
+                    </span>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-4 text-xs font-semibold shrink-0">
-                <span className="inline-flex items-center gap-1 text-text-primary tabular-nums">
-                  <Star size={14} className="text-amber-400" fill="currentColor" />
-                  {averageRating.toFixed(1)}
-                </span>
-                <span className="inline-flex items-center gap-1 text-success-text tabular-nums">
-                  <ThumbsUp size={14} /> {recommendPercent}%
-                </span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <p className="relative mt-4 text-xs text-text-secondary leading-relaxed">
+            Ghi nhận về thành tựu và môi trường làm việc của doanh nghiệp.
+          </p>
         </div>
-        <p className="relative mt-4 text-xs text-text-secondary leading-relaxed">
-          Ghi nhận từ cộng đồng ứng viên &amp; nhân sự công nghệ về môi trường làm việc nổi bật trên ViecNgon.
-        </p>
-      </div>
+      )}
 
       <div className="bg-surface-card rounded-xl border border-border-default p-6">
         <div className="pb-3.5 mb-5 border-b border-dashed border-border-default">

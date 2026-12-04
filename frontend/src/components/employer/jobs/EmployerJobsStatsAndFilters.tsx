@@ -21,7 +21,7 @@ export const EMPLOYER_JOB_STATUS_TABS = [
   { key: "CHO_DUYET", label: "Chờ duyệt", dotColor: "bg-warning" },
   { key: "HET_HAN", label: "Hết hạn", dotColor: "bg-danger" },
   { key: "DA_AN", label: "Đã ẩn / Tạm dừng", dotColor: "bg-slate-400" },
-  { key: "TU_CHUOI", label: "Bị từ chối", dotColor: "bg-danger" },
+  { key: "TU_CHOI", label: "Bị từ chối", dotColor: "bg-danger" },
   { key: "NHAP", label: "Nháp", dotColor: "bg-slate-400" },
 ] as const;
 
@@ -31,6 +31,7 @@ export interface EmployerJobStatusCounts {
   CHO_DUYET: number;
   HET_HAN: number;
   DA_AN: number;
+  TU_CHOI?: number;
   TU_CHUOI: number;
   NHAP: number;
 }
@@ -122,7 +123,10 @@ export default function EmployerJobsStatsAndFilters({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-border-subtle scrollbar-none">
           {EMPLOYER_JOB_STATUS_TABS.map((tab) => {
             const isSelected = currentStatus === tab.key;
-            const count = counts[tab.key as keyof typeof counts] ?? 0;
+            const count =
+              tab.key === "TU_CHOI"
+                ? (counts.TU_CHOI ?? counts.TU_CHUOI ?? 0)
+                : (counts[tab.key as keyof typeof counts] ?? 0);
 
             return (
               <button

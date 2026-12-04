@@ -1,12 +1,34 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { seedRealisticExpansion } from './seed-realistic-expansion';
-import { seedStatusFlowScenarios } from './seed-status-flow-scenarios';
 import { seedAuditLogs } from './seed-audit-logs';
 
 const prisma = new PrismaClient();
 
-interface AiMatchJsonPayload {
+const DEMO_PASSWORD = '123456';
+// Giữ nguyên bcrypt hash thực tế của tài khoản hr@codegym.com (Nguyễn Văn Minh)
+const CODEGYM_PASSWORD_HASH =
+  '$2b$10$ybc27g9qw3VZKWSGAopbOuATc4V8nVk6rEU/Z0E5eueITVI6lJU6C';
+const CODEGYM_LICENSE_URL =
+  'https://res.cloudinary.com/dbvlsf9bi/image/upload/v1796451092/viecngon_business_licenses/fvs05rcmfr7aiui50im5.jpg';
+const SAMPLE_LICENSE_URL =
+  'https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg';
+
+const now = new Date();
+const hoursAgo = (hours: number): Date =>
+  new Date(now.getTime() - hours * 3_600_000);
+const daysAgo = (days: number): Date => {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  return d;
+};
+const daysAhead = (days: number): Date => {
+  const d = new Date(now);
+  d.setDate(d.getDate() + days);
+  return d;
+};
+const dateOnly = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
+
+const buildAiAnalysisJson = (params: {
   matchScore: number;
   strengths: string[];
   weaknesses: string[];
@@ -17,51 +39,45 @@ interface AiMatchJsonPayload {
     educationScore: number;
     domainScore: number;
   };
-}
+}): string => JSON.stringify(params);
 
-function buildAiAnalysisJson(payload: AiMatchJsonPayload): string {
-  return JSON.stringify(payload);
+async function clearDatabase(): Promise<void> {
+  console.log('🧹 Đang dọn dẹp dữ liệu cũ...');
+  await prisma.nhatKyHoatDong.deleteMany();
+  await prisma.congViecDaLuu.deleteMany();
+  await prisma.theoDoiCongTy.deleteMany();
+  await prisma.baiViet.deleteMany();
+  await prisma.thongBao.deleteMany();
+  await prisma.danhGia.deleteMany();
+  await prisma.lichPhongVan.deleteMany();
+  await prisma.donXinViec.deleteMany();
+  await prisma.congViecKyNang.deleteMany();
+  await prisma.congViec.deleteMany();
+  await prisma.chiNhanh.deleteMany();
+  await prisma.thanhToan.deleteMany();
+  await prisma.muaQuangCao.deleteMany();
+  await prisma.goiQuangCao.deleteMany();
+  await prisma.ungVienKyNang.deleteMany();
+  await prisma.kyNang.deleteMany();
+  await prisma.portfolio.deleteMany();
+  await prisma.hocVan.deleteMany();
+  await prisma.kinhNghiem.deleteMany();
+  await prisma.chungChi.deleteMany();
+  await prisma.ngoaiNgu.deleteMany();
+  await prisma.fileCv.deleteMany();
+  await prisma.ungVien.deleteMany();
+  await prisma.nhaTuyenDung.deleteMany();
+  await prisma.congTy.deleteMany();
+  await prisma.emailVerificationToken.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
+  await prisma.taiKhoan.deleteMany();
 }
 
 async function main(): Promise<void> {
-  // =====================================================================
-  // PHẦN 1: CLEAN UP (Xóa sạch theo thứ tự bảng con -> bảng cha)
-  // =====================================================================
-  console.log('🧹 Đang dọn dẹp dữ liệu cũ...');
+  console.log('🌱 Bắt đầu khởi tạo dữ liệu ViecNgon (giữ toàn bộ công ty CDN + CodeGym Đà Nẵng)...');
+  await clearDatabase();
 
-  await prisma.congViecDaLuu.deleteMany();
-  await prisma.theoDoiCongTy.deleteMany();
-  await prisma.congViecKyNang.deleteMany();
-  await prisma.ungVienKyNang.deleteMany();
-  await prisma.lichPhongVan.deleteMany();
-  await prisma.danhGia.deleteMany();
-  await prisma.donXinViec.deleteMany();
-  await prisma.portfolio.deleteMany();
-  await prisma.thanhToan.deleteMany();
-  await prisma.muaQuangCao.deleteMany();
-  await prisma.thongBao.deleteMany();
-  await prisma.baiViet.deleteMany();
-  await prisma.congViec.deleteMany();
-  await prisma.goiQuangCao.deleteMany();
-  await prisma.kyNang.deleteMany();
-  await prisma.nhaTuyenDung.deleteMany();
-  await prisma.fileCv.deleteMany();
-  await prisma.kinhNghiem.deleteMany();
-  await prisma.hocVan.deleteMany();
-  await prisma.chungChi.deleteMany();
-  await prisma.ngoaiNgu.deleteMany();
-  await prisma.ungVien.deleteMany();
-  await prisma.chiNhanh.deleteMany();
-  await prisma.congTy.deleteMany();
-  await prisma.taiKhoan.deleteMany();
-  await prisma.nhatKyHoatDong.deleteMany();
-
-  console.log('✅ Dọn dẹp cơ sở dữ liệu hoàn tất.');
-
-  // =====================================================================
-  // PHẦN 2: BĂM MẬT KHẨU (Bcrypt - Dùng chung mật khẩu "123456")
-  // =====================================================================
-  const hashedPassword = await bcrypt.hash('123456', 10);
+  const hashedPassword = await bcrypt.hash(DEMO_PASSWORD, 10);
 
   // =====================================================================
   // A. TỪ ĐIỂN KỸ NĂNG (KYNANG - 29 Kỹ năng IT chuẩn thực tế)
@@ -114,16 +130,38 @@ async function main(): Promise<void> {
 
   const getSkillId = (name: string): string => {
     const id = skillMap.get(name);
-    if (!id) {
-      throw new Error(`Không tìm thấy kỹ năng trong từ điển: ${name}`);
-    }
+    if (!id) throw new Error(`Không tìm thấy kỹ năng trong từ điển: ${name}`);
     return id;
   };
 
   // =====================================================================
-  // B. CÔNG TY & CHI NHÁNH (CONGTY & CHINHANH)
+  // B. CÔNG TY & CHI NHÁNH (CodeGym Đà Nẵng + 6 Công ty CDN đầy đủ ảnh)
   // =====================================================================
-  console.log('🏢 Đang tạo công ty công nghệ & chi nhánh tại Việt Nam...');
+  console.log('🏢 Đang tạo 7 Công ty (CodeGym Đà Nẵng + 6 công ty CDN) & Chi nhánh...');
+
+  const ctyCodeGym = await prisma.congTy.create({
+    data: {
+      tenCongTy: 'CodeGym Đà Nẵng',
+      slug: 'codegym-da-nang-403624',
+      website: 'https://codegym.vn/',
+      thanhPho: 'TP. Hồ Chí Minh',
+      diaChi: '295 Nguyễn Tất Thành',
+      moHinhCongTy: 'Outsource',
+      quyMo: '1 - 50 nhân viên',
+      maSoThue: '0401915847',
+      giayPhepKdUrl: CODEGYM_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
+      chiNhanhs: {
+        create: [
+          {
+            thanhPho: 'TP. Hồ Chí Minh',
+            diaChi: '295 Nguyễn Tất Thành',
+          },
+        ],
+      },
+    },
+    include: { chiNhanhs: true },
+  });
 
   const ctyFPT = await prisma.congTy.create({
     data: {
@@ -142,6 +180,9 @@ async function main(): Promise<void> {
       thoiGianLamViec: 'Thứ 2 - Thứ 6',
       chinhSachOT: 'Thêm lương OT',
       giaiThuong: 'Top 100 Nơi làm việc tốt nhất Việt Nam; Sao Khuê 2025',
+      maSoThue: '0102109480',
+      giayPhepKdUrl: SAMPLE_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
       moTa: '<p><strong>FPT Software</strong> là doanh nghiệp xuất khẩu phần mềm và dịch vụ CNTT hàng đầu Đông Nam Á với hơn 30.000 kỹ sư tại 30 quốc gia.</p>',
       aboutMe:
         '<p>Tại FPT Software, đội ngũ kỹ sư được tham gia trực tiếp các dự án quy mô lớn cho hơn 100 tập đoàn Fortune 500 tại Mỹ, Nhật Bản và Châu Âu trong các mảng Automotive, BFSI, Aviation và Healthcare.</p>',
@@ -199,6 +240,9 @@ async function main(): Promise<void> {
       thoiGianLamViec: 'Thứ 2 - Thứ 6',
       chinhSachOT: 'Nghỉ bù linh hoạt',
       giaiThuong: 'Kỳ lân công nghệ Việt Nam; Top 10 Doanh nghiệp CNTT uy tín',
+      maSoThue: '0303490096',
+      giayPhepKdUrl: SAMPLE_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
       moTa: '<p><strong>VNG Corporation</strong> phát triển các nền tảng số phục vụ hàng chục triệu người dùng Việt Nam như Zalo, ZaloPay, VNG Cloud và VNGGames.</p>',
       aboutMe:
         '<p>VNG xây dựng văn hóa "Đón nhận Thách thức" với Campus hiện đại hàng đầu Việt Nam, nơi các kỹ sư tự chủ hoàn toàn kiến trúc hệ thống chịu tải hàng triệu kết nối đồng thời.</p>',
@@ -248,6 +292,9 @@ async function main(): Promise<void> {
       thoiGianLamViec: 'Thứ 2 - Thứ 6',
       chinhSachOT: 'Nghỉ bù linh hoạt',
       giaiThuong: 'Công ty IT tốt nhất Việt Nam 2026; Top 10 FinTech APAC',
+      maSoThue: '0305279476',
+      giayPhepKdUrl: SAMPLE_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
       moTa: '<p><strong>MoMo</strong> là siêu ứng dụng tài chính phục vụ hơn 31 triệu người dùng với hệ sinh thái thanh toán, đầu tư, bảo hiểm và Mini App hàng đầu Việt Nam.</p>',
       aboutMe:
         '<p>Đội ngũ Engineering tại MoMo vận hành hàng trăm Microservices xử lý hàng nghìn giao dịch/giây với tiêu chuẩn an toàn bảo mật cấp độ ngân hàng (PCI-DSS).</p>',
@@ -296,6 +343,9 @@ async function main(): Promise<void> {
       thoiGianLamViec: 'Thứ 2 - Thứ 6',
       chinhSachOT: 'Thêm lương OT',
       giaiThuong: 'Nền tảng Thương mại điện tử được yêu thích nhất Việt Nam',
+      maSoThue: '0313255029',
+      giayPhepKdUrl: SAMPLE_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
       moTa: '<p><strong>Shopee Vietnam</strong> thuộc tập đoàn Sea, là nền tảng thương mại điện tử hàng đầu Đông Nam Á với lưu lượng truy cập bùng nổ vào các ngày Mega Campaign.</p>',
       aboutMe:
         '<p>Kỹ sư tại Shopee làm việc trực tiếp cùng đội ngũ Engineering khu vực Singapore & Việt Nam để xây dựng hạ tầng Flash Sale, Logistics và Search Engine thời gian thực.</p>',
@@ -345,6 +395,9 @@ async function main(): Promise<void> {
       chinhSachOT: 'Không có OT',
       giaiThuong:
         'Top 5 Công ty IT tốt nhất Việt Nam 2026; Công ty IT tốt nhất Việt Nam 2025',
+      maSoThue: '0315693622',
+      giayPhepKdUrl: SAMPLE_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
       moTa: '<p><strong>NAB Innovation Centre Vietnam</strong> là trung tâm công nghệ chiến lược trực thuộc Ngân hàng Quốc gia Úc (NAB), xây dựng nền tảng Digital Banking hiện đại phục vụ hàng triệu khách hàng tại Úc.</p>',
       aboutMe:
         '<p>Chúng tôi áp dụng 100% quy trình Agile/Scrum, Engineering Excellence và kiến trúc Cloud-Native trên AWS với môi trường giao tiếp tiếng Anh chuyên nghiệp.</p>',
@@ -393,6 +446,9 @@ async function main(): Promise<void> {
       thoiGianLamViec: 'Thứ 2 - Thứ 6',
       chinhSachOT: 'Thưởng theo dự án',
       giaiThuong: 'Doanh nghiệp Chuyển đổi số xuất sắc Quốc gia',
+      maSoThue: '0108914399',
+      giayPhepKdUrl: SAMPLE_LICENSE_URL,
+      trangThaiXacThuc: 'DA_XAC_THUC',
       moTa: '<p><strong>Viettel Solutions</strong> là đơn vị tiên phong kiến tạo Chính phủ số, Thành phố thông minh, Y tế số và nền tảng Viettel Cloud Make-in-Vietnam.</p>',
       aboutMe:
         '<p>Các kỹ sư tại Viettel Solutions trực tiếp phát triển các hệ thống quy mô quốc gia với yêu cầu cực cao về bảo mật, tính sẵn sàng và làm chủ công nghệ lõi.</p>',
@@ -425,9 +481,9 @@ async function main(): Promise<void> {
   });
 
   // =====================================================================
-  // C. TÀI KHOẢN & NHÀ TUYỂN DỤNG (TAIKHOAN & NHATUYENDUNG)
+  // C. TÀI KHOẢN ADMIN & 7 NHÀ TUYỂN DỤNG (Mỗi công ty chỉ giữ 1 HR OWNER)
   // =====================================================================
-  console.log('👤 Đang tạo Tài khoản Admin, Nhà tuyển dụng & Ứng viên...');
+  console.log('👤 Đang tạo Tài khoản Admin & 7 Nhà tuyển dụng (đã tinh gọn HR dư thừa)...');
 
   const tkAdmin = await prisma.taiKhoan.create({
     data: {
@@ -437,150 +493,300 @@ async function main(): Promise<void> {
       sdt: '0901000001',
       vaiTro: 'ADMIN',
       trangThai: 'HOATDONG',
+      emailVerifiedAt: now,
     },
   });
 
-  // HR cá nhân test gắn với MoMo: lehcuong2907@gmail.com ("Lê Hùng Cường")
-  const tkHRCuong = await prisma.taiKhoan.create({
-    data: {
-      email: 'lehcuong2907@gmail.com',
-      tenNguoiDung: 'Lê Hùng Cường',
-      matKhau: hashedPassword,
-      sdt: '0815114200',
-      vaiTro: 'NHATUYENDUNG',
-      trangThai: 'CHUAKICHHOAT',
-    },
-  });
-  const hrMomoCuong = await prisma.nhaTuyenDung.create({
-    data: {
-      hoTen: 'Lê Hùng Cường',
-      chucVu: 'Senior Tech Talent Acquisition',
-      soDienThoai: '0815114200',
-      maCongTy: ctyMomo.maCongTy,
-      maTaiKhoan: tkHRCuong.maTaiKhoan,
-    },
-  });
-
-  const tkHRFPT = await prisma.taiKhoan.create({
-    data: {
-      email: 'hr.fpt@fptsoftware.com',
-      tenNguoiDung: 'Nguyễn Phương Linh',
-      matKhau: hashedPassword,
-      sdt: '0912000111',
-      vaiTro: 'NHATUYENDUNG',
-      trangThai: 'HOATDONG',
-    },
-  });
-  const hrFPT = await prisma.nhaTuyenDung.create({
-    data: {
-      hoTen: 'Nguyễn Phương Linh',
-      chucVu: 'IT Recruitment Lead',
-      soDienThoai: '0912000111',
-      maCongTy: ctyFPT.maCongTy,
-      maTaiKhoan: tkHRFPT.maTaiKhoan,
-    },
-  });
-
-  const tkHRVNG = await prisma.taiKhoan.create({
-    data: {
-      email: 'talent@vng.com.vn',
-      tenNguoiDung: 'Trần Minh Khôi',
-      matKhau: hashedPassword,
-      sdt: '0923000222',
-      vaiTro: 'NHATUYENDUNG',
-      trangThai: 'HOATDONG',
-    },
-  });
-  const hrVNG = await prisma.nhaTuyenDung.create({
-    data: {
-      hoTen: 'Trần Minh Khôi',
-      chucVu: 'Tech Talent Partner',
-      soDienThoai: '0923000222',
-      maCongTy: ctyVNG.maCongTy,
-      maTaiKhoan: tkHRVNG.maTaiKhoan,
-    },
-  });
-
-  const tkHRShopee = await prisma.taiKhoan.create({
-    data: {
-      email: 'careers@shopee.vn',
-      tenNguoiDung: 'Võ Ngọc Ánh',
-      matKhau: hashedPassword,
-      sdt: '0934000333',
-      vaiTro: 'NHATUYENDUNG',
-      trangThai: 'HOATDONG',
-    },
-  });
-  const hrShopee = await prisma.nhaTuyenDung.create({
-    data: {
-      hoTen: 'Võ Ngọc Ánh',
-      chucVu: 'Regional Tech Recruiter',
-      soDienThoai: '0934000333',
-      maCongTy: ctyShopee.maCongTy,
-      maTaiKhoan: tkHRShopee.maTaiKhoan,
-    },
-  });
-
-  const tkHRNAB = await prisma.taiKhoan.create({
-    data: {
-      email: 'talent@nab.com.au',
-      tenNguoiDung: 'Hoàng Gia Hân',
-      matKhau: hashedPassword,
-      sdt: '0945000444',
-      vaiTro: 'NHATUYENDUNG',
-      trangThai: 'HOATDONG',
-    },
-  });
-  const hrNAB = await prisma.nhaTuyenDung.create({
-    data: {
-      hoTen: 'Hoàng Gia Hân',
-      chucVu: 'People & Culture Specialist',
-      soDienThoai: '0945000444',
-      maCongTy: ctyNAB.maCongTy,
-      maTaiKhoan: tkHRNAB.maTaiKhoan,
-    },
-  });
-
-  const tkHRViettel = await prisma.taiKhoan.create({
-    data: {
-      email: 'tuyendung@viettel.com.vn',
-      tenNguoiDung: 'Đỗ Hải Yến',
-      matKhau: hashedPassword,
-      sdt: '0956000555',
-      vaiTro: 'NHATUYENDUNG',
-      trangThai: 'HOATDONG',
-    },
-  });
-  const hrViettel = await prisma.nhaTuyenDung.create({
-    data: {
-      hoTen: 'Đỗ Hải Yến',
-      chucVu: 'Chuyên viên Tuyển dụng CNTT',
-      soDienThoai: '0956000555',
-      maCongTy: ctyViettel.maCongTy,
-      maTaiKhoan: tkHRViettel.maTaiKhoan,
-    },
-  });
-
-  // =====================================================================
-  // D. BÀI ĐĂNG TUYỂN DỤNG (CONGVIEC & CONGVIEC_KYNANG - 15 Jobs thực tế)
-  // =====================================================================
-  console.log('💼 Đang tạo 15 Bài đăng tuyển dụng IT chuẩn Rich Text HTML...');
-
-  const now = new Date();
-  const daysAhead = (days: number): Date => {
-    const d = new Date(now);
-    d.setDate(d.getDate() + days);
-    return d;
+  const createOwnerHr = async (params: {
+    email: string;
+    name: string;
+    phone: string;
+    title: string;
+    companyId: string;
+    passwordHash?: string;
+  }) => {
+    const tk = await prisma.taiKhoan.create({
+      data: {
+        email: params.email,
+        tenNguoiDung: params.name,
+        matKhau: params.passwordHash ?? hashedPassword,
+        sdt: params.phone,
+        vaiTro: 'NHATUYENDUNG',
+        trangThai: 'HOATDONG',
+        emailVerifiedAt: now,
+      },
+    });
+    const ntd = await prisma.nhaTuyenDung.create({
+      data: {
+        hoTen: params.name,
+        chucVu: params.title,
+        soDienThoai: params.phone,
+        vaiTroTrongCongTy: 'OWNER',
+        maCongTy: params.companyId,
+        maTaiKhoan: tk.maTaiKhoan,
+      },
+    });
+    return { tk, ntd };
   };
+
+  // CodeGym Đà Nẵng (User vừa tạo)
+  const { tk: tkHRCodeGym } = await createOwnerHr({
+    email: 'hr@codegym.com',
+    name: 'Nguyễn Văn Minh',
+    phone: '0235114233',
+    title: 'HR Manager',
+    companyId: ctyCodeGym.maCongTy,
+    passwordHash: CODEGYM_PASSWORD_HASH,
+  });
+
+  const { tk: tkHRCuong, ntd: hrMomoCuong } = await createOwnerHr({
+    email: 'lehcuong2907@gmail.com',
+    name: 'Lê Hùng Cường',
+    phone: '0815114200',
+    title: 'Senior Tech Talent Acquisition',
+    companyId: ctyMomo.maCongTy,
+  });
+
+  const { tk: tkHRFPT, ntd: hrFPT } = await createOwnerHr({
+    email: 'hr.fpt@fptsoftware.com',
+    name: 'Nguyễn Phương Linh',
+    phone: '0912000111',
+    title: 'IT Recruitment Lead',
+    companyId: ctyFPT.maCongTy,
+  });
+
+  const { tk: tkHRVNG, ntd: hrVNG } = await createOwnerHr({
+    email: 'talent@vng.com.vn',
+    name: 'Trần Minh Khôi',
+    phone: '0923000222',
+    title: 'Tech Talent Partner',
+    companyId: ctyVNG.maCongTy,
+  });
+
+  const { ntd: hrShopee } = await createOwnerHr({
+    email: 'careers@shopee.vn',
+    name: 'Võ Ngọc Ánh',
+    phone: '0934000333',
+    title: 'Regional Tech Recruiter',
+    companyId: ctyShopee.maCongTy,
+  });
+
+  const { ntd: hrNAB } = await createOwnerHr({
+    email: 'talent@nab.com.au',
+    name: 'Hoàng Gia Hân',
+    phone: '0945000444',
+    title: 'People & Culture Specialist',
+    companyId: ctyNAB.maCongTy,
+  });
+
+  const { ntd: hrViettel } = await createOwnerHr({
+    email: 'tuyendung@viettel.com.vn',
+    name: 'Đỗ Hải Yến',
+    phone: '0956000555',
+    title: 'Chuyên viên Tuyển dụng CNTT',
+    companyId: ctyViettel.maCongTy,
+  });
+
+  // =====================================================================
+  // D. GÓI DỊCH VỤ QUẢNG CÁO & CHIẾN DỊCH (Tạo trước Job để gắn maMua)
+  // =====================================================================
+  console.log('💳 Đang tạo Gói quảng cáo 4 cấp & Giao dịch thanh toán...');
+
+  const pkgBasic = await prisma.goiQuangCao.create({
+    data: {
+      tieuDe: 'Gói Cơ Bản',
+      loaiQuangCao: 'BASIC',
+      gia: 500000,
+      thoiGianHieuLuc: 14,
+      soLuotDangTin: 1,
+      capDoUuTien: 1,
+      loaiHuyHieu: 'BASIC',
+      moTaNgan: 'Phù hợp nhu cầu tuyển dụng nhanh cho 1 vị trí IT cụ thể.',
+      quyenLoiJson: JSON.stringify([
+        '1 tin tuyển dụng hiển thị trên sàn',
+        'Thời gian hiển thị tin 14 ngày',
+        'Tiếp cận danh sách ứng viên nộp hồ sơ chuẩn ATS',
+        'Bộ lọc sàng lọc ứng viên cơ bản (kỹ năng, địa điểm)',
+        'Nhận thông báo Email ngay khi có ứng viên nộp đơn',
+      ]),
+      ngayTao: daysAgo(30),
+    },
+  });
+
+  const pkgStandard = await prisma.goiQuangCao.create({
+    data: {
+      tieuDe: 'Gói Tiêu Chuẩn',
+      loaiQuangCao: 'HOT',
+      gia: 1800000,
+      thoiGianHieuLuc: 30,
+      soLuotDangTin: 3,
+      capDoUuTien: 2,
+      loaiHuyHieu: 'HOT',
+      moTaNgan: 'Tối ưu chi phí tuyển dụng đa vị trí với huy hiệu nổi bật.',
+      quyenLoiJson: JSON.stringify([
+        '3 tin tuyển dụng hiển thị trên sàn',
+        'Thời gian hiển thị tin 30 ngày',
+        'Huy hiệu "HOT JOB" nổi bật trên trang tìm kiếm việc làm',
+        'Ưu tiên hiển thị trên các tin tuyển dụng thông thường',
+        'Đặt lịch phỏng vấn Google Meet trực tiếp trên nền tảng',
+      ]),
+      ngayTao: daysAgo(30),
+    },
+  });
+
+  const pkgVip = await prisma.goiQuangCao.create({
+    data: {
+      tieuDe: 'Gói VIP Đẩy Tin',
+      loaiQuangCao: 'SUPER_HOT',
+      gia: 3500000,
+      thoiGianHieuLuc: 45,
+      soLuotDangTin: 5,
+      capDoUuTien: 3,
+      loaiHuyHieu: 'SUPER_HOT',
+      moTaNgan: 'Thu hút ứng viên chất lượng cao nhờ AI Match & Auto Refresh.',
+      quyenLoiJson: JSON.stringify([
+        '5 tin tuyển dụng hiển thị trên sàn',
+        'Thời gian hiển thị tin 45 ngày',
+        'Huy hiệu "SUPER HOT" cùng nền thẻ việc làm nổi bật',
+        'Tự động làm mới (Auto Refresh) lên đầu trang mỗi thứ Hai',
+        'Xếp hạng CV bằng AI Match Score Ranking cho mọi hồ sơ',
+      ]),
+      ngayTao: daysAgo(30),
+    },
+  });
+
+  const pkgDiamond = await prisma.goiQuangCao.create({
+    data: {
+      tieuDe: 'Gói Diamond / Doanh nghiệp',
+      loaiQuangCao: 'DIAMOND',
+      gia: 8000000,
+      thoiGianHieuLuc: 60,
+      soLuotDangTin: 10,
+      capDoUuTien: 4,
+      loaiHuyHieu: 'DIAMOND',
+      moTaNgan: 'Giải pháp thương hiệu tuyển dụng toàn diện cấp doanh nghiệp.',
+      quyenLoiJson: JSON.stringify([
+        '10 tin tuyển dụng hiển thị trên sàn',
+        'Thời gian hiển thị tin 60 ngày',
+        'Banner "Nhà Tuyển Dụng Nổi Bật" ở đầu trang Tìm việc (/jobs)',
+        'Hiển thị Logo tại mục "Nhà tuyển dụng hàng đầu" Trang chủ',
+        'Không giới hạn tài khoản HR phụ trong cùng doanh nghiệp',
+      ]),
+      ngayTao: daysAgo(30),
+    },
+  });
+
+  const buyFPT = await prisma.muaQuangCao.create({
+    data: {
+      tieuDe: 'Chiến dịch Tuyển dụng Quý - FPT Software',
+      giaTaiThoiDiemMua: pkgDiamond.gia,
+      soLuotConLai: 8,
+      ngayBatDau: daysAgo(5),
+      ngayKetThuc: daysAhead(55),
+      ngayMua: daysAgo(5),
+      trangThai: 'Đang chạy',
+      maNTD: hrFPT.maNTD,
+      maCongTy: ctyFPT.maCongTy,
+      maGoi: pkgDiamond.maGoi,
+    },
+  });
+  await prisma.thanhToan.create({
+    data: {
+      ngayThanhToan: daysAgo(5),
+      soTienThanhToan: pkgDiamond.gia,
+      phuongThucTT: 'VNPay QR Doanh nghiệp',
+      trangThaiTT: 'Thành công',
+      ghiChu: 'Thanh toán Gói Diamond / Doanh nghiệp - FPT Software',
+      maGiaoDichDoiTac: 'VNPAY_FPT_SEED_01',
+      maMua: buyFPT.maMua,
+    },
+  });
+
+  const buyVNG = await prisma.muaQuangCao.create({
+    data: {
+      tieuDe: 'Chiến dịch Đẩy Tin ZaloPay - VNG Corporation',
+      giaTaiThoiDiemMua: pkgVip.gia,
+      soLuotConLai: 3,
+      ngayBatDau: daysAgo(4),
+      ngayKetThuc: daysAhead(41),
+      ngayMua: daysAgo(4),
+      trangThai: 'Đang chạy',
+      maNTD: hrVNG.maNTD,
+      maCongTy: ctyVNG.maCongTy,
+      maGoi: pkgVip.maGoi,
+    },
+  });
+  await prisma.thanhToan.create({
+    data: {
+      ngayThanhToan: daysAgo(4),
+      soTienThanhToan: pkgVip.gia,
+      phuongThucTT: 'Chuyển khoản VietQR',
+      trangThaiTT: 'Thành công',
+      ghiChu: 'Thanh toán Gói VIP Đẩy Tin - VNG Corporation',
+      maGiaoDichDoiTac: 'VNPAY_VNG_SEED_02',
+      maMua: buyVNG.maMua,
+    },
+  });
+
+  const buyMomo = await prisma.muaQuangCao.create({
+    data: {
+      tieuDe: 'Chiến dịch MoMo Tech Hiring',
+      giaTaiThoiDiemMua: pkgStandard.gia,
+      soLuotConLai: 2,
+      ngayBatDau: daysAgo(3),
+      ngayKetThuc: daysAhead(27),
+      ngayMua: daysAgo(3),
+      trangThai: 'Đang chạy',
+      maNTD: hrMomoCuong.maNTD,
+      maCongTy: ctyMomo.maCongTy,
+      maGoi: pkgStandard.maGoi,
+    },
+  });
+  await prisma.thanhToan.create({
+    data: {
+      ngayThanhToan: daysAgo(3),
+      soTienThanhToan: pkgStandard.gia,
+      phuongThucTT: 'MoMo Business',
+      trangThaiTT: 'Thành công',
+      ghiChu: 'Thanh toán Gói Tiêu Chuẩn - MoMo',
+      maGiaoDichDoiTac: 'MOMO_BIZ_SEED_03',
+      maMua: buyMomo.maMua,
+    },
+  });
+
+  const buyShopee = await prisma.muaQuangCao.create({
+    data: {
+      tieuDe: 'Chiến dịch Tuyển Frontend Shopee',
+      giaTaiThoiDiemMua: pkgBasic.gia,
+      soLuotConLai: 0,
+      ngayBatDau: daysAgo(2),
+      ngayKetThuc: daysAhead(12),
+      ngayMua: daysAgo(2),
+      trangThai: 'Đang chạy',
+      maNTD: hrShopee.maNTD,
+      maCongTy: ctyShopee.maCongTy,
+      maGoi: pkgBasic.maGoi,
+    },
+  });
+  await prisma.thanhToan.create({
+    data: {
+      ngayThanhToan: daysAgo(2),
+      soTienThanhToan: pkgBasic.gia,
+      phuongThucTT: 'VNPay QR',
+      trangThaiTT: 'Thành công',
+      ghiChu: 'Thanh toán Gói Cơ Bản - Shopee Vietnam',
+      maGiaoDichDoiTac: 'VNPAY_SHOPEE_SEED_04',
+      maMua: buyShopee.maMua,
+    },
+  });
+
+  // =====================================================================
+  // E. BÀI ĐĂNG TUYỂN DỤNG (16 Jobs chuẩn của 6 công ty CDN, ngày mới cập nhật)
+  // =====================================================================
+  console.log('💼 Đang tạo 16 Bài đăng tuyển dụng với ngày mới...');
+
   const nextQuarter = daysAhead(90);
 
-  const daysAgo = (days: number): Date => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - days);
-    return d;
-  };
-
-  // Helper tạo Job kèm danh sách kỹ năng (3 - 5 kỹ năng)
   interface SeedJobInput {
     tenCongViec: string;
     slug: string;
@@ -595,22 +801,24 @@ async function main(): Promise<void> {
     loaiHinh: string;
     hinhThucLamViec: string;
     ngayDang: Date;
+    lastRefreshedAt?: Date;
     ngayHetHan?: Date;
     luotXem: number;
     trangThai: string;
     doUuTien?: number;
     nhanQuangCao?: string | null;
+    maMua?: string | null;
     maNTD: string;
     maChiNhanh: string | null;
     skills: string[];
   }
 
   const createJobWithSkills = async (input: SeedJobInput) => {
-    const { skills, ngayHetHan, ...jobFields } = input;
+    const { skills, ngayHetHan, lastRefreshedAt, ...jobFields } = input;
     return prisma.congViec.create({
       data: {
         ...jobFields,
-        lastRefreshedAt: jobFields.ngayDang,
+        lastRefreshedAt: lastRefreshedAt ?? jobFields.ngayDang,
         ngayHetHan: ngayHetHan ?? nextQuarter,
         congViecKyNangs: {
           create: skills.map((skillName) => ({
@@ -621,7 +829,7 @@ async function main(): Promise<void> {
     });
   };
 
-  // --- 3 JOBS CỦA MOMO (HR Lê Hùng Cường - lehcuong2907@gmail.com) ---
+  // --- 3 JOBS CỦA MOMO ---
   const jobMomoFrontend = await createJobWithSkills({
     tenCongViec: 'Senior Frontend Engineer (ReactJS / Next.js)',
     slug: 'senior-frontend-engineer-reactjs-nextjs-momo',
@@ -638,10 +846,12 @@ async function main(): Promise<void> {
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Hybrid',
     ngayDang: daysAgo(1),
+    lastRefreshedAt: hoursAgo(3),
     luotXem: 842,
     trangThai: 'Đang tuyển',
     doUuTien: 2,
     nhanQuangCao: 'HOT',
+    maMua: buyMomo.maMua,
     maNTD: hrMomoCuong.maNTD,
     maChiNhanh: ctyMomo.chiNhanhs[0].maChiNhanh,
     skills: ['ReactJS', 'Next.js', 'TypeScript', 'Tailwind CSS', 'Git'],
@@ -663,6 +873,7 @@ async function main(): Promise<void> {
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Hybrid',
     ngayDang: daysAgo(2),
+    lastRefreshedAt: hoursAgo(8),
     luotXem: 615,
     trangThai: 'Đang tuyển',
     maNTD: hrMomoCuong.maNTD,
@@ -685,7 +896,7 @@ async function main(): Promise<void> {
     thanhPho: 'Hà Nội',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Tại văn phòng',
-    ngayDang: daysAgo(4),
+    ngayDang: daysAgo(3),
     luotXem: 490,
     trangThai: 'Đang tuyển',
     maNTD: hrMomoCuong.maNTD,
@@ -693,7 +904,7 @@ async function main(): Promise<void> {
     skills: ['AWS', 'Kubernetes', 'Docker', 'CI/CD', 'Python'],
   });
 
-  // --- 3 JOBS CỦA FPT SOFTWARE ---
+  // --- 4 JOBS CỦA FPT SOFTWARE (3 Đang tuyển + 1 CHO_DUYET) ---
   const jobFPTJava = await createJobWithSkills({
     tenCongViec: 'Senior Java Backend Engineer (Global Banking Project)',
     slug: 'senior-java-backend-engineer-global-banking-fpt',
@@ -709,11 +920,13 @@ async function main(): Promise<void> {
     thanhPho: 'Hà Nội',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Hybrid',
-    ngayDang: daysAgo(2),
+    ngayDang: daysAgo(1),
+    lastRefreshedAt: hoursAgo(2),
     luotXem: 530,
     trangThai: 'Đang tuyển',
     doUuTien: 4,
     nhanQuangCao: 'DIAMOND',
+    maMua: buyFPT.maMua,
     maNTD: hrFPT.maNTD,
     maChiNhanh: ctyFPT.chiNhanhs[0].maChiNhanh,
     skills: ['Java', 'Spring Boot', 'PostgreSQL', 'Docker', 'AWS'],
@@ -734,17 +947,19 @@ async function main(): Promise<void> {
     thanhPho: 'Đà Nẵng',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Tại văn phòng',
-    ngayDang: daysAgo(3),
+    ngayDang: daysAgo(2),
+    lastRefreshedAt: hoursAgo(5),
     luotXem: 412,
     trangThai: 'Đang tuyển',
     doUuTien: 4,
     nhanQuangCao: 'DIAMOND',
+    maMua: buyFPT.maMua,
     maNTD: hrFPT.maNTD,
     maChiNhanh: ctyFPT.chiNhanhs[1].maChiNhanh,
     skills: ['Manual Testing', 'Automation Test', 'Agile/Scrum', 'Git'],
   });
 
-  const jobFPTRemote = await createJobWithSkills({
+  await createJobWithSkills({
     tenCongViec: 'Middle .NET Core & Angular Developer (Remote)',
     slug: 'middle-dotnet-core-angular-developer-remote-fpt',
     moTa: '<p>Phát triển hệ thống quản trị chuỗi cung ứng (Supply Chain ERP) làm việc <strong>Remote 100%</strong> cùng đội ngũ kỹ sư tại TP.HCM và khách hàng Úc.</p><ul><li>Xây dựng backend API bằng <strong>.NET Core</strong> và SQL Server hiệu năng cao.</li><li>Phát triển giao diện quản trị doanh nghiệp bằng Angular và TypeScript.</li><li>Tham gia họp Daily Standup và Sprint Review trực tuyến cùng khách hàng.</li></ul>',
@@ -759,7 +974,7 @@ async function main(): Promise<void> {
     thanhPho: 'TP.HCM',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Remote',
-    ngayDang: daysAgo(5),
+    ngayDang: daysAgo(3),
     luotXem: 365,
     trangThai: 'Đang tuyển',
     maNTD: hrFPT.maNTD,
@@ -767,8 +982,31 @@ async function main(): Promise<void> {
     skills: ['.NET Core', 'Angular', 'TypeScript', 'SQL Server'],
   });
 
+  const jobFptPending = await createJobWithSkills({
+    tenCongViec: 'Middle Frontend Engineer (Next.js / TypeScript) - Chờ duyệt',
+    slug: 'middle-frontend-engineer-nextjs-typescript-fpt-pending',
+    moTa: '<p>Tham gia phát triển nền tảng <strong>FPT Digital Workspace</strong> phục vụ hàng chục nghìn nhân sự và khách hàng doanh nghiệp.</p><ul><li>Xây dựng giao diện web chuẩn thiết kế bằng <strong>ReactJS, Next.js và TypeScript</strong>.</li><li>Phối hợp với đội ngũ Backend và QA để đảm bảo chất lượng sản phẩm trước khi phát hành.</li></ul>',
+    yeuCauCongViec:
+      '<ul><li>Từ <strong>2 năm kinh nghiệm</strong> làm việc với ReactJS / Next.js và TypeScript.</li><li>Hiểu rõ RESTful API, Git và tối ưu hiệu năng trình duyệt.</li></ul>',
+    phucLoi:
+      '<ul><li>Mức lương <strong>22 - 35 triệu VNĐ</strong> + Lương tháng 13 và thưởng hiệu suất.</li><li>Bảo hiểm sức khỏe FPT Care cho bản thân và gia đình.</li></ul>',
+    mucLuongToiThieu: 22000000,
+    mucLuongToiDa: 35000000,
+    yeuCauKinhNghiem: 2,
+    capBac: 'Middle',
+    thanhPho: 'TP.HCM',
+    loaiHinh: 'Full-time',
+    hinhThucLamViec: 'Hybrid',
+    ngayDang: hoursAgo(4),
+    luotXem: 0,
+    trangThai: 'CHO_DUYET',
+    maNTD: hrFPT.maNTD,
+    maChiNhanh: ctyFPT.chiNhanhs[2].maChiNhanh,
+    skills: ['ReactJS', 'Next.js', 'TypeScript', 'Git'],
+  });
+
   // --- 3 JOBS CỦA VNG CORPORATION ---
-  const jobVNGGolang = await createJobWithSkills({
+  await createJobWithSkills({
     tenCongViec: 'Senior Golang Backend Engineer (ZaloPay Core)',
     slug: 'senior-golang-backend-engineer-zalopay-core-vng',
     moTa: '<p>Xây dựng hệ thống ví điện tử và cổng thanh toán <strong>ZaloPay</strong> phục vụ hàng chục triệu người dùng với độ tin cậy tuyệt đối.</p><ul><li>Thiết kế các dịch vụ xử lý giao dịch phân tán bằng <strong>Golang</strong>, gRPC và Redis Cluster.</li><li>Giải quyết bài toán Data Consistency, Idempotency và chống gian lận thời gian thực.</li><li>Theo dõi metric, tracing hệ thống để tối ưu độ trễ xuống dưới 50ms.</li></ul>',
@@ -784,10 +1022,12 @@ async function main(): Promise<void> {
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Tại văn phòng',
     ngayDang: daysAgo(1),
+    lastRefreshedAt: hoursAgo(4),
     luotXem: 688,
     trangThai: 'Đang tuyển',
     doUuTien: 3,
     nhanQuangCao: 'SUPER_HOT',
+    maMua: buyVNG.maMua,
     maNTD: hrVNG.maNTD,
     maChiNhanh: ctyVNG.chiNhanhs[0].maChiNhanh,
     skills: ['Golang', 'Redis', 'PostgreSQL', 'Docker', 'Kubernetes'],
@@ -808,17 +1048,18 @@ async function main(): Promise<void> {
     thanhPho: 'TP.HCM',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Hybrid',
-    ngayDang: daysAgo(6),
+    ngayDang: daysAgo(4),
     luotXem: 294,
     trangThai: 'Đang tuyển',
     doUuTien: 3,
     nhanQuangCao: 'SUPER_HOT',
+    maMua: buyVNG.maMua,
     maNTD: hrVNG.maNTD,
     maChiNhanh: ctyVNG.chiNhanhs[0].maChiNhanh,
     skills: ['Node.js', 'NestJS', 'TypeScript', 'MySQL', 'Docker'],
   });
 
-  const jobVNGIntern = await createJobWithSkills({
+  await createJobWithSkills({
     tenCongViec: 'Intern Frontend ReactJS / UI Engineer (VNG Fresher)',
     slug: 'intern-frontend-reactjs-ui-engineer-vng',
     moTa: '<p>Chương trình <strong>VNG Tech Fresher & Internship</strong> dành cho sinh viên năm cuối đam mê xây dựng sản phẩm Web hiện đại.</p><ul><li>Phát triển giao diện Web bằng ReactJS, TypeScript và Tailwind CSS dưới sự hướng dẫn của Mentor.</li><li>Tham gia dự án thật cùng đội ngũ sản phẩm VNG Digital Business.</li><li>Cơ hội trở thành nhân viên chính thức sau 3 tháng thực tập.</li></ul>',
@@ -833,7 +1074,7 @@ async function main(): Promise<void> {
     thanhPho: 'Hà Nội',
     loaiHinh: 'Part-time',
     hinhThucLamViec: 'Tại văn phòng',
-    ngayDang: daysAgo(7),
+    ngayDang: daysAgo(5),
     luotXem: 520,
     trangThai: 'Đang tuyển',
     maNTD: hrVNG.maNTD,
@@ -857,17 +1098,19 @@ async function main(): Promise<void> {
     thanhPho: 'TP.HCM',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Tại văn phòng',
-    ngayDang: daysAgo(3),
+    ngayDang: daysAgo(2),
+    lastRefreshedAt: hoursAgo(10),
     luotXem: 445,
     trangThai: 'Đang tuyển',
     doUuTien: 1,
     nhanQuangCao: 'BASIC',
+    maMua: buyShopee.maMua,
     maNTD: hrShopee.maNTD,
     maChiNhanh: ctyShopee.chiNhanhs[0].maChiNhanh,
     skills: ['Vue.js', 'TypeScript', 'CI/CD', 'Git'],
   });
 
-  const jobShopeePython = await createJobWithSkills({
+  await createJobWithSkills({
     tenCongViec: 'Senior Data & Python Backend Engineer (Search Platform)',
     slug: 'senior-data-python-backend-engineer-shopee',
     moTa: '<p>Phát triển hệ thống <strong>Search & Recommendation Pipeline</strong> xử lý dữ liệu hành vi người dùng theo thời gian thực tại Shopee.</p><ul><li>Xây dựng Data API & ETL service tốc độ cao bằng <strong>Python, Golang</strong> trên nền tảng GCP/Kubernetes.</li><li>Tối ưu truy vấn dữ liệu lớn với PostgreSQL, MongoDB và Redis.</li><li>Đảm bảo khả năng chịu tải gấp 10 lần bình thường trong các khung giờ Flash Sale.</li></ul>',
@@ -882,7 +1125,7 @@ async function main(): Promise<void> {
     thanhPho: 'Hà Nội',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Hybrid',
-    ngayDang: daysAgo(5),
+    ngayDang: daysAgo(3),
     luotXem: 378,
     trangThai: 'Đang tuyển',
     maNTD: hrShopee.maNTD,
@@ -914,7 +1157,7 @@ async function main(): Promise<void> {
     skills: ['ReactJS', 'Node.js', 'TypeScript', 'AWS', 'CI/CD'],
   });
 
-  const jobNABUIUX = await createJobWithSkills({
+  await createJobWithSkills({
     tenCongViec: 'Middle Product UI/UX Designer & Design System Specialist',
     slug: 'middle-product-uiux-designer-design-system-nab',
     moTa: '<p>Thiết kế trải nghiệm người dùng cho các ứng dụng tài chính số của NAB, đảm bảo tính nhất quán trên toàn bộ Design System.</p><ul><li>Thực hiện User Research, Wireframe, Prototype tương tác và Usability Testing.</li><li>Xây dựng và mở rộng bộ thư viện Component Design System phối hợp chặt chẽ với Frontend ReactJS.</li><li>Đảm bảo tiêu chuẩn Accessibility (WCAG) cho sản phẩm ngân hàng quốc tế.</li></ul>',
@@ -929,7 +1172,7 @@ async function main(): Promise<void> {
     thanhPho: 'Hà Nội',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Hybrid',
-    ngayDang: daysAgo(6),
+    ngayDang: daysAgo(4),
     luotXem: 275,
     trangThai: 'Đang tuyển',
     maNTD: hrNAB.maNTD,
@@ -953,7 +1196,7 @@ async function main(): Promise<void> {
     thanhPho: 'Hà Nội',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Tại văn phòng',
-    ngayDang: daysAgo(4),
+    ngayDang: daysAgo(3),
     luotXem: 318,
     trangThai: 'Đang tuyển',
     maNTD: hrViettel.maNTD,
@@ -961,7 +1204,7 @@ async function main(): Promise<void> {
     skills: ['Java', 'Spring Boot', 'PostgreSQL', 'Docker'],
   });
 
-  const jobViettelPHP = await createJobWithSkills({
+  await createJobWithSkills({
     tenCongViec: 'Junior PHP / Laravel & Next.js Portal Developer',
     slug: 'junior-php-laravel-nextjs-portal-developer-viettel',
     moTa: '<p>Xây dựng hệ thống cổng thông tin doanh nghiệp và chuyển đổi số SME cho khách hàng tại khu vực Miền Trung.</p><ul><li>Phát triển backend API với <strong>PHP</strong> (Laravel) và giao diện hiện đại bằng Next.js.</li><li>Bảo trì, nâng cấp tính năng và tối ưu cơ sở dữ liệu MySQL, Redis.</li><li>Hỗ trợ kiểm thử và triển khai ứng dụng theo quy trình Agile/Scrum.</li></ul>',
@@ -976,7 +1219,7 @@ async function main(): Promise<void> {
     thanhPho: 'Đà Nẵng',
     loaiHinh: 'Full-time',
     hinhThucLamViec: 'Tại văn phòng',
-    ngayDang: daysAgo(8),
+    ngayDang: daysAgo(5),
     luotXem: 240,
     trangThai: 'Đang tuyển',
     maNTD: hrViettel.maNTD,
@@ -984,594 +1227,336 @@ async function main(): Promise<void> {
     skills: ['PHP', 'Next.js', 'MySQL', 'Redis', 'Git'],
   });
 
-  // --- 1 JOB CHỜ KIỂM DUYỆT (CHO_DUYET) để test luồng Admin duyệt tin ---
-  await createJobWithSkills({
-    tenCongViec: 'Middle Frontend Engineer (Next.js / TypeScript) - Chờ duyệt',
-    slug: 'middle-frontend-engineer-nextjs-typescript-fpt-pending',
-    moTa: '<p>Tham gia phát triển nền tảng <strong>FPT Digital Workspace</strong> phục vụ hàng chục nghìn nhân sự và khách hàng doanh nghiệp.</p><ul><li>Xây dựng giao diện web chuẩn thiết kế bằng <strong>ReactJS, Next.js và TypeScript</strong>.</li><li>Phối hợp với đội ngũ Backend và QA để đảm bảo chất lượng sản phẩm trước khi phát hành.</li></ul>',
-    yeuCauCongViec:
-      '<ul><li>Từ <strong>2 năm kinh nghiệm</strong> làm việc với ReactJS / Next.js và TypeScript.</li><li>Hiểu rõ RESTful API, Git và tối ưu hiệu năng trình duyệt.</li></ul>',
-    phucLoi:
-      '<ul><li>Mức lương <strong>22 - 35 triệu VNĐ</strong> + Lương tháng 13 và thưởng hiệu suất.</li><li>Bảo hiểm sức khỏe FPT Care cho bản thân và gia đình.</li></ul>',
-    mucLuongToiThieu: 22000000,
-    mucLuongToiDa: 35000000,
-    yeuCauKinhNghiem: 2,
-    capBac: 'Middle',
-    thanhPho: 'Hồ Chí Minh',
-    loaiHinh: 'Full-time',
-    hinhThucLamViec: 'Hybrid',
-    ngayDang: daysAgo(1),
-    luotXem: 0,
-    trangThai: 'CHO_DUYET',
-    maNTD: hrFPT.maNTD,
-    maChiNhanh: ctyFPT.chiNhanhs[0].maChiNhanh,
-    skills: ['ReactJS', 'Next.js', 'TypeScript', 'Git'],
+  // =====================================================================
+  // F. ỨNG VIÊN & HỒ SƠ CV HYBRID (5 Ứng viên cốt lõi)
+  // =====================================================================
+  console.log('👩‍💻 Đang tạo 5 Ứng viên chuẩn Hybrid CV...');
+
+  const createCandidate = async (params: {
+    email: string;
+    name: string;
+    phone: string;
+    dob: string;
+    gender: 'Nam' | 'Nữ';
+    expYears: number;
+    title: string;
+    address: string;
+    bio: string;
+    pdfName: string;
+    pdfUrl: string;
+    skills: Array<{ name: string; level: string }>;
+    expItem: {
+      company: string;
+      role: string;
+      start: string;
+      end: string | null;
+      desc: string;
+    };
+    eduItem: {
+      school: string;
+      major: string;
+      start: string;
+      end: string;
+      gpa: string;
+    };
+    lang: { name: string; level: string };
+    portfolioTitle: string;
+    portfolioDesc: string;
+    portfolioUrl: string;
+  }) => {
+    const tk = await prisma.taiKhoan.create({
+      data: {
+        email: params.email,
+        tenNguoiDung: params.name,
+        matKhau: hashedPassword,
+        sdt: params.phone,
+        vaiTro: 'UNGVIEN',
+        trangThai: 'HOATDONG',
+        emailVerifiedAt: now,
+      },
+    });
+    const uv = await prisma.ungVien.create({
+      data: {
+        tenUngVien: params.name,
+        ngaySinh: dateOnly(params.dob),
+        gioiTinh: params.gender,
+        soNamKinhNghiem: params.expYears,
+        chuyenMon: params.title,
+        cvUrl: params.pdfUrl,
+        diaChi: params.address,
+        trangThaiPortfolio: 'CONG_KHAI',
+        gioiThieuBanThan: params.bio,
+        loaiCvMacDinh: 'ONLINE',
+        maTaiKhoan: tk.maTaiKhoan,
+        kyNangs: {
+          create: params.skills.map((s) => ({
+            maKyNang: getSkillId(s.name),
+            mucDo: s.level,
+          })),
+        },
+        kinhNghiems: {
+          create: {
+            tenCongTy: params.expItem.company,
+            viTri: params.expItem.role,
+            ngayBatDau: dateOnly(params.expItem.start),
+            ngayKetThuc: params.expItem.end ? dateOnly(params.expItem.end) : null,
+            moTaChiTiet: params.expItem.desc,
+          },
+        },
+        hocVans: {
+          create: {
+            tenTruong: params.eduItem.school,
+            nganhHoc: params.eduItem.major,
+            ngayBatDau: dateOnly(params.eduItem.start),
+            ngayTotNghiep: dateOnly(params.eduItem.end),
+            gpa: params.eduItem.gpa,
+          },
+        },
+        ngoaiNgus: {
+          create: {
+            tenNgoaiNgu: params.lang.name,
+            trinhDo: params.lang.level,
+          },
+        },
+        portfolios: {
+          create: {
+            tieuDe: params.portfolioTitle,
+            moTa: params.portfolioDesc,
+            projectUrl: params.portfolioUrl,
+          },
+        },
+      },
+    });
+    const fileCv = await prisma.fileCv.create({
+      data: {
+        tenFile: params.pdfName,
+        fileUrl: params.pdfUrl,
+        maUngVien: uv.maUngVien,
+      },
+    });
+    await prisma.ungVien.update({
+      where: { maUngVien: uv.maUngVien },
+      data: { maFileCvMacDinh: fileCv.maFileCv },
+    });
+    return { tk, uv, fileCv };
+  };
+
+  const candQuan = await createCandidate({
+    email: 'quan.nguyen.fe@gmail.com',
+    name: 'Nguyễn Minh Quân',
+    phone: '0908112233',
+    dob: '1999-04-12',
+    gender: 'Nam',
+    expYears: 3,
+    title: 'Senior Frontend Developer (ReactJS / Next.js)',
+    address: 'Quận Bình Thạnh, TP.HCM',
+    bio: 'Kỹ sư Frontend với 3 năm kinh nghiệm xây dựng các ứng dụng Web thương mại điện tử chịu tải cao, tối ưu Core Web Vitals và Microfrontend.',
+    pdfName: 'Nguyen_Minh_Quan_Senior_Frontend_CV.pdf',
+    pdfUrl:
+      'https://res.cloudinary.com/demo/raw/upload/v1/cv/nguyen-minh-quan-fe.pdf',
+    skills: [
+      { name: 'ReactJS', level: 'Thành thạo' },
+      { name: 'Next.js', level: 'Thành thạo' },
+      { name: 'TypeScript', level: 'Thành thạo' },
+      { name: 'Tailwind CSS', level: 'Thành thạo' },
+      { name: 'Git', level: 'Thành thạo' },
+    ],
+    expItem: {
+      company: 'Tiki Engineering',
+      role: 'Frontend Engineer',
+      start: '2023-03-01',
+      end: null,
+      desc: 'Phát triển trang tìm kiếm sản phẩm phục vụ 500K+ lượt truy cập/ngày; tối ưu LCP giảm 35%.',
+    },
+    eduItem: {
+      school: 'Đại học Bách Khoa TP.HCM',
+      major: 'Khoa học Máy tính',
+      start: '2017-09-01',
+      end: '2021-06-30',
+      gpa: '3.55/4.0',
+    },
+    lang: { name: 'Tiếng Anh', level: 'IELTS 7.0' },
+    portfolioTitle: 'NextCommerce UI Kit & Performance Bench',
+    portfolioDesc: 'Bộ thư viện UI Component đạt chuẩn WCAG với Next.js 16.',
+    portfolioUrl: 'https://github.com/quannguyen-fe/nextcommerce-ui',
+  });
+
+  const candNam = await createCandidate({
+    email: 'nam.pham.java@gmail.com',
+    name: 'Phạm Hoàng Nam',
+    phone: '0919223344',
+    dob: '1997-08-22',
+    gender: 'Nam',
+    expYears: 5,
+    title: 'Senior Java Backend & Microservices Engineer',
+    address: 'Quận Cầu Giấy, Hà Nội',
+    bio: 'Kỹ sư Backend chuyên sâu về Java Spring Boot, hệ thống thanh toán ngân hàng và tối ưu hiệu năng PostgreSQL/Redis.',
+    pdfName: 'Pham_Hoang_Nam_Senior_Java_CV.pdf',
+    pdfUrl:
+      'https://res.cloudinary.com/demo/raw/upload/v1/cv/pham-hoang-nam-java.pdf',
+    skills: [
+      { name: 'Java', level: 'Thành thạo' },
+      { name: 'Spring Boot', level: 'Thành thạo' },
+      { name: 'PostgreSQL', level: 'Thành thạo' },
+      { name: 'Docker', level: 'Khá' },
+      { name: 'AWS', level: 'Khá' },
+    ],
+    expItem: {
+      company: 'Techcombank Digital Factory',
+      role: 'Senior Java Backend Developer',
+      start: '2021-05-01',
+      end: null,
+      desc: 'Xây dựng Core API chuyển tiền nhanh 24/7 bằng Java Spring Boot & PostgreSQL.',
+    },
+    eduItem: {
+      school: 'Đại học Công nghệ - ĐHQGHN',
+      major: 'Kỹ thuật Phần mềm',
+      start: '2015-09-01',
+      end: '2019-06-30',
+      gpa: '3.48/4.0',
+    },
+    lang: { name: 'Tiếng Anh', level: 'TOEIC 820' },
+    portfolioTitle: 'SpringFin Payment Microservices',
+    portfolioDesc: 'Mẫu kiến trúc Idempotency Payment Gateway bằng Spring Boot.',
+    portfolioUrl: 'https://github.com/nampham-java/springfin-gateway',
+  });
+
+  const candVy = await createCandidate({
+    email: 'vy.tran.fullstack@gmail.com',
+    name: 'Trần Thảo Vy',
+    phone: '0938334455',
+    dob: '2000-01-19',
+    gender: 'Nữ',
+    expYears: 2,
+    title: 'Middle Fullstack Engineer (NestJS / ReactJS)',
+    address: 'Quận 7, TP.HCM',
+    bio: 'Kỹ sư Fullstack có nền tảng vững về TypeScript, NestJS, PostgreSQL và ReactJS.',
+    pdfName: 'Tran_Thao_Vy_Fullstack_CV.pdf',
+    pdfUrl:
+      'https://res.cloudinary.com/demo/raw/upload/v1/cv/tran-thao-vy-fullstack.pdf',
+    skills: [
+      { name: 'TypeScript', level: 'Thành thạo' },
+      { name: 'NestJS', level: 'Thành thạo' },
+      { name: 'ReactJS', level: 'Thành thạo' },
+      { name: 'PostgreSQL', level: 'Khá' },
+      { name: 'Redis', level: 'Khá' },
+    ],
+    expItem: {
+      company: 'Base.vn Enterprise SaaS',
+      role: 'Fullstack Software Engineer',
+      start: '2023-06-01',
+      end: null,
+      desc: 'Phát triển hệ thống quản trị công việc SaaS cho hơn 3.000 doanh nghiệp.',
+    },
+    eduItem: {
+      school: 'Đại học FPT TP.HCM',
+      major: 'Kỹ thuật Phần mềm',
+      start: '2018-09-01',
+      end: '2022-09-15',
+      gpa: '3.62/4.0',
+    },
+    lang: { name: 'Tiếng Anh', level: 'TOEIC 865' },
+    portfolioTitle: 'ATS Workflow Tracker (Next.js + NestJS)',
+    portfolioDesc: 'Ứng dụng Kanban quản lý tuyển dụng Fullstack TypeScript.',
+    portfolioUrl: 'https://github.com/thaovy-dev/ats-workflow',
+  });
+
+  const candBao = await createCandidate({
+    email: 'bao.le.qa@gmail.com',
+    name: 'Lê Quốc Bảo',
+    phone: '0949445566',
+    dob: '2002-11-05',
+    gender: 'Nam',
+    expYears: 1,
+    title: 'Junior QA Automation & Manual Tester',
+    address: 'Quận Hải Châu, Đà Nẵng',
+    bio: 'QA Engineer đạt chứng chỉ ISTQB Foundation, có kinh nghiệm viết Test Plan và Playwright E2E.',
+    pdfName: 'Le_Quoc_Bao_QA_Tester_CV.pdf',
+    pdfUrl:
+      'https://res.cloudinary.com/demo/raw/upload/v1/cv/le-quoc-bao-tester.pdf',
+    skills: [
+      { name: 'Manual Testing', level: 'Thành thạo' },
+      { name: 'Automation Test', level: 'Khá' },
+      { name: 'Agile/Scrum', level: 'Thành thạo' },
+      { name: 'Git', level: 'Khá' },
+    ],
+    expItem: {
+      company: 'Enclave Đà Nẵng',
+      role: 'QA Tester Intern / Junior',
+      start: '2024-06-01',
+      end: null,
+      desc: 'Viết 250+ Test Case và xây dựng regression suite bằng Playwright.',
+    },
+    eduItem: {
+      school: 'Đại học Duy Tân Đà Nẵng',
+      major: 'Công nghệ Phần mềm',
+      start: '2020-09-01',
+      end: '2024-05-30',
+      gpa: '3.71/4.0',
+    },
+    lang: { name: 'Tiếng Anh', level: 'TOEIC 740' },
+    portfolioTitle: 'Playwright FinTech E2E Boilerplate',
+    portfolioDesc: 'Bộ kịch bản kiểm thử tự động luồng thanh toán và đăng nhập.',
+    portfolioUrl: 'https://github.com/baole-qa/playwright-fintech',
+  });
+
+  const candKiet = await createCandidate({
+    email: 'kiet.dang.devops@gmail.com',
+    name: 'Đặng Tuấn Kiệt',
+    phone: '0977556677',
+    dob: '1996-02-28',
+    gender: 'Nam',
+    expYears: 6,
+    title: 'Lead DevOps / Cloud SRE Engineer (AWS & Kubernetes)',
+    address: 'Quận Ba Đình, Hà Nội',
+    bio: '6 năm kinh nghiệm thiết kế hạ tầng Cloud-Native AWS/GCP, Kubernetes và bảo mật DevSecOps.',
+    pdfName: 'Dang_Tuan_Kiet_Lead_DevOps_CV.pdf',
+    pdfUrl:
+      'https://res.cloudinary.com/demo/raw/upload/v1/cv/dang-tuan-kiet-devops.pdf',
+    skills: [
+      { name: 'AWS', level: 'Thành thạo' },
+      { name: 'Kubernetes', level: 'Thành thạo' },
+      { name: 'Docker', level: 'Thành thạo' },
+      { name: 'CI/CD', level: 'Thành thạo' },
+      { name: 'Python', level: 'Khá' },
+    ],
+    expItem: {
+      company: 'Momo Cloud Team',
+      role: 'Senior SRE / DevOps Engineer',
+      start: '2021-01-10',
+      end: null,
+      desc: 'Vận hành cụm AWS EKS phục vụ 200+ microservices với uptime 99.99%.',
+    },
+    eduItem: {
+      school: 'Đại học Bách Khoa Hà Nội',
+      major: 'Hệ thống Thông tin',
+      start: '2014-09-01',
+      end: '2019-06-30',
+      gpa: '3.40/4.0',
+    },
+    lang: { name: 'Tiếng Anh', level: 'TOEIC 850' },
+    portfolioTitle: 'Multi-Region EKS GitOps Terraform',
+    portfolioDesc: 'Hạ tầng AWS EKS đa vùng tự động hóa với ArgoCD & Terraform.',
+    portfolioUrl: 'https://github.com/kietdang-sre/eks-gitops-terraform',
   });
 
   // =====================================================================
-  // E. ỨNG VIÊN & HỒ SƠ HYBRID CV (5 Ứng viên giàu dữ liệu thực tế)
-  // =====================================================================
-  console.log('🧑‍💻 Đang tạo 5 Hồ sơ Ứng viên Hybrid CV...');
-
-  // Tài khoản cho 5 ứng viên
-  const tkUVQuan = await prisma.taiKhoan.create({
-    data: {
-      email: 'quan.nguyen.fe@gmail.com',
-      tenNguoiDung: 'Nguyễn Minh Quân',
-      matKhau: hashedPassword,
-      sdt: '0981100201',
-      vaiTro: 'UNGVIEN',
-      trangThai: 'HOATDONG',
-    },
-  });
-
-  const tkUVNam = await prisma.taiKhoan.create({
-    data: {
-      email: 'nam.pham.java@gmail.com',
-      tenNguoiDung: 'Phạm Hoàng Nam',
-      matKhau: hashedPassword,
-      sdt: '0982200302',
-      vaiTro: 'UNGVIEN',
-      trangThai: 'HOATDONG',
-    },
-  });
-
-  const tkUVVy = await prisma.taiKhoan.create({
-    data: {
-      email: 'vy.tran.fullstack@gmail.com',
-      tenNguoiDung: 'Trần Thảo Vy',
-      matKhau: hashedPassword,
-      sdt: '0983300403',
-      vaiTro: 'UNGVIEN',
-      trangThai: 'HOATDONG',
-    },
-  });
-
-  const tkUVBao = await prisma.taiKhoan.create({
-    data: {
-      email: 'bao.le.qa@gmail.com',
-      tenNguoiDung: 'Lê Quốc Bảo',
-      matKhau: hashedPassword,
-      sdt: '0984400504',
-      vaiTro: 'UNGVIEN',
-      trangThai: 'HOATDONG',
-    },
-  });
-
-  const tkUVKiet = await prisma.taiKhoan.create({
-    data: {
-      email: 'kiet.dang.devops@gmail.com',
-      tenNguoiDung: 'Đặng Tuấn Kiệt',
-      matKhau: hashedPassword,
-      sdt: '0985500605',
-      vaiTro: 'UNGVIEN',
-      trangThai: 'HOATDONG',
-    },
-  });
-
-  // 1. Ứng viên Frontend Developer (React/Next.js - 3 năm exp)
-  const uvQuan = await prisma.ungVien.create({
-    data: {
-      maTaiKhoan: tkUVQuan.maTaiKhoan,
-      tenUngVien: 'Nguyễn Minh Quân',
-      ngaySinh: new Date('1999-05-14'),
-      gioiTinh: 'Nam',
-      soNamKinhNghiem: 3,
-      chuyenMon: 'Frontend Developer (ReactJS / Next.js)',
-      diaChi: 'Quận Bình Thạnh, TP.HCM',
-      trangThaiPortfolio: 'Public',
-      cvUrl:
-        'https://res.cloudinary.com/demo/raw/upload/v1/cv/nguyen-minh-quan-fe.pdf',
-      loaiCvMacDinh: 'ONLINE',
-      gioiThieuBanThan:
-        '<p>Kỹ sư Frontend với <strong>3 năm kinh nghiệm</strong> xây dựng Web Application hiệu năng cao bằng ReactJS, Next.js và TypeScript. Thế mạnh về tối ưu Core Web Vitals, thiết kế UI với Tailwind CSS và tích hợp TanStack React Query.</p>',
-      danhSachFileCv: {
-        create: [
-          {
-            tenFile: 'NguyenMinhQuan_Frontend_React_NextJS.pdf',
-            fileUrl:
-              'https://res.cloudinary.com/demo/raw/upload/v1/cv/nguyen-minh-quan-fe.pdf',
-          },
-        ],
-      },
-      kinhNghiems: {
-        create: [
-          {
-            tenCongTy: 'Tiki Corporation',
-            viTri: 'Frontend Engineer (React / Next.js)',
-            ngayBatDau: new Date('2023-06-01'),
-            ngayKetThuc: null,
-            moTaChiTiet:
-              '<ul><li>Phát triển trang chiến dịch Flash Sale và Seller Dashboard bằng Next.js 14 và TypeScript phục vụ 500K+ lượt truy cập/ngày.</li><li>Giảm 35% thời gian LCP thông qua SSR streaming, code-splitting và tối ưu hình ảnh.</li></ul>',
-          },
-          {
-            tenCongTy: 'KMS Technology Vietnam',
-            viTri: 'Junior Frontend Developer',
-            ngayBatDau: new Date('2021-08-01'),
-            ngayKetThuc: new Date('2023-05-31'),
-            moTaChiTiet:
-              '<ul><li>Xây dựng thư viện UI Component dùng chung với ReactJS, TypeScript và Tailwind CSS cho khách hàng Healthcare tại Mỹ.</li><li>Viết Unit Test đạt coverage 85% với Jest & React Testing Library.</li></ul>',
-          },
-        ],
-      },
-      hocVans: {
-        create: [
-          {
-            tenTruong: 'Đại học Bách Khoa TP.HCM (HCMUT)',
-            nganhHoc: 'Khoa học Máy tính',
-            ngayBatDau: new Date('2017-09-01'),
-            ngayTotNghiep: new Date('2021-06-30'),
-            gpa: '3.55/4.0',
-          },
-        ],
-      },
-      chungChis: {
-        create: [
-          {
-            tenChungChi: 'Meta Front-End Developer Professional Certificate',
-            toChucCap: 'Coursera / Meta',
-            ngayCap: new Date('2023-09-10'),
-            ngayHetHan: null,
-          },
-          {
-            tenChungChi: 'TOEIC 820 (Listening & Reading)',
-            toChucCap: 'IIG Vietnam',
-            ngayCap: new Date('2022-11-15'),
-            ngayHetHan: new Date('2024-11-15'),
-          },
-        ],
-      },
-      ngoaiNgus: {
-        create: [{ tenNgoaiNgu: 'Tiếng Anh', trinhDo: 'TOEIC 820' }],
-      },
-      portfolios: {
-        create: [
-          {
-            tieuDe: 'E-Commerce Storefront Next.js 15 + Tailwind CSS',
-            moTa: 'Nền tảng thương mại điện tử tối ưu SEO với Server Actions, Redis cache và cổng thanh toán giả lập VNPay.',
-            projectUrl: 'https://github.com/minhquan-dev/nextjs-ecommerce-pro',
-          },
-        ],
-      },
-      kyNangs: {
-        create: [
-          { maKyNang: getSkillId('ReactJS'), mucDo: 'Chuyên gia' },
-          { maKyNang: getSkillId('Next.js'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('TypeScript'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('Tailwind CSS'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('Git'), mucDo: 'Giỏi' },
-        ],
-      },
-    },
-  });
-
-  // 2. Ứng viên Backend Developer (Java/Spring Boot - 4 năm exp)
-  const uvNam = await prisma.ungVien.create({
-    data: {
-      maTaiKhoan: tkUVNam.maTaiKhoan,
-      tenUngVien: 'Phạm Hoàng Nam',
-      ngaySinh: new Date('1997-09-20'),
-      gioiTinh: 'Nam',
-      soNamKinhNghiem: 4,
-      chuyenMon: 'Senior Backend Developer (Java / Spring Boot)',
-      diaChi: 'Quận Cầu Giấy, Hà Nội',
-      trangThaiPortfolio: 'Public',
-      cvUrl:
-        'https://res.cloudinary.com/demo/raw/upload/v1/cv/pham-hoang-nam-java.pdf',
-      loaiCvMacDinh: 'ONLINE',
-      gioiThieuBanThan:
-        '<p>Kỹ sư Backend chuyên sâu hệ sinh thái <strong>Java & Spring Boot</strong> với 4 năm kinh nghiệm xây dựng kiến trúc Microservices trong lĩnh vực FinTech và Ngân hàng số.</p>',
-      danhSachFileCv: {
-        create: [
-          {
-            tenFile: 'PhamHoangNam_Senior_Java_SpringBoot.pdf',
-            fileUrl:
-              'https://res.cloudinary.com/demo/raw/upload/v1/cv/pham-hoang-nam-java.pdf',
-          },
-        ],
-      },
-      kinhNghiems: {
-        create: [
-          {
-            tenCongTy: 'Techcombank Digital Factory',
-            viTri: 'Senior Java Backend Engineer',
-            ngayBatDau: new Date('2022-08-01'),
-            ngayKetThuc: null,
-            moTaChiTiet:
-              '<ul><li>Phát triển dịch vụ chuyển khoản nhanh NAPAS 24/7 bằng Java 17, Spring Boot và PostgreSQL.</li><li>Áp dụng Redis distributed lock xử lý đồng bộ 5.000 giao dịch/giây không xảy ra race condition.</li></ul>',
-          },
-          {
-            tenCongTy: 'VNPT IT',
-            viTri: 'Java Software Engineer',
-            ngayBatDau: new Date('2020-07-01'),
-            ngayKetThuc: new Date('2022-07-31'),
-            moTaChiTiet:
-              '<ul><li>Xây dựng API cổng dịch vụ công quốc gia và tích hợp chữ ký số.</li><li>Đóng gói ứng dụng với Docker và thiết lập CI/CD GitLab Runner.</li></ul>',
-          },
-        ],
-      },
-      hocVans: {
-        create: [
-          {
-            tenTruong: 'Đại học Bách Khoa Hà Nội (HUST)',
-            nganhHoc: 'Kỹ thuật Phần mềm',
-            ngayBatDau: new Date('2015-09-01'),
-            ngayTotNghiep: new Date('2020-06-15'),
-            gpa: '3.48/4.0',
-          },
-        ],
-      },
-      chungChis: {
-        create: [
-          {
-            tenChungChi: 'Oracle Certified Professional: Java SE 17 Developer',
-            toChucCap: 'Oracle',
-            ngayCap: new Date('2023-03-20'),
-            ngayHetHan: null,
-          },
-          {
-            tenChungChi: 'AWS Certified Developer - Associate',
-            toChucCap: 'Amazon Web Services',
-            ngayCap: new Date('2024-02-10'),
-            ngayHetHan: new Date('2027-02-10'),
-          },
-        ],
-      },
-      ngoaiNgus: {
-        create: [{ tenNgoaiNgu: 'Tiếng Anh', trinhDo: 'IELTS 7.0' }],
-      },
-      portfolios: {
-        create: [
-          {
-            tieuDe: 'Microservices Core Ledger Engine (Spring Cloud)',
-            moTa: 'Kiến trúc Microservices mô phỏng sổ cái giao dịch tài chính sử dụng Spring Boot, Kafka, PostgreSQL và Docker.',
-            projectUrl:
-              'https://github.com/hoangnam-java/core-ledger-microservices',
-          },
-        ],
-      },
-      kyNangs: {
-        create: [
-          { maKyNang: getSkillId('Java'), mucDo: 'Chuyên gia' },
-          { maKyNang: getSkillId('Spring Boot'), mucDo: 'Chuyên gia' },
-          { maKyNang: getSkillId('PostgreSQL'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('Redis'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('Docker'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('AWS'), mucDo: 'Khá' },
-        ],
-      },
-    },
-  });
-
-  // 3. Ứng viên Fullstack Engineer (NestJS/React - 2 năm exp)
-  const uvVy = await prisma.ungVien.create({
-    data: {
-      maTaiKhoan: tkUVVy.maTaiKhoan,
-      tenUngVien: 'Trần Thảo Vy',
-      ngaySinh: new Date('2000-11-08'),
-      gioiTinh: 'Nữ',
-      soNamKinhNghiem: 2,
-      chuyenMon: 'Fullstack Engineer (NestJS / ReactJS)',
-      diaChi: 'Quận 3, TP.HCM',
-      trangThaiPortfolio: 'Public',
-      cvUrl:
-        'https://res.cloudinary.com/demo/raw/upload/v1/cv/tran-thao-vy-fullstack.pdf',
-      loaiCvMacDinh: 'ONLINE',
-      gioiThieuBanThan:
-        '<p>Fullstack Developer với <strong>2 năm kinh nghiệm</strong> làm chủ toàn bộ vòng đời sản phẩm từ NestJS/PostgreSQL phía Backend đến ReactJS/Next.js phía Frontend.</p>',
-      danhSachFileCv: {
-        create: [
-          {
-            tenFile: 'TranThaoVy_Fullstack_NestJS_React.pdf',
-            fileUrl:
-              'https://res.cloudinary.com/demo/raw/upload/v1/cv/tran-thao-vy-fullstack.pdf',
-          },
-        ],
-      },
-      kinhNghiems: {
-        create: [
-          {
-            tenCongTy: 'Base.vn',
-            viTri: 'Fullstack Software Engineer',
-            ngayBatDau: new Date('2023-09-01'),
-            ngayKetThuc: null,
-            moTaChiTiet:
-              '<ul><li>Phát triển hệ thống HRM SaaS bằng NestJS, PostgreSQL và ReactJS TypeScript phục vụ hơn 3.000 doanh nghiệp.</li><li>Thiết kế cơ chế RBAC phân quyền chi tiết và tối ưu tốc độ xuất báo cáo Excel 50.000 dòng dưới 3 giây.</li></ul>',
-          },
-          {
-            tenCongTy: 'FPT Software',
-            viTri: 'Junior Fullstack Developer',
-            ngayBatDau: new Date('2022-06-01'),
-            ngayKetThuc: new Date('2023-08-31'),
-            moTaChiTiet:
-              '<ul><li>Tham gia phát triển ứng dụng quản lý đào tạo nội bộ bằng Node.js, MongoDB và ReactJS.</li><li>Triển khai ứng dụng qua Docker Compose và GitHub Actions.</li></ul>',
-          },
-        ],
-      },
-      hocVans: {
-        create: [
-          {
-            tenTruong: 'Đại học FPT TP.HCM',
-            nganhHoc: 'Kỹ thuật Phần mềm',
-            ngayBatDau: new Date('2018-09-01'),
-            ngayTotNghiep: new Date('2022-05-30'),
-            gpa: '3.62/4.0',
-          },
-        ],
-      },
-      chungChis: {
-        create: [
-          {
-            tenChungChi: 'AWS Certified Cloud Practitioner',
-            toChucCap: 'Amazon Web Services',
-            ngayCap: new Date('2024-04-15'),
-            ngayHetHan: new Date('2027-04-15'),
-          },
-          {
-            tenChungChi: 'TOEIC 865',
-            toChucCap: 'IIG Vietnam',
-            ngayCap: new Date('2023-07-20'),
-            ngayHetHan: new Date('2025-07-20'),
-          },
-        ],
-      },
-      ngoaiNgus: {
-        create: [{ tenNgoaiNgu: 'Tiếng Anh', trinhDo: 'TOEIC 865' }],
-      },
-      portfolios: {
-        create: [
-          {
-            tieuDe: 'TaskFlow SaaS Workspace (NestJS + Next.js + Redis)',
-            moTa: 'Ứng dụng quản lý công việc nhóm thời gian thực với WebSocket, Drag-and-drop Kanban và xác thực JWT Cookie.',
-            projectUrl: 'https://github.com/thaovy-tech/taskflow-saas',
-          },
-        ],
-      },
-      kyNangs: {
-        create: [
-          { maKyNang: getSkillId('NestJS'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('ReactJS'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('TypeScript'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('PostgreSQL'), mucDo: 'Khá' },
-          { maKyNang: getSkillId('Redis'), mucDo: 'Khá' },
-          { maKyNang: getSkillId('Docker'), mucDo: 'Khá' },
-        ],
-      },
-    },
-  });
-
-  // 4. Ứng viên Fresher / Intern Tester (ĐH Duy Tân)
-  const uvBao = await prisma.ungVien.create({
-    data: {
-      maTaiKhoan: tkUVBao.maTaiKhoan,
-      tenUngVien: 'Lê Quốc Bảo',
-      ngaySinh: new Date('2003-02-19'),
-      gioiTinh: 'Nam',
-      soNamKinhNghiem: 1,
-      chuyenMon: 'Fresher / Intern QA Tester (Manual & Automation)',
-      diaChi: 'Quận Hải Châu, Đà Nẵng',
-      trangThaiPortfolio: 'Public',
-      cvUrl:
-        'https://res.cloudinary.com/demo/raw/upload/v1/cv/le-quoc-bao-tester.pdf',
-      loaiCvMacDinh: 'ONLINE',
-      gioiThieuBanThan:
-        '<p>Sinh viên tốt nghiệp loại Giỏi ngành Kỹ thuật Phần mềm với nền tảng vững về kiểm thử phần mềm Manual, API Testing (Postman) và đang mở rộng sang Automation Test với Playwright/TypeScript.</p>',
-      danhSachFileCv: {
-        create: [
-          {
-            tenFile: 'LeQuocBao_QA_Tester_CV.pdf',
-            fileUrl:
-              'https://res.cloudinary.com/demo/raw/upload/v1/cv/le-quoc-bao-tester.pdf',
-          },
-        ],
-      },
-      kinhNghiems: {
-        create: [
-          {
-            tenCongTy: 'Enclave Đà Nẵng',
-            viTri: 'QA Tester Intern',
-            ngayBatDau: new Date('2024-06-01'),
-            ngayKetThuc: new Date('2024-11-30'),
-            moTaChiTiet:
-              '<ul><li>Viết hơn 250 Test Case cho dự án Web E-learning và thực hiện Regression Test qua mỗi Sprint.</li><li>Kiểm thử API bằng Postman và truy vấn kiểm tra dữ liệu trực tiếp trên MySQL.</li></ul>',
-          },
-          {
-            tenCongTy: 'Dự án Nghiên cứu Khoa học - ĐH Duy Tân',
-            viTri: 'QA & Automation Member',
-            ngayBatDau: new Date('2023-10-01'),
-            ngayKetThuc: new Date('2024-05-15'),
-            moTaChiTiet:
-              '<ul><li>Xây dựng bộ kịch bản kiểm thử giao diện tự động cho hệ thống đăng ký tín chỉ bằng Playwright.</li><li>Báo cáo và phân loại hơn 60 lỗi giao diện và logic trước khi nghiệm thu.</li></ul>',
-          },
-        ],
-      },
-      hocVans: {
-        create: [
-          {
-            tenTruong: 'Đại học Duy Tân Đà Nẵng',
-            nganhHoc: 'Kỹ thuật Phần mềm (CMU)',
-            ngayBatDau: new Date('2021-09-01'),
-            ngayTotNghiep: new Date('2025-05-30'),
-            gpa: '3.71/4.0',
-          },
-        ],
-      },
-      chungChis: {
-        create: [
-          {
-            tenChungChi: 'ISTQB Certified Tester Foundation Level (CTFL)',
-            toChucCap: 'ISTQB / VTB',
-            ngayCap: new Date('2024-09-12'),
-            ngayHetHan: null,
-          },
-          {
-            tenChungChi: 'TOEIC 730',
-            toChucCap: 'IIG Vietnam',
-            ngayCap: new Date('2024-01-18'),
-            ngayHetHan: new Date('2026-01-18'),
-          },
-        ],
-      },
-      ngoaiNgus: {
-        create: [{ tenNgoaiNgu: 'Tiếng Anh', trinhDo: 'TOEIC 730' }],
-      },
-      portfolios: {
-        create: [
-          {
-            tieuDe: 'Playwright E2E Automation Suite cho Website Tuyển dụng',
-            moTa: 'Bộ script kiểm thử tự động các luồng Đăng nhập, Tìm kiếm việc làm và Nộp đơn CV.',
-            projectUrl:
-              'https://github.com/quocbao-qa/playwright-jobportal-tests',
-          },
-        ],
-      },
-      kyNangs: {
-        create: [
-          { maKyNang: getSkillId('Manual Testing'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('Automation Test'), mucDo: 'Khá' },
-          { maKyNang: getSkillId('Agile/Scrum'), mucDo: 'Khá' },
-          { maKyNang: getSkillId('MySQL'), mucDo: 'Khá' },
-          { maKyNang: getSkillId('Git'), mucDo: 'Khá' },
-        ],
-      },
-    },
-  });
-
-  // 5. Ứng viên DevOps & Cloud Engineer (5 năm exp)
-  const uvKiet = await prisma.ungVien.create({
-    data: {
-      maTaiKhoan: tkUVKiet.maTaiKhoan,
-      tenUngVien: 'Đặng Tuấn Kiệt',
-      ngaySinh: new Date('1996-07-03'),
-      gioiTinh: 'Nam',
-      soNamKinhNghiem: 5,
-      chuyenMon: 'Senior DevOps & Cloud Engineer (AWS / Kubernetes)',
-      diaChi: 'Quận Đống Đa, Hà Nội',
-      trangThaiPortfolio: 'Public',
-      cvUrl:
-        'https://res.cloudinary.com/demo/raw/upload/v1/cv/dang-tuan-kiet-devops.pdf',
-      loaiCvMacDinh: 'ONLINE',
-      gioiThieuBanThan:
-        '<p>Kỹ sư DevOps / SRE với <strong>5 năm kinh nghiệm</strong> vận hành hạ tầng Cloud-Native trên AWS & GCP, tự động hóa CI/CD và tối ưu độ ổn định cho các hệ thống FinTech.</p>',
-      danhSachFileCv: {
-        create: [
-          {
-            tenFile: 'DangTuanKiet_Senior_DevOps_AWS_K8s.pdf',
-            fileUrl:
-              'https://res.cloudinary.com/demo/raw/upload/v1/cv/dang-tuan-kiet-devops.pdf',
-          },
-        ],
-      },
-      kinhNghiems: {
-        create: [
-          {
-            tenCongTy: 'OneMount Group',
-            viTri: 'Senior DevOps / SRE Engineer',
-            ngayBatDau: new Date('2022-03-01'),
-            ngayKetThuc: null,
-            moTaChiTiet:
-              '<ul><li>Quản trị cụm Kubernetes EKS với hơn 180 nodes phục vụ hệ sinh thái VinID & OneShop.</li><li>Thiết lập GitOps với ArgoCD và tối ưu hóa chi phí AWS Spot Instance giảm 28% hóa đơn Cloud hàng tháng.</li></ul>',
-          },
-          {
-            tenCongTy: 'VCCorp',
-            viTri: 'System & DevOps Engineer',
-            ngayBatDau: new Date('2019-08-01'),
-            ngayKetThuc: new Date('2022-02-28'),
-            moTaChiTiet:
-              '<ul><li>Triển khai pipeline CI/CD trên GitLab CI cho hơn 40 microservices.</li><li>Xây dựng hệ thống giám sát Prometheus, Grafana và ELK Stack.</li></ul>',
-          },
-        ],
-      },
-      hocVans: {
-        create: [
-          {
-            tenTruong: 'Đại học Công nghệ - ĐHQGHN (UET)',
-            nganhHoc: 'Mạng máy tính & Truyền thông',
-            ngayBatDau: new Date('2014-09-01'),
-            ngayTotNghiep: new Date('2019-06-20'),
-            gpa: '3.38/4.0',
-          },
-        ],
-      },
-      chungChis: {
-        create: [
-          {
-            tenChungChi: 'CKA: Certified Kubernetes Administrator',
-            toChucCap: 'Cloud Native Computing Foundation (CNCF)',
-            ngayCap: new Date('2023-11-10'),
-            ngayHetHan: new Date('2026-11-10'),
-          },
-          {
-            tenChungChi: 'AWS Certified Solutions Architect - Associate',
-            toChucCap: 'Amazon Web Services',
-            ngayCap: new Date('2023-04-05'),
-            ngayHetHan: new Date('2026-04-05'),
-          },
-        ],
-      },
-      ngoaiNgus: {
-        create: [{ tenNgoaiNgu: 'Tiếng Anh', trinhDo: 'TOEIC 800' }],
-      },
-      portfolios: {
-        create: [
-          {
-            tieuDe: 'Terraform AWS EKS Production Blueprint',
-            moTa: 'Mẫu Infrastructure as Code triển khai cụm EKS Multi-AZ, VPC chuẩn bảo mật và ArgoCD tự động.',
-            projectUrl:
-              'https://github.com/tuankiet-sre/aws-eks-terraform-blueprint',
-          },
-        ],
-      },
-      kyNangs: {
-        create: [
-          { maKyNang: getSkillId('AWS'), mucDo: 'Chuyên gia' },
-          { maKyNang: getSkillId('Kubernetes'), mucDo: 'Chuyên gia' },
-          { maKyNang: getSkillId('Docker'), mucDo: 'Chuyên gia' },
-          { maKyNang: getSkillId('CI/CD'), mucDo: 'Giỏi' },
-          { maKyNang: getSkillId('Python'), mucDo: 'Khá' },
-          { maKyNang: getSkillId('Git'), mucDo: 'Giỏi' },
-        ],
-      },
-    },
-  });
-
-  // =====================================================================
-  // F. MÔ PHỎNG NỘP ĐƠN & PHỎNG VẤN (DONXINVIEC & LICHPHONGVAN - 10 Đơn)
+  // G. ĐƠN ỨNG TUYỂN + LỊCH PHỎNG VẤN GOOGLE MEET
   // =====================================================================
   console.log('📝 Đang tạo 10 Đơn ứng tuyển & Lịch phỏng vấn Google Meet...');
 
-  // 1. [MoMo - HR Cường] Ứng viên Quân -> Senior Frontend Engineer (PHONG_VAN + Lịch Meet)
   const donMomo1 = await prisma.donXinViec.create({
     data: {
       maCongViec: jobMomoFrontend.maCongViec,
-      maUngVien: uvQuan.maUngVien,
+      maUngVien: candQuan.uv.maUngVien,
+      maFileCv: candQuan.fileCv.maFileCv,
       trangThai: 'PHONG_VAN',
-      ngayNop: daysAgo(3),
-      fileCvUrl: uvQuan.cvUrl,
+      ngayNop: daysAgo(2),
+      fileCvUrl: candQuan.uv.cvUrl,
       chiTiet:
         '<p>Kính gửi anh Lê Hùng Cường, em có 3 năm kinh nghiệm ReactJS/Next.js và tối ưu Web Performance tại Tiki, rất mong được đồng hành cùng đội ngũ Super App MoMo.</p>',
       aiMatchScore: 91,
-      aiAnalyzedAt: daysAgo(2),
+      aiAnalyzedAt: daysAgo(1),
       aiAnalysisJson: buildAiAnalysisJson({
         matchScore: 91,
         strengths: [
@@ -1579,576 +1564,209 @@ async function main(): Promise<void> {
           'Có 3 năm kinh nghiệm làm sản phẩm chịu tải lớn (500K+ lượt truy cập/ngày tại Tiki).',
           'Chủ động tối ưu LCP giảm 35% và thành thạo TanStack Query.',
         ],
-        weaknesses: [
-          'Chưa thể hiện rõ kinh nghiệm xây dựng Mini App trên nền tảng Mobile.',
-        ],
-        summary:
-          'Ứng viên rất sáng giá cho vị trí Senior Frontend Engineer tại MoMo, đáp ứng vượt trội về kỹ năng React/Next.js và tư duy tối ưu hiệu năng.',
-        breakdown: {
-          skillsScore: 95,
-          experienceScore: 90,
-          educationScore: 88,
-          domainScore: 89,
-        },
+        weaknesses: ['Chưa thể hiện rõ kinh nghiệm xây dựng Mini App trên nền tảng Mobile.'],
+        summary: 'Ứng viên rất sáng giá cho vị trí Senior Frontend Engineer tại MoMo.',
+        breakdown: { skillsScore: 95, experienceScore: 90, educationScore: 88, domainScore: 89 },
       }),
     },
   });
 
-  const interviewDate1 = new Date(now);
-  interviewDate1.setDate(interviewDate1.getDate() + 2);
-  interviewDate1.setHours(14, 0, 0, 0);
-
   await prisma.lichPhongVan.create({
     data: {
       maDon: donMomo1.maDon,
-      thoiGian: interviewDate1,
+      thoiGian: daysAhead(2),
       linkMeeting: 'https://meet.google.com/momo-fe-quan-2026',
       trangThaiLich: 'Đã lên lịch',
     },
   });
 
-  // 2. [MoMo - HR Cường] Ứng viên Vy -> Middle Fullstack Engineer (DANG_XEM_XET)
-  await prisma.donXinViec.create({
+  const donFPTJava = await prisma.donXinViec.create({
     data: {
-      maCongViec: jobMomoFullstack.maCongViec,
-      maUngVien: uvVy.maUngVien,
-      trangThai: 'DANG_XEM_XET',
+      maCongViec: jobFPTJava.maCongViec,
+      maUngVien: candNam.uv.maUngVien,
+      maFileCv: candNam.fileCv.maFileCv,
+      trangThai: 'PHONG_VAN',
       ngayNop: daysAgo(2),
-      fileCvUrl: uvVy.cvUrl,
+      fileCvUrl: candNam.uv.cvUrl,
       chiTiet:
-        '<p>Chào anh Cường, em hiện đang làm Fullstack với NestJS, PostgreSQL và ReactJS tại Base.vn. Em xin gửi CV ứng tuyển vị trí Middle Fullstack Engineer tại MoMo ạ.</p>',
-      aiMatchScore: 88,
-      aiAnalyzedAt: daysAgo(1),
-      aiAnalysisJson: buildAiAnalysisJson({
-        matchScore: 88,
-        strengths: [
-          'Đúng chính xác 2 năm kinh nghiệm với NestJS, ReactJS, TypeScript và PostgreSQL.',
-          'Đã triển khai hệ thống SaaS cho hơn 3.000 doanh nghiệp, phù hợp với Merchant Portal.',
-          'Tốt nghiệp ĐH FPT GPA 3.62/4.0 cùng TOEIC 865.',
-        ],
-        weaknesses: [
-          'Cần kiểm tra thêm mức độ chuyên sâu về xử lý Caching Redis phân tán.',
-        ],
-        summary:
-          'Hồ sơ phù hợp cao (88/100) với vị trí Middle Fullstack Engineer tại MoMo, sẵn sàng mời phỏng vấn kỹ thuật.',
-        breakdown: {
-          skillsScore: 92,
-          experienceScore: 86,
-          educationScore: 90,
-          domainScore: 84,
-        },
-      }),
-    },
-  });
-
-  // 3. [MoMo - HR Cường] Ứng viên Kiệt -> Lead Cloud & DevOps Engineer (DANG_XEM_XET)
-  await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobMomoDevOps.maCongViec,
-      maUngVien: uvKiet.maUngVien,
-      trangThai: 'DANG_XEM_XET',
-      ngayNop: daysAgo(1),
-      fileCvUrl: uvKiet.cvUrl,
-      chiTiet:
-        '<p>Xin chào bộ phận Tuyển dụng MoMo, với 5 năm kinh nghiệm vận hành Kubernetes EKS và tối ưu chi phí AWS cho hệ thống FinTech/E-commerce, tôi mong muốn ứng tuyển vị trí Lead Cloud & DevOps Engineer.</p>',
+        '<p>Kính gửi team FPT Software, tôi có 5 năm kinh nghiệm làm Core Banking với Java Spring Boot và PostgreSQL.</p>',
       aiMatchScore: 94,
       aiAnalyzedAt: daysAgo(1),
       aiAnalysisJson: buildAiAnalysisJson({
         matchScore: 94,
         strengths: [
-          'Đủ 5 năm kinh nghiệm SRE/DevOps đúng cấp bậc Lead, quản trị cụm K8s 180+ nodes.',
-          'Sở hữu đồng thời hai chứng chỉ uy tín: CKA và AWS Solutions Architect.',
-          'Kinh nghiệm thực tế giảm 28% chi phí Cloud trên AWS.',
+          '5 năm kinh nghiệm làm Java Spring Boot trong lĩnh vực Core Banking.',
+          'Thành thạo PostgreSQL, Docker và AWS.',
         ],
-        weaknesses: [
-          'Vị trí đặt tại văn phòng Hà Nội, cần trao đổi xác nhận lịch làm việc trực tiếp.',
-        ],
-        summary:
-          'Ứng viên xuất sắc cho vị trí Lead Cloud & DevOps Engineer với đầy đủ chứng chỉ và kinh nghiệm thực chiến quy mô lớn.',
-        breakdown: {
-          skillsScore: 96,
-          experienceScore: 95,
-          educationScore: 90,
-          domainScore: 92,
-        },
+        weaknesses: ['Cần trao đổi thêm về mức độ giao tiếp tiếng Nhật nếu onsite.'],
+        summary: 'Ứng viên phù hợp xuất sắc cho dự án Global Banking.',
+        breakdown: { skillsScore: 96, experienceScore: 95, educationScore: 90, domainScore: 93 },
       }),
     },
   });
-
-  // 4. [MoMo - HR Cường] Ứng viên Nam -> Middle Fullstack Engineer (CHO_DUYET)
-  await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobMomoFullstack.maCongViec,
-      maUngVien: uvNam.maUngVien,
-      trangThai: 'CHO_DUYET',
-      ngayNop: daysAgo(0),
-      fileCvUrl: uvNam.cvUrl,
-      chiTiet:
-        '<p>Chào anh Cường, tôi có 4 năm kinh nghiệm Backend FinTech tại Techcombank và muốn mở rộng sang vai trò Fullstack tại MoMo.</p>',
-      aiMatchScore: 76,
-      aiAnalyzedAt: now,
-      aiAnalysisJson: buildAiAnalysisJson({
-        matchScore: 76,
-        strengths: [
-          'Nền tảng FinTech, Microservices, PostgreSQL và Redis cực kỳ vững chắc (4 năm).',
-          'Quen thuộc với các bài toán giao dịch thanh toán độ tin cậy cao.',
-        ],
-        weaknesses: [
-          'Chuyên môn chính là Java Spring Boot, chưa có dự án thực tế với NestJS và ReactJS.',
-        ],
-        summary:
-          'Ứng viên mạnh về nghiệp vụ FinTech và Backend nhưng cần đánh giá khả năng chuyển đổi sang stack Node.js/ReactJS.',
-        breakdown: {
-          skillsScore: 68,
-          experienceScore: 88,
-          educationScore: 85,
-          domainScore: 90,
-        },
-      }),
-    },
-  });
-
-  // 5. [FPT Software] Ứng viên Nam -> Senior Java Backend (PHONG_VAN + Lịch Meet)
-  const donFPTJava = await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobFPTJava.maCongViec,
-      maUngVien: uvNam.maUngVien,
-      trangThai: 'PHONG_VAN',
-      ngayNop: daysAgo(4),
-      fileCvUrl: uvNam.cvUrl,
-      chiTiet:
-        '<p>Kính gửi team tuyển dụng FPT Software, tôi gửi hồ sơ ứng tuyển vị trí Senior Java Backend Engineer cho dự án Global Banking.</p>',
-      aiMatchScore: 95,
-      aiAnalyzedAt: daysAgo(3),
-      aiAnalysisJson: buildAiAnalysisJson({
-        matchScore: 95,
-        strengths: [
-          '4 năm kinh nghiệm Java/Spring Boot đúng mảng Core Banking tại Techcombank.',
-          'Có chứng chỉ Oracle Java SE 17 và AWS Developer.',
-        ],
-        weaknesses: ['Không có điểm yếu đáng kể so với yêu cầu JD.'],
-        summary:
-          'Ứng viên phù hợp gần như tuyệt đối với vị trí Senior Java Banking.',
-        breakdown: {
-          skillsScore: 96,
-          experienceScore: 95,
-          educationScore: 92,
-          domainScore: 96,
-        },
-      }),
-    },
-  });
-
-  const interviewDate2 = new Date(now);
-  interviewDate2.setDate(interviewDate2.getDate() + 3);
-  interviewDate2.setHours(9, 30, 0, 0);
 
   await prisma.lichPhongVan.create({
     data: {
       maDon: donFPTJava.maDon,
-      thoiGian: interviewDate2,
+      thoiGian: daysAhead(3),
       linkMeeting: 'https://meet.google.com/fpt-java-nam-2026',
       trangThaiLich: 'Đã lên lịch',
     },
   });
 
-  // 6. [FPT Software] Ứng viên Bảo -> Fresher/Junior QA Tester (PHONG_VAN + Lịch Meet)
   const donFPTTester = await prisma.donXinViec.create({
     data: {
       maCongViec: jobFPTTester.maCongViec,
-      maUngVien: uvBao.maUngVien,
+      maUngVien: candBao.uv.maUngVien,
+      maFileCv: candBao.fileCv.maFileCv,
       trangThai: 'PHONG_VAN',
-      ngayNop: daysAgo(3),
-      fileCvUrl: uvBao.cvUrl,
+      ngayNop: daysAgo(2),
+      fileCvUrl: candBao.uv.cvUrl,
       chiTiet:
-        '<p>Chào anh/chị HR FPT Đà Nẵng, em đã có chứng chỉ ISTQB CTFL và kinh nghiệm thực tập QA 6 tháng tại Enclave, rất mong được tham gia team QA của FPT Software.</p>',
+        '<p>Chào anh/chị HR FPT Đà Nẵng, em đã có chứng chỉ ISTQB CTFL và kinh nghiệm QA tại Enclave.</p>',
       aiMatchScore: 90,
-      aiAnalyzedAt: daysAgo(2),
+      aiAnalyzedAt: daysAgo(1),
       aiAnalysisJson: buildAiAnalysisJson({
         matchScore: 90,
         strengths: [
-          'Sở hữu chứng chỉ ISTQB Foundation và GPA 3.71/4.0 tại ĐH Duy Tân Đà Nẵng.',
-          'Đã có kinh nghiệm viết 250+ Test Case và Automation Test với Playwright.',
+          'Sở hữu chứng chỉ ISTQB Foundation và GPA 3.71/4.0.',
+          'Có kinh nghiệm viết 250+ Test Case và Playwright Automation.',
         ],
-        weaknesses: ['Kinh nghiệm dự án Enterprise thực tế còn ở mức Fresher.'],
+        weaknesses: ['Kinh nghiệm dự án Enterprise còn ở mức Fresher.'],
         summary: 'Ứng viên Fresher QA cực kỳ tiềm năng tại khu vực Đà Nẵng.',
-        breakdown: {
-          skillsScore: 92,
-          experienceScore: 86,
-          educationScore: 94,
-          domainScore: 88,
-        },
+        breakdown: { skillsScore: 92, experienceScore: 86, educationScore: 94, domainScore: 88 },
       }),
     },
   });
 
-  const interviewDate3 = new Date(now);
-  interviewDate3.setDate(interviewDate3.getDate() + 4);
-  interviewDate3.setHours(15, 0, 0, 0);
-
   await prisma.lichPhongVan.create({
     data: {
       maDon: donFPTTester.maDon,
-      thoiGian: interviewDate3,
+      thoiGian: daysAhead(4),
       linkMeeting: 'https://meet.google.com/fpt-qa-bao-2026',
       trangThaiLich: 'Đã lên lịch',
     },
   });
 
-  // 7. [NAB] Ứng viên Vy -> Senior Fullstack React/Node/AWS (DUOC_NHAN)
-  await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobNABFullstack.maCongViec,
-      maUngVien: uvVy.maUngVien,
-      trangThai: 'DUOC_NHAN',
-      ngayNop: daysAgo(2),
-      fileCvUrl: uvVy.cvUrl,
-      chiTiet:
-        '<p>Dear NAB Talent Team, I am excited to apply for the Fullstack Software Engineer position with my experience in TypeScript, ReactJS, Node.js, and AWS.</p>',
-    },
-  });
-
-  // 8. [VNG] Ứng viên Bảo -> Junior Node.js Developer (BI_LOAI)
-  await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobVNGNode.maCongViec,
-      maUngVien: uvBao.maUngVien,
-      trangThai: 'BI_LOAI',
-      ngayNop: daysAgo(5),
-      fileCvUrl: uvBao.cvUrl,
-      chiTiet:
-        '<p>Em xin ứng tuyển thử sức ở vị trí Backend Node.js tại VNG Cloud ạ.</p>',
-    },
-  });
-
-  // 9. [Shopee] Ứng viên Quân -> Middle Frontend Engineer (DANG_XEM_XET)
-  await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobShopeeVue.maCongViec,
-      maUngVien: uvQuan.maUngVien,
-      trangThai: 'DANG_XEM_XET',
-      ngayNop: daysAgo(2),
-      fileCvUrl: uvQuan.cvUrl,
-      chiTiet:
-        '<p>Chào Shopee Careers, tôi có 3 năm kinh nghiệm Frontend E-commerce với ReactJS/TypeScript và sẵn sàng chuyển đổi nhanh sang Vue.js.</p>',
-    },
-  });
-
-  // 10. [Viettel Solutions] Ứng viên Kiệt -> Middle Java Spring Boot (BI_LOAI)
-  await prisma.donXinViec.create({
-    data: {
-      maCongViec: jobViettelJava.maCongViec,
-      maUngVien: uvKiet.maUngVien,
-      trangThai: 'BI_LOAI',
-      ngayNop: daysAgo(6),
-      fileCvUrl: uvKiet.cvUrl,
-      chiTiet:
-        '<p>Tôi ứng tuyển tham gia hạ tầng Smart City của Viettel Solutions.</p>',
-    },
-  });
-
-  // =====================================================================
-  // G. GÓI DỊCH VỤ QUẢNG CÁO (GOIQUANGCAO, MUAQUANGCAO & THANHTOAN)
-  // =====================================================================
-  console.log('💳 Đang tạo Gói quảng cáo 4 cấp & Giao dịch thanh toán...');
-
-  const pkgBasic = await prisma.goiQuangCao.create({
-    data: {
-      tieuDe: 'Gói Cơ Bản',
-      loaiQuangCao: 'BASIC',
-      gia: 500000,
-      thoiGianHieuLuc: 14,
-      soLuotDangTin: 1,
-      capDoUuTien: 1,
-      loaiHuyHieu: 'BASIC',
-      moTaNgan: 'Phù hợp nhu cầu tuyển dụng nhanh cho 1 vị trí IT cụ thể.',
-      quyenLoiJson: JSON.stringify([
-        '1 tin tuyển dụng hiển thị trên sàn',
-        'Thời gian hiển thị tin 14 ngày',
-        'Tiếp cận danh sách ứng viên nộp hồ sơ chuẩn ATS',
-        'Bộ lọc sàng lọc ứng viên cơ bản (kỹ năng, địa điểm)',
-        'Nhận thông báo Email ngay khi có ứng viên nộp đơn',
-      ]),
-      ngayTao: daysAgo(60),
-    },
-  });
-
-  const pkgStandard = await prisma.goiQuangCao.create({
-    data: {
-      tieuDe: 'Gói Tiêu Chuẩn',
-      loaiQuangCao: 'HOT',
-      gia: 1800000,
-      thoiGianHieuLuc: 30,
-      soLuotDangTin: 3,
-      capDoUuTien: 2,
-      loaiHuyHieu: 'HOT',
-      moTaNgan: 'Tối ưu chi phí tuyển dụng đa vị trí với huy hiệu nổi bật.',
-      quyenLoiJson: JSON.stringify([
-        '3 tin tuyển dụng hiển thị trên sàn',
-        'Thời gian hiển thị tin 30 ngày',
-        'Huy hiệu "HOT JOB" nổi bật trên trang tìm kiếm việc làm',
-        'Ưu tiên hiển thị trên các tin tuyển dụng thông thường',
-        'Đặt lịch phỏng vấn Google Meet trực tiếp trên nền tảng',
-      ]),
-      ngayTao: daysAgo(60),
-    },
-  });
-
-  const pkgVip = await prisma.goiQuangCao.create({
-    data: {
-      tieuDe: 'Gói VIP Đẩy Tin',
-      loaiQuangCao: 'SUPER_HOT',
-      gia: 3500000,
-      thoiGianHieuLuc: 45,
-      soLuotDangTin: 5,
-      capDoUuTien: 3,
-      loaiHuyHieu: 'SUPER_HOT',
-      moTaNgan: 'Thu hút ứng viên chất lượng cao nhờ AI Match & Auto Refresh.',
-      quyenLoiJson: JSON.stringify([
-        '5 tin tuyển dụng hiển thị trên sàn',
-        'Thời gian hiển thị tin 45 ngày',
-        'Huy hiệu "SUPER HOT" cùng nền thẻ việc làm nổi bật',
-        'Tự động làm mới (Auto Refresh) lên đầu trang mỗi thứ Hai',
-        'Xếp hạng CV bằng AI Match Score Ranking cho mọi hồ sơ',
-      ]),
-      ngayTao: daysAgo(60),
-    },
-  });
-
-  const pkgDiamond = await prisma.goiQuangCao.create({
-    data: {
-      tieuDe: 'Gói Diamond / Doanh nghiệp',
-      loaiQuangCao: 'DIAMOND',
-      gia: 8000000,
-      thoiGianHieuLuc: 60,
-      soLuotDangTin: 10,
-      capDoUuTien: 4,
-      loaiHuyHieu: 'DIAMOND',
-      moTaNgan: 'Giải pháp thương hiệu tuyển dụng toàn diện cấp doanh nghiệp.',
-      quyenLoiJson: JSON.stringify([
-        '10 tin tuyển dụng hiển thị trên sàn',
-        'Thời gian hiển thị tin 60 ngày',
-        'Banner "Nhà Tuyển Dụng Nổi Bật" ở đầu trang Tìm việc (/jobs)',
-        'Hiển thị Logo tại mục "Nhà tuyển dụng hàng đầu" Trang chủ',
-        'Không giới hạn tài khoản HR phụ trong cùng doanh nghiệp',
-      ]),
-      ngayTao: daysAgo(60),
-    },
-  });
-
-  const endIn14Days = daysAhead(30);
-  const endIn30Days = daysAhead(60);
-  const endIn45Days = daysAhead(90);
-  const endIn60Days = daysAhead(120);
-
-  // Giao dịch 1: FPT Software mua Gói Kim Cương / Doanh nghiệp
-  const buyFPT = await prisma.muaQuangCao.create({
-    data: {
-      tieuDe: 'Chiến dịch Tuyển dụng Quý II - FPT Software',
-      giaTaiThoiDiemMua: pkgDiamond.gia,
-      soLuotConLai: 7,
-      ngayBatDau: daysAgo(15),
-      ngayKetThuc: endIn60Days,
-      ngayMua: daysAgo(15),
-      trangThai: 'Đang chạy',
-      maNTD: hrFPT.maNTD,
-      maGoi: pkgDiamond.maGoi,
-    },
-  });
-
-  await prisma.thanhToan.create({
-    data: {
-      ngayThanhToan: daysAgo(15),
-      soTienThanhToan: pkgDiamond.gia,
-      phuongThucTT: 'VNPay QR Doanh nghiệp',
-      trangThaiTT: 'Thành công',
-      ghiChu: 'Thanh toán Gói Diamond / Doanh nghiệp - FPT Software',
-      maGiaoDichDoiTac: 'VNPAY_FPT_20260401',
-      maMua: buyFPT.maMua,
-    },
-  });
-
-  // Giao dịch 2: VNG Corporation mua Gói VIP Đẩy Tin
-  const buyVNG = await prisma.muaQuangCao.create({
-    data: {
-      tieuDe: 'Chiến dịch Đẩy Tin ZaloPay - VNG Corporation',
-      giaTaiThoiDiemMua: pkgVip.gia,
-      soLuotConLai: 2,
-      ngayBatDau: daysAgo(10),
-      ngayKetThuc: endIn45Days,
-      ngayMua: daysAgo(10),
-      trangThai: 'Đang chạy',
-      maNTD: hrVNG.maNTD,
-      maGoi: pkgVip.maGoi,
-    },
-  });
-
-  await prisma.thanhToan.create({
-    data: {
-      ngayThanhToan: daysAgo(10),
-      soTienThanhToan: pkgVip.gia,
-      phuongThucTT: 'Chuyển khoản VietQR',
-      trangThaiTT: 'Thành công',
-      ghiChu: 'Thanh toán Gói VIP Đẩy Tin - VNG Corporation',
-      maGiaoDichDoiTac: 'VNPAY_VNG_20260405',
-      maMua: buyVNG.maMua,
-    },
-  });
-
-  // Giao dịch 3: MoMo (HR Lê Hùng Cường) mua Gói Tiêu Chuẩn
-  const buyMomo = await prisma.muaQuangCao.create({
-    data: {
-      tieuDe: 'Chiến dịch MoMo Tech Hiring 2026',
-      giaTaiThoiDiemMua: pkgStandard.gia,
-      soLuotConLai: 2,
-      ngayBatDau: daysAgo(5),
-      ngayKetThuc: endIn30Days,
-      ngayMua: daysAgo(5),
-      trangThai: 'Đang chạy',
-      maNTD: hrMomoCuong.maNTD,
-      maGoi: pkgStandard.maGoi,
-    },
-  });
-
-  await prisma.thanhToan.create({
-    data: {
-      ngayThanhToan: daysAgo(5),
-      soTienThanhToan: pkgStandard.gia,
-      phuongThucTT: 'MoMo Business',
-      trangThaiTT: 'Thành công',
-      ghiChu: 'Thanh toán Gói Tiêu Chuẩn - MoMo',
-      maGiaoDichDoiTac: 'MOMO_BIZ_20260410',
-      maMua: buyMomo.maMua,
-    },
-  });
-
-  // Giao dịch 4: Shopee Vietnam mua Gói Cơ Bản
-  const buyShopee = await prisma.muaQuangCao.create({
-    data: {
-      tieuDe: 'Chiến dịch Tuyển Frontend Shopee',
-      giaTaiThoiDiemMua: pkgBasic.gia,
-      soLuotConLai: 0,
-      ngayBatDau: daysAgo(3),
-      ngayKetThuc: endIn14Days,
-      ngayMua: daysAgo(3),
-      trangThai: 'Đang chạy',
-      maNTD: hrShopee.maNTD,
-      maGoi: pkgBasic.maGoi,
-    },
-  });
-
-  await prisma.thanhToan.create({
-    data: {
-      ngayThanhToan: daysAgo(3),
-      soTienThanhToan: pkgBasic.gia,
-      phuongThucTT: 'VNPay QR',
-      trangThaiTT: 'Thành công',
-      ghiChu: 'Thanh toán Gói Cơ Bản - Shopee Vietnam',
-      maGiaoDichDoiTac: 'VNPAY_SHOPEE_20260412',
-      maMua: buyShopee.maMua,
-    },
+  await prisma.donXinViec.createMany({
+    data: [
+      {
+        maCongViec: jobMomoFullstack.maCongViec,
+        maUngVien: candVy.uv.maUngVien,
+        maFileCv: candVy.fileCv.maFileCv,
+        trangThai: 'DANG_XEM_XET',
+        ngayNop: daysAgo(1),
+        fileCvUrl: candVy.uv.cvUrl,
+        aiMatchScore: 88,
+        chiTiet: '<p>Em xin gửi CV ứng tuyển vị trí Middle Fullstack Engineer tại MoMo.</p>',
+      },
+      {
+        maCongViec: jobMomoDevOps.maCongViec,
+        maUngVien: candKiet.uv.maUngVien,
+        maFileCv: candKiet.fileCv.maFileCv,
+        trangThai: 'DANG_XEM_XET',
+        ngayNop: daysAgo(1),
+        fileCvUrl: candKiet.uv.cvUrl,
+        aiMatchScore: 95,
+        chiTiet: '<p>6 năm vận hành AWS EKS và Kubernetes cho hệ thống tài chính tải cao.</p>',
+      },
+      {
+        maCongViec: jobNABFullstack.maCongViec,
+        maUngVien: candVy.uv.maUngVien,
+        maFileCv: candVy.fileCv.maFileCv,
+        trangThai: 'DUOC_NHAN',
+        ngayNop: daysAgo(2),
+        fileCvUrl: candVy.uv.cvUrl,
+        aiMatchScore: 92,
+        chiTiet: '<p>Excited to apply for the Fullstack Software Engineer position at NAB.</p>',
+      },
+      {
+        maCongViec: jobVNGNode.maCongViec,
+        maUngVien: candBao.uv.maUngVien,
+        maFileCv: candBao.fileCv.maFileCv,
+        trangThai: 'BI_LOAI',
+        ngayNop: daysAgo(4),
+        fileCvUrl: candBao.uv.cvUrl,
+        aiMatchScore: 45,
+        chiTiet: '<p>Em xin ứng tuyển thử sức ở vị trí Backend Node.js tại VNG Cloud.</p>',
+      },
+      {
+        maCongViec: jobShopeeVue.maCongViec,
+        maUngVien: candQuan.uv.maUngVien,
+        maFileCv: candQuan.fileCv.maFileCv,
+        trangThai: 'DANG_XEM_XET',
+        ngayNop: daysAgo(2),
+        fileCvUrl: candQuan.uv.cvUrl,
+        aiMatchScore: 84,
+        chiTiet: '<p>Tôi có 3 năm kinh nghiệm Frontend E-commerce với React/TypeScript.</p>',
+      },
+      {
+        maCongViec: jobViettelJava.maCongViec,
+        maUngVien: candKiet.uv.maUngVien,
+        maFileCv: candKiet.fileCv.maFileCv,
+        trangThai: 'BI_LOAI',
+        ngayNop: daysAgo(4),
+        fileCvUrl: candKiet.uv.cvUrl,
+        aiMatchScore: 52,
+        chiTiet: '<p>Tôi ứng tuyển tham gia hạ tầng Smart City của Viettel Solutions.</p>',
+      },
+    ],
   });
 
   // =====================================================================
-  // H. DỮ LIỆU BỔ TRỢ (Theo dõi công ty, Đánh giá, Thông báo, Bài viết)
+  // H. THEO DÕI CÔNG TY, LƯU TIN, ĐÁNH GIÁ & BÀI VIẾT CDN
   // =====================================================================
+  console.log('⭐ Đang tạo Đánh giá, Theo dõi, Lưu tin & Bài viết CDN...');
+
   await prisma.theoDoiCongTy.createMany({
     data: [
-      { maUngVien: uvQuan.maUngVien, maCongTy: ctyMomo.maCongTy },
-      { maUngVien: uvQuan.maUngVien, maCongTy: ctyNAB.maCongTy },
-      { maUngVien: uvVy.maUngVien, maCongTy: ctyMomo.maCongTy },
-      { maUngVien: uvNam.maUngVien, maCongTy: ctyFPT.maCongTy },
-      { maUngVien: uvKiet.maUngVien, maCongTy: ctyVNG.maCongTy },
+      { maUngVien: candQuan.uv.maUngVien, maCongTy: ctyMomo.maCongTy },
+      { maUngVien: candQuan.uv.maUngVien, maCongTy: ctyNAB.maCongTy },
+      { maUngVien: candVy.uv.maUngVien, maCongTy: ctyMomo.maCongTy },
+      { maUngVien: candVy.uv.maUngVien, maCongTy: ctyCodeGym.maCongTy },
+      { maUngVien: candNam.uv.maUngVien, maCongTy: ctyFPT.maCongTy },
+      { maUngVien: candKiet.uv.maUngVien, maCongTy: ctyVNG.maCongTy },
     ],
   });
 
   await prisma.congViecDaLuu.createMany({
     data: [
-      { maUngVien: uvQuan.maUngVien, maCongViec: jobNABFullstack.maCongViec },
-      { maUngVien: uvQuan.maUngVien, maCongViec: jobFPTJava.maCongViec },
-      { maUngVien: uvVy.maUngVien, maCongViec: jobMomoFrontend.maCongViec },
-      { maUngVien: uvNam.maUngVien, maCongViec: jobVNGGolang.maCongViec },
-      { maUngVien: uvKiet.maUngVien, maCongViec: jobFPTJava.maCongViec },
+      { maUngVien: candQuan.uv.maUngVien, maCongViec: jobMomoFrontend.maCongViec },
+      { maUngVien: candQuan.uv.maUngVien, maCongViec: jobShopeeVue.maCongViec },
+      { maUngVien: candVy.uv.maUngVien, maCongViec: jobNABFullstack.maCongViec },
+      { maUngVien: candNam.uv.maUngVien, maCongViec: jobFPTJava.maCongViec },
     ],
   });
 
-  // --- ĐÁNH GIÁ CÔNG TY (14 bài đủ 6 công ty & đủ trạng thái kiểm duyệt) + ĐÁNH GIÁ ỨNG VIÊN (4 phiếu) ---
   await prisma.danhGia.createMany({
     data: [
-      // === FPT Software (2 DA_DUYET + 1 CHO_DUYET) ===
       {
-        rating: 4.6,
-        diemLuongPhucLoi: 4,
-        diemDaoTao: 5,
-        diemQuanLy: 5,
-        diemVanHoa: 5,
-        diemVanPhong: 4,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Dự án Global lớn, tài trợ thi chứng chỉ Cloud rất tốt',
-        noiDung:
-          'Môi trường làm việc bài bản, quy trình CI/CD rõ ràng. Đội ngũ Tech Lead sẵn sàng review code kỹ và chia sẻ kinh nghiệm thực chiến với khách hàng Nhật/Singapore.',
-        noiDungUuDiem:
-          'Tài trợ 100% lệ phí thi AWS/Azure, bảo hiểm FPT Care cho người thân, cơ hội onsite quốc tế.',
-        noiDungCaiThien:
-          'Một số dự án cuối quý họp báo cáo hơi dày, cần tối ưu thời gian họp.',
-        ngayDanhGia: daysAgo(12),
-        maDoiTuongDuocDanhGia: ctyFPT.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVNam.maTaiKhoan,
-      },
-      {
-        rating: 4.2,
-        diemLuongPhucLoi: 4,
-        diemDaoTao: 5,
-        diemQuanLy: 4,
-        diemVanHoa: 4,
-        diemVanPhong: 4,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Nơi rất tốt cho Fresher & Junior QA phát triển bài bản',
-        noiDung:
-          'Campus Đà Nẵng rộng đẹp, có xe đưa đón nhân viên. Các anh chị Senior QA hướng dẫn rất tận tình từ Manual lên Automation Test.',
-        noiDungUuDiem:
-          'Lộ trình review lương 6 tháng/lần minh bạch, đồng nghiệp hòa đồng.',
-        noiDungCaiThien:
-          'Giai đoạn trước release đôi khi hơi gấp deadline kiểm thử.',
-        ngayDanhGia: daysAgo(5),
-        maDoiTuongDuocDanhGia: ctyFPT.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVBao.maTaiKhoan,
-      },
-      {
-        rating: 4.4,
-        diemLuongPhucLoi: 4,
-        diemDaoTao: 5,
-        diemQuanLy: 4,
-        diemVanHoa: 5,
-        diemVanPhong: 4,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'CHO_DUYET',
-        tieuDe: 'Quy trình phỏng vấn chuyên nghiệp, phản hồi nhanh',
-        noiDung:
-          'Phỏng vấn kỹ thuật hỏi sâu về thiết kế Microservices và thực tế xử lý sự cố production. HR hỗ trợ nhiệt tình và thông báo kết quả trong 3 ngày.',
-        noiDungUuDiem:
-          'Chế độ Hybrid linh hoạt, nhiều dự án ngân hàng nước ngoài để học hỏi.',
-        noiDungCaiThien:
-          'Một số dự án yêu cầu onsite tại tòa nhà khách hàng hơi xa trung tâm.',
-        ngayDanhGia: daysAgo(0),
-        maDoiTuongDuocDanhGia: ctyFPT.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVKiet.maTaiKhoan,
-      },
-
-      // === MoMo (2 DA_DUYET) ===
-      {
+        maNguoiDanhGia: tkHRFPT.maTaiKhoan,
+        maDoiTuongDuocDanhGia: candNam.uv.maUngVien,
+        loaiDoiTuong: 'UNGVIEN',
+        maDonThamChieu: donFPTJava.maDon,
         rating: 4.8,
+        tieuDe: 'Kiến trúc Microservices & Java Spring Boot xuất sắc',
+        noiDung: 'Ứng viên có kinh nghiệm Core Banking vững chắc, giải quyết bài toán SQL rất thuyết phục.',
+        ngayDanhGia: daysAgo(1),
+        anDanh: false,
+        diemChuyenMon: 5,
+        diemThaiDo: 5,
+        diemGiaiQuyetVanDe: 5,
+        diemPhuHopVanHoa: 4,
+        ketQuaDanhGia: 'DAT',
+        chiaSeUngVien: true,
+        trangThai: 'DA_DUYET',
+      },
+      {
+        maNguoiDanhGia: candQuan.tk.maTaiKhoan,
+        maDoiTuongDuocDanhGia: ctyMomo.maCongTy,
+        loaiDoiTuong: 'CONGTY',
+        rating: 4.8,
+        tieuDe: 'Sản phẩm FinTech tác động lớn, đồng nghiệp giỏi và thân thiện',
+        noiDung: 'Được trực tiếp phát triển tính năng cho 31 triệu người dùng, quy trình review code rất bài bản.',
+        ngayDanhGia: daysAgo(3),
+        anDanh: true,
         diemLuongPhucLoi: 5,
         diemDaoTao: 5,
         diemQuanLy: 5,
@@ -2156,21 +1774,79 @@ async function main(): Promise<void> {
         diemVanPhong: 4,
         khuyenLamViec: true,
         coOtTot: true,
-        anDanh: true,
+        noiDungUuDiem: 'Lương thưởng rõ ràng, WFH linh hoạt 2 ngày/tuần.',
+        noiDungCaiThien: 'Đợt chiến dịch lớn khối lượng công việc tăng cao.',
         trangThai: 'DA_DUYET',
-        tieuDe: 'Môi trường FinTech cực kỳ năng động và học hỏi nhiều',
-        noiDung:
-          'Đội ngũ Tech giỏi, sẵn sàng chia sẻ kiến thức về Microservices và hiệu năng Web phục vụ hàng chục triệu người dùng. Chính sách Hybrid rất thoải mái.',
-        noiDungUuDiem:
-          'Thưởng Performance cao, cấp MacBook Pro M3, sếp cởi mở lắng nghe kỹ sư.',
-        noiDungCaiThien: 'Khu vực gửi xe tầng hầm giờ cao điểm sáng hơi đông.',
-        ngayDanhGia: daysAgo(10),
-        maDoiTuongDuocDanhGia: ctyMomo.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVQuan.maTaiKhoan,
       },
       {
+        maNguoiDanhGia: candNam.tk.maTaiKhoan,
+        maDoiTuongDuocDanhGia: ctyFPT.maCongTy,
+        loaiDoiTuong: 'CONGTY',
+        rating: 4.5,
+        tieuDe: 'Cơ hội onsite quốc tế & tài trợ thi chứng chỉ Cloud miễn phí',
+        noiDung: 'Campus Hòa Lạc hiện đại, đội ngũ sẵn sàng chia sẻ kinh nghiệm dự án lớn.',
+        ngayDanhGia: daysAgo(4),
+        anDanh: true,
+        diemLuongPhucLoi: 4,
+        diemDaoTao: 5,
+        diemQuanLy: 4,
+        diemVanHoa: 5,
+        diemVanPhong: 5,
+        khuyenLamViec: true,
+        coOtTot: true,
+        noiDungUuDiem: 'Bảo hiểm FPT Care tốt, ổn định và chuyên nghiệp.',
+        noiDungCaiThien: 'Quy trình hành chính nhiều bước.',
+        trangThai: 'DA_DUYET',
+      },
+      {
+        maNguoiDanhGia: candVy.tk.maTaiKhoan,
+        maDoiTuongDuocDanhGia: ctyNAB.maCongTy,
+        loaiDoiTuong: 'CONGTY',
+        rating: 4.9,
+        tieuDe: 'Work-life balance hàng đầu, văn hóa Agile chuẩn Úc',
+        noiDung: 'Không OT vô lý, 20 ngày phép năm và chương trình NAB Cloud Guild rất chất lượng.',
+        ngayDanhGia: daysAgo(2),
+        anDanh: true,
+        diemLuongPhucLoi: 5,
+        diemDaoTao: 5,
+        diemQuanLy: 5,
+        diemVanHoa: 5,
+        diemVanPhong: 5,
+        khuyenLamViec: true,
+        coOtTot: true,
+        noiDungUuDiem: 'Tiếng Anh cải thiện rõ rệt, môi trường văn minh.',
+        noiDungCaiThien: 'Quy trình bảo mật ngân hàng yêu cầu tuân thủ chặt chẽ.',
+        trangThai: 'DA_DUYET',
+      },
+      {
+        maNguoiDanhGia: candKiet.tk.maTaiKhoan,
+        maDoiTuongDuocDanhGia: ctyVNG.maCongTy,
+        loaiDoiTuong: 'CONGTY',
+        rating: 4.7,
+        tieuDe: 'VNG Campus xịn xò, nhiều bài toán hệ thống chịu tải cực lớn',
+        noiDung: 'Gym, hồ bơi miễn phí và được làm chủ hạ tầng hàng triệu kết nối.',
+        ngayDanhGia: daysAgo(5),
+        anDanh: true,
+        diemLuongPhucLoi: 5,
+        diemDaoTao: 4,
+        diemQuanLy: 5,
+        diemVanHoa: 5,
+        diemVanPhong: 5,
+        khuyenLamViec: true,
+        coOtTot: true,
+        noiDungUuDiem: 'Thu nhập 15-17 tháng lương, đồng nghiệp cực giỏi.',
+        noiDungCaiThien: 'Di chuyển sang Quận 7 giờ cao điểm hơi đông.',
+        trangThai: 'DA_DUYET',
+      },
+      {
+        maNguoiDanhGia: candVy.tk.maTaiKhoan,
+        maDoiTuongDuocDanhGia: ctyFPT.maCongTy,
+        loaiDoiTuong: 'CONGTY',
         rating: 4.4,
+        tieuDe: 'Trải nghiệm phỏng vấn chuyên nghiệp & quy trình rõ ràng',
+        noiDung: 'Phản hồi nhanh sau phỏng vấn, có tài liệu hướng dẫn onboarding chi tiết.',
+        ngayDanhGia: hoursAgo(5),
+        anDanh: true,
         diemLuongPhucLoi: 4,
         diemDaoTao: 5,
         diemQuanLy: 4,
@@ -2178,291 +1854,32 @@ async function main(): Promise<void> {
         diemVanPhong: 4,
         khuyenLamViec: true,
         coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Phù hợp cho kỹ sư muốn làm sâu về sản phẩm Super App',
-        noiDung:
-          'Kỹ sư được tham gia thảo luận kiến trúc trực tiếp cùng Product và Designer, không bị gò bó theo kiểu chỉ nhận task code sẵn.',
-        noiDungUuDiem:
-          'Văn hóa minh bạch, có ngân sách đào tạo và bảo hiểm sức khỏe cao cấp.',
-        noiDungCaiThien:
-          'Tốc độ phát triển tính năng mới nhanh nên đôi khi tài liệu cập nhật chưa kịp.',
-        ngayDanhGia: daysAgo(4),
-        maDoiTuongDuocDanhGia: ctyMomo.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVVy.maTaiKhoan,
-      },
-
-      // === NAB Innovation Centre (2 DA_DUYET + 1 TU_CHOI) ===
-      {
-        rating: 4.9,
-        diemLuongPhucLoi: 5,
-        diemDaoTao: 5,
-        diemQuanLy: 5,
-        diemVanHoa: 5,
-        diemVanPhong: 5,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Văn hóa Engineering chuẩn quốc tế, cân bằng công việc tốt',
-        noiDung:
-          'Quy trình Agile bài bản, hầu như không OT, làm việc trực tiếp với chuyên gia Úc giúp nâng trình tiếng Anh và kỹ năng kiến trúc Cloud AWS rất nhanh.',
-        noiDungUuDiem:
-          '20 ngày phép năm, Hybrid linh hoạt, chương trình NAB Cloud Guild cực chất lượng.',
-        noiDungCaiThien:
-          'Quy trình bảo mật nội bộ ngân hàng khá chặt nên cấp quyền ban đầu hơi lâu.',
-        ngayDanhGia: daysAgo(9),
-        maDoiTuongDuocDanhGia: ctyNAB.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVVy.maTaiKhoan,
-      },
-      {
-        rating: 4.6,
-        diemLuongPhucLoi: 5,
-        diemDaoTao: 5,
-        diemQuanLy: 4,
-        diemVanHoa: 5,
-        diemVanPhong: 4,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Thu nhập thuộc top thị trường, môi trường tiếng Anh 100%',
-        noiDung:
-          'Rất tôn trọng thời gian cá nhân của nhân viên. Các buổi tech sharing hàng tuần mang lại nhiều góc nhìn thực tế về hệ thống ngân hàng số.',
-        noiDungUuDiem:
-          'Lương Gross cao, đồng nghiệp chuyên nghiệp, ít họp thừa.',
-        noiDungCaiThien:
-          'Áp lực chất lượng code & test coverage cao với người mới.',
-        ngayDanhGia: daysAgo(3),
-        maDoiTuongDuocDanhGia: ctyNAB.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVQuan.maTaiKhoan,
-      },
-      {
-        rating: 1.0,
-        diemLuongPhucLoi: 1,
-        diemDaoTao: 1,
-        diemQuanLy: 1,
-        diemVanHoa: 1,
-        diemVanPhong: 1,
-        khuyenLamViec: false,
-        coOtTot: false,
-        anDanh: true,
-        trangThai: 'TU_CHOI',
-        lyDoTuChoi:
-          'Nội dung đánh giá chung chung, mang tính công kích không có dẫn chứng cụ thể theo quy chuẩn cộng đồng ViecNgon.',
-        tieuDe: 'Đánh giá spam không có nội dung cụ thể',
-        noiDung: 'Không nên làm ở đây, toàn làm màu...',
-        noiDungUuDiem: 'Không có',
-        noiDungCaiThien: 'Đổi hết quy trình',
-        ngayDanhGia: daysAgo(6),
-        maDoiTuongDuocDanhGia: ctyNAB.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVBao.maTaiKhoan,
-      },
-
-      // === VNG Corporation (1 DA_DUYET + 1 CHO_DUYET) ===
-      {
-        rating: 4.7,
-        diemLuongPhucLoi: 5,
-        diemDaoTao: 4,
-        diemQuanLy: 5,
-        diemVanHoa: 5,
-        diemVanPhong: 5,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Campus đẹp hàng đầu Việt Nam, bài toán High Traffic cực đã',
-        noiDung:
-          'Được làm việc trên hệ thống chịu tải hàng triệu kết nối đồng thời. VNG Campus Quận 7 có phòng Gym, hồ bơi và canteen tiện nghi.',
-        noiDungUuDiem:
-          'Gói thu nhập up to 17 tháng lương, đồng nghiệp kỹ thuật cực giỏi.',
-        noiDungCaiThien:
-          'Vị trí Quận 7 hơi xa nếu nhà ở khu vực phía Bắc TP.HCM.',
-        ngayDanhGia: daysAgo(7),
-        maDoiTuongDuocDanhGia: ctyVNG.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVKiet.maTaiKhoan,
-      },
-      {
-        rating: 4.5,
-        diemLuongPhucLoi: 5,
-        diemDaoTao: 4,
-        diemQuanLy: 5,
-        diemVanHoa: 4,
-        diemVanPhong: 5,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
+        noiDungUuDiem: 'Đào tạo tốt, nhiều dự án nước ngoài.',
+        noiDungCaiThien: 'Cần cập nhật thêm thông tin lương range rõ hơn.',
         trangThai: 'CHO_DUYET',
-        tieuDe: 'Hạ tầng Cloud quy mô lớn, đội ngũ mentor tận tâm',
-        noiDung:
-          'Tham gia team VNG Cloud giúp mình nâng cao rất nhiều kỹ năng về Distributed Systems, Golang và Kubernetes.',
-        noiDungUuDiem:
-          'Cấp MacBook Pro đời mới, phúc lợi thể thao và khám sức khỏe tốt.',
-        noiDungCaiThien:
-          'Lịch trực on-call cuối tuần nên phân bổ thêm người để giãn ca.',
-        ngayDanhGia: daysAgo(1),
-        maDoiTuongDuocDanhGia: ctyVNG.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVNam.maTaiKhoan,
       },
-
-      // === Shopee Vietnam (1 DA_DUYET + 1 DA_DUYET bị báo cáo vi phạm) ===
       {
-        rating: 4.2,
-        diemLuongPhucLoi: 5,
-        diemDaoTao: 4,
-        diemQuanLy: 4,
-        diemVanHoa: 4,
-        diemVanPhong: 4,
-        khuyenLamViec: true,
-        coOtTot: false,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Đãi ngộ tốt, học được tư duy scale hệ thống Mega Campaign',
-        noiDung:
-          'Làm việc trực tiếp cùng team khu vực Singapore, pantry miễn phí đồ ăn vặt và cà phê mỗi ngày. Tốc độ học hỏi rất nhanh.',
-        noiDungUuDiem:
-          'Lương thưởng cạnh tranh, văn phòng trung tâm Quận 1 hiện đại.',
-        noiDungCaiThien:
-          'Các đợt sale lớn 11.11, 12.12 khối lượng công việc tăng cao cần tăng ca.',
-        ngayDanhGia: daysAgo(4),
+        maNguoiDanhGia: candBao.tk.maTaiKhoan,
         maDoiTuongDuocDanhGia: ctyShopee.maCongTy,
         loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVQuan.maTaiKhoan,
-      },
-      {
-        rating: 2.0,
+        rating: 2.2,
+        tieuDe: 'Áp lực release cuối tháng cao, yêu cầu thay đổi liên tục',
+        noiDung: 'Các đợt Mega Sale cần hỗ trợ kiểm thử ngoài giờ nhiều.',
+        ngayDanhGia: daysAgo(2),
+        anDanh: true,
         diemLuongPhucLoi: 3,
         diemDaoTao: 2,
-        diemQuanLy: 1,
+        diemQuanLy: 2,
         diemVanHoa: 2,
-        diemVanPhong: 2,
+        diemVanPhong: 3,
         khuyenLamViec: false,
         coOtTot: false,
-        anDanh: true,
+        noiDungUuDiem: 'Pantry văn phòng phong phú.',
+        noiDungCaiThien: 'Cần giảm áp lực release vào cuối tuần.',
         trangThai: 'DA_DUYET',
         biBaoCao: true,
-        lyDoBaoCao:
-          'Thông tin sai sự thật, vu khống gây ảnh hưởng uy tín doanh nghiệp — Bài viết nêu thông tin chưa kiểm chứng về chính sách nội bộ dự án.',
+        lyDoBaoCao: 'Đánh giá chưa phản ánh đúng chính sách nghỉ bù Mega Sale.',
         ngayBaoCao: daysAgo(1),
-        tieuDe: 'Áp lực release cuối tháng cao, yêu cầu thay đổi liên tục',
-        noiDung:
-          'Timeline một số sprint thay đổi khá sát ngày go-live khiến đội ngũ kỹ thuật và kiểm thử thường xuyên phải tăng ca cuối tuần.',
-        noiDungUuDiem: 'Lương cứng tốt so với mặt bằng chung thị trường.',
-        noiDungCaiThien:
-          'Cần khóa scope sớm hơn và cải thiện quy trình bàn giao tài liệu.',
-        ngayDanhGia: daysAgo(2),
-        maDoiTuongDuocDanhGia: ctyShopee.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVBao.maTaiKhoan,
-      },
-
-      // === Viettel Solutions (1 DA_DUYET) ===
-      {
-        rating: 4.3,
-        diemLuongPhucLoi: 4,
-        diemDaoTao: 4,
-        diemQuanLy: 4,
-        diemVanHoa: 5,
-        diemVanPhong: 4,
-        khuyenLamViec: true,
-        coOtTot: true,
-        anDanh: true,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Bài toán dữ liệu quy mô quốc gia, chế độ ổn định',
-        noiDung:
-          'Được tiếp cận các dự án Smart City và Chính phủ số quy mô lớn. Đồng nghiệp thân thiện, chế độ phúc lợi tập đoàn đầy đủ.',
-        noiDungUuDiem: 'Thưởng các dịp lễ lớn tốt, công việc ổn định lâu dài.',
-        noiDungCaiThien:
-          'Thủ tục phê duyệt nội bộ đôi khi cần nhiều bước giấy tờ.',
-        ngayDanhGia: daysAgo(8),
-        maDoiTuongDuocDanhGia: ctyViettel.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        maNguoiDanhGia: tkUVNam.maTaiKhoan,
-      },
-
-      // === ĐÁNH GIÁ ỨNG VIÊN CỦA NHÀ TUYỂN DỤNG (4 phiếu — demo nhiều vòng + chia sẻ feedback) ===
-      {
-        rating: 4.8,
-        diemChuyenMon: 5,
-        diemThaiDo: 5,
-        diemGiaiQuyetVanDe: 5,
-        diemPhuHopVanHoa: 4,
-        ketQuaDanhGia: 'DAT',
-        chiaSeUngVien: true,
-        anDanh: false,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Vòng 2 Kỹ thuật: Kiến trúc Java & Core Banking rất vững',
-        noiDung:
-          'Ứng viên phân tích rõ bài toán xử lý giao dịch phân tán, nắm chắc Spring Boot, PostgreSQL và AWS. Phong thái tự tin, giao tiếp mạch lạc.',
-        ngayDanhGia: daysAgo(1),
-        maDoiTuongDuocDanhGia: uvNam.maUngVien,
-        maDonThamChieu: donFPTJava.maDon,
-        loaiDoiTuong: 'UNGVIEN',
-        maNguoiDanhGia: tkHRFPT.maTaiKhoan,
-      },
-      {
-        rating: 4.3,
-        diemChuyenMon: 4,
-        diemThaiDo: 5,
-        diemGiaiQuyetVanDe: 4,
-        diemPhuHopVanHoa: 4,
-        ketQuaDanhGia: 'CAN_NHAC',
-        chiaSeUngVien: false,
-        anDanh: false,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Vòng 1 HR: Phù hợp văn hóa, cần thương lượng thêm mức offer',
-        noiDung:
-          'Ghi chú nội bộ HR: Ứng viên kỳ vọng 58 triệu Gross, nằm trong khung Senior nhưng cần duyệt thêm từ Delivery Manager trước khi gửi offer.',
-        ngayDanhGia: daysAgo(2),
-        maDoiTuongDuocDanhGia: uvNam.maUngVien,
-        maDonThamChieu: donFPTJava.maDon,
-        loaiDoiTuong: 'UNGVIEN',
-        maNguoiDanhGia: tkHRFPT.maTaiKhoan,
-      },
-      {
-        rating: 4.5,
-        diemChuyenMon: 4,
-        diemThaiDo: 5,
-        diemGiaiQuyetVanDe: 4,
-        diemPhuHopVanHoa: 5,
-        ketQuaDanhGia: 'DAT',
-        chiaSeUngVien: true,
-        anDanh: false,
-        trangThai: 'DA_DUYET',
-        tieuDe:
-          'Tư duy kiểm thử sắc bén, có nền tảng Playwright Automation tốt',
-        noiDung:
-          'Ứng viên có chứng chỉ ISTQB, trình bày cách thiết kế test case rõ ràng và đã tự xây dựng bộ E2E test bằng Playwright. Rất phù hợp định hướng QA team Đà Nẵng.',
-        ngayDanhGia: daysAgo(1),
-        maDoiTuongDuocDanhGia: uvBao.maUngVien,
-        maDonThamChieu: donFPTTester.maDon,
-        loaiDoiTuong: 'UNGVIEN',
-        maNguoiDanhGia: tkHRFPT.maTaiKhoan,
-      },
-      {
-        rating: 4.8,
-        diemChuyenMon: 5,
-        diemThaiDo: 5,
-        diemGiaiQuyetVanDe: 5,
-        diemPhuHopVanHoa: 4,
-        ketQuaDanhGia: 'DAT',
-        chiaSeUngVien: true,
-        anDanh: false,
-        trangThai: 'DA_DUYET',
-        tieuDe: 'Nắm vững Next.js App Router và tối ưu Core Web Vitals',
-        noiDung:
-          'Ứng viên giải quyết tốt bài toán tối ưu hiệu năng render danh sách lớn và chia sẻ kinh nghiệm thực chiến rõ ràng với React Query & TypeScript.',
-        ngayDanhGia: daysAgo(1),
-        maDoiTuongDuocDanhGia: uvQuan.maUngVien,
-        maDonThamChieu: donMomo1.maDon,
-        loaiDoiTuong: 'UNGVIEN',
-        maNguoiDanhGia: tkHRCuong.maTaiKhoan,
       },
     ],
   });
@@ -2475,6 +1892,7 @@ async function main(): Promise<void> {
           'https://res.cloudinary.com/dbvlsf9bi/image/upload/v1776325179/vng_st3yi1.jpg',
         noiDung:
           '<p>Chia sẻ kiến trúc triển khai ReactJS & Next.js kết hợp CDN giúp giảm độ trễ tải Mini App trên toàn quốc xuống dưới 400ms.</p>',
+        ngayDang: daysAgo(3),
         maCongTy: ctyMomo.maCongTy,
       },
       {
@@ -2482,19 +1900,34 @@ async function main(): Promise<void> {
         anhBiaUrl:
           'https://cdn.haitrieu.com/wp-content/uploads/2022/01/Logo-FPT.png',
         noiDung:
-          '<p>Hơn 5.000 kỹ sư FPT Software hoàn thành chứng chỉ Cloud & Generative AI trong năm 2026 để đáp ứng nhu cầu chuyển đổi số từ Mỹ và Nhật Bản.</p>',
+          '<p>Hơn 5.000 kỹ sư FPT Software hoàn thành chứng chỉ Cloud & Generative AI để đáp ứng nhu cầu chuyển đổi số từ Mỹ và Nhật Bản.</p>',
+        ngayDang: daysAgo(2),
         maCongTy: ctyFPT.maCongTy,
       },
     ],
   });
 
+  // =====================================================================
+  // I. THÔNG BÁO & NHẬT KÝ HOẠT ĐỘNG
+  // =====================================================================
+  console.log('🔔 Đang tạo Thông báo & Audit Logs...');
+
   await prisma.thongBao.createMany({
     data: [
       {
+        tieuDe: '✅ Doanh nghiệp CodeGym Đà Nẵng đã được xác thực KYB',
+        noiDung:
+          'Chúc mừng Nguyễn Văn Minh! Hồ sơ CodeGym Đà Nẵng (MST: 0401915847) đã sẵn sàng để đăng tin và sử dụng các tính năng nhà tuyển dụng.',
+        trangThai: 'CHUA_DOC',
+        duongDan: '/employer/dashboard',
+        maTaiKhoan: tkHRCodeGym.maTaiKhoan,
+      },
+      {
         tieuDe: '📩 Ứng viên mới ứng tuyển vào MoMo',
         noiDung:
-          'Ứng viên Trần Thảo Vy và Nguyễn Minh Quân vừa nộp hồ sơ cho các vị trí Engineering tại MoMo.',
+          'Ứng viên Nguyễn Minh Quân và Trần Thảo Vy vừa nộp hồ sơ cho các vị trí Engineering tại MoMo.',
         trangThai: 'CHUA_DOC',
+        duongDan: '/employer/applications',
         maTaiKhoan: tkHRCuong.maTaiKhoan,
       },
       {
@@ -2503,20 +1936,22 @@ async function main(): Promise<void> {
           'HR Lê Hùng Cường đã gửi lời mời phỏng vấn vị trí Senior Frontend Engineer qua Google Meet.',
         trangThai: 'CHUA_DOC',
         duongDan: `/my-jobs/applied?applicationId=${donMomo1.maDon}`,
-        maTaiKhoan: tkUVQuan.maTaiKhoan,
+        maTaiKhoan: candQuan.tk.maTaiKhoan,
       },
       {
-        tieuDe: 'Nhà tuyển dụng mới chờ kích hoạt: MoMo',
-        noiDung: `Tài khoản ${tkHRCuong.tenNguoiDung} (${tkHRCuong.email}) - MoMo đang ở trạng thái chưa kích hoạt và chờ Quản trị viên xét duyệt.`,
+        tieuDe: 'Nhận xét phỏng vấn từ FPT Software',
+        noiDung:
+          'FPT Software vừa chia sẻ nhận xét đánh giá (4.8/5 sao) cho vị trí Senior Java Backend Engineer.',
         trangThai: 'CHUA_DOC',
-        maTaiKhoan: tkAdmin.maTaiKhoan,
+        duongDan: `/my-jobs/applied?applicationId=${donFPTJava.maDon}`,
+        maTaiKhoan: candNam.tk.maTaiKhoan,
       },
       {
         tieuDe:
           'Tin tuyển dụng mới chờ duyệt: Middle Frontend Engineer (Next.js / TypeScript) - Chờ duyệt',
-        noiDung:
-          'FPT Software vừa đăng tin tuyển dụng mới đang chờ Quản trị viên kiểm duyệt trước khi hiển thị công khai.',
+        noiDung: `FPT Software (${jobFptPending.tenCongViec}) đang chờ Quản trị viên kiểm duyệt trước khi hiển thị công khai.`,
         trangThai: 'CHUA_DOC',
+        duongDan: '/admin/jobs',
         maTaiKhoan: tkAdmin.maTaiKhoan,
       },
       {
@@ -2524,37 +1959,28 @@ async function main(): Promise<void> {
         noiDung:
           'Có bài đánh giá mới (4.4/5 sao) dành cho FPT Software đang chờ Quản trị viên kiểm duyệt tại mục Kiểm duyệt đánh giá.',
         trangThai: 'CHUA_DOC',
-        maTaiKhoan: tkAdmin.maTaiKhoan,
-      },
-      {
-        tieuDe: 'Báo cáo vi phạm đánh giá từ Shopee Vietnam',
-        noiDung:
-          'Shopee Vietnam vừa báo cáo vi phạm bài đánh giá "Áp lực release cuối tháng cao, yêu cầu thay đổi liên tục". Vui lòng kiểm tra tại mục Kiểm duyệt đánh giá.',
-        trangThai: 'CHUA_DOC',
-        maTaiKhoan: tkAdmin.maTaiKhoan,
-      },
-      {
-        tieuDe: 'Nhận xét phỏng vấn từ FPT Software',
-        noiDung:
-          'FPT Software vừa chia sẻ nhận xét đánh giá (4.8/5 sao) cho hồ sơ vị trí Senior Java Backend Engineer. Bạn có thể xem chi tiết tại mục Việc làm đã ứng tuyển.',
-        trangThai: 'CHUA_DOC',
-        duongDan: `/my-jobs/applied?applicationId=${donFPTJava.maDon}`,
-        maTaiKhoan: tkUVNam.maTaiKhoan,
-      },
-      {
-        tieuDe: '🛡️ Chào mừng Quản trị viên',
-        noiDung: `Hệ thống đã khởi tạo hoàn chỉnh dữ liệu cho ${tkAdmin.email}.`,
-        trangThai: 'DA_DOC',
+        duongDan: '/admin/reviews',
         maTaiKhoan: tkAdmin.maTaiKhoan,
       },
     ],
   });
 
-  await seedRealisticExpansion(prisma, hashedPassword, tkAdmin.maTaiKhoan);
-  await seedStatusFlowScenarios(prisma, hashedPassword);
-  await seedAuditLogs(prisma, tkAdmin.maTaiKhoan);
+  await seedAuditLogs(prisma, tkAdmin.maTaiKhoan, {
+    codegymAccountId: tkHRCodeGym.maTaiKhoan,
+    fptHrAccountId: tkHRFPT.maTaiKhoan,
+    vngHrAccountId: tkHRVNG.maTaiKhoan,
+    momoHrAccountId: tkHRCuong.maTaiKhoan,
+    candidateVyAccountId: candVy.tk.maTaiKhoan,
+    candidateQuanAccountId: candQuan.tk.maTaiKhoan,
+    sampleJobId: jobFPTJava.maCongViec,
+    sampleApplicationId: donMomo1.maDon,
+  });
 
-  console.log('🎉 SEED THÀNH CÔNG RỰC RỠ!');
+  console.log('');
+  console.log('🎉 SEED THÀNH CÔNG!');
+  console.log('   - 7 Công ty CDN: CodeGym Đà Nẵng (User mới), FPT Software, VNG, MoMo, Shopee Vietnam, NAB, Viettel Solutions');
+  console.log('   - 7 Nhà tuyển dụng OWNER (hr@codegym.com giữ nguyên mật khẩu thật; các tài khoản khác: 123456)');
+  console.log('   - 16 Tin tuyển dụng với ngày đăng mới & hạn hiển thị 90 ngày tới');
 }
 
 main()

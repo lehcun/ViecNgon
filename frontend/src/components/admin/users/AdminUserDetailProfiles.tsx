@@ -1,7 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Briefcase, Building2, ExternalLink, FileText, MapPin } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  MapPin,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import type { AdminUserDetailResponse } from "@viecngon/types";
 
 interface AdminUserDetailProfilesProps {
@@ -155,6 +165,51 @@ export default function AdminUserDetailProfiles({
                 </strong>
               </span>
             </p>
+            <div className="mt-2 pt-2.5 border-t border-border-subtle space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                  Xác thực doanh nghiệp (KYB)
+                </span>
+                {recruiterProfile.trangThaiXacThuc === "DA_XAC_THUC" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-success-soft text-success-text border border-success-border">
+                    <ShieldCheck size={12} />
+                    Đã xác thực
+                  </span>
+                ) : recruiterProfile.trangThaiXacThuc === "TU_CHOI" ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-danger-soft text-danger-text border border-danger-border">
+                    <ShieldAlert size={12} />
+                    Từ chối KYB
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-light text-warning-text border border-warning-border">
+                    <Clock size={12} />
+                    Chờ duyệt KYB
+                  </span>
+                )}
+              </div>
+              <p>
+                <span className="text-text-muted">Mã số thuế (MST):</span>{" "}
+                <strong className="text-text-primary tabular-nums">
+                  {recruiterProfile.maSoThue || "Chưa cung cấp"}
+                </strong>
+              </p>
+              {recruiterProfile.giayPhepKdUrl ? (
+                <a
+                  href={recruiterProfile.giayPhepKdUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                >
+                  <CheckCircle2 size={13} />
+                  Xem Giấy phép kinh doanh (GPKD)
+                  <ExternalLink size={12} />
+                </a>
+              ) : (
+                <p className="text-xs text-text-muted">
+                  Chưa tải lên Giấy phép kinh doanh
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}

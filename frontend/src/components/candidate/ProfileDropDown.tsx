@@ -99,18 +99,6 @@ export default function ProfileDropdown({
           <div className="my-1 h-px bg-slate-100 mx-2"></div>
 
           <Link
-            href="/invitations"
-            className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light/50 rounded-lg transition-colors"
-          >
-            <Mail size={18} className="text-slate-400" /> Lời mời công việc
-          </Link>
-          <Link
-            href="/subscribe"
-            className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light/50 rounded-lg transition-colors"
-          >
-            <Mail size={18} className="text-slate-400" /> Đăng ký nhận email
-          </Link>
-          <Link
             href="/notifications"
             className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light/50 rounded-lg transition-colors"
           >

@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Briefcase, CheckCircle2, ChevronLeft, Loader2 } from "lucide-react";
 import { useCreateJob } from "@/hooks/job/useCreateJob";
 import { useEmployerProfile } from "@/hooks/recruiter/useEmployerProfile";
-import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
+import { useEmployerQuota } from "@/hooks/recruiter/useCampaigns";
 import { useAllSkill } from "@/hooks/useGetAllSkill";
 import { jobKeys, packageKeys } from "@/queries/queryKeys";
 import { FormBannerError } from "@/components/ui/FormField";
@@ -17,8 +17,8 @@ import PostJobUpgradeModal from "@/components/employer/post-job/PostJobUpgradeMo
 
 export default function PostJobPage() {
   const queryClient = useQueryClient();
-  const { remainingCredits: serverCredits, isLoading: isCreditsLoading } =
-    useCampaigns();
+  const { data: quotaData, isLoading: isCreditsLoading } = useEmployerQuota();
+  const serverCredits = quotaData?.totalAvailableCredits ?? 0;
 
   const {
     formData,
@@ -31,6 +31,7 @@ export default function PostJobPage() {
     handleFieldBlur,
     handleRichTextChange,
     handleSubmit,
+    handleSaveDraft,
     handleToggleSkill,
     setFieldValue,
     resetForm,
@@ -38,6 +39,9 @@ export default function PostJobPage() {
   } = useCreateJob(serverCredits, {
     isCreditsLoading,
     onJobCreated: () => {
+      void queryClient.invalidateQueries({
+        queryKey: packageKeys.quota(),
+      });
       void queryClient.invalidateQueries({
         queryKey: packageKeys.myCampaigns(),
       });
@@ -81,20 +85,25 @@ export default function PostJobPage() {
             </p>
           </div>
           {isCreditsLoading ? (
-            <div className="h-9.5 w-48 rounded-lg bg-surface-subtle border border-border-default animate-pulse" />
+            <div className="h-9.5 w-64 rounded-lg bg-surface-subtle border border-border-default animate-pulse" />
           ) : remainingCredits > 0 ? (
             <Link
               href="/campaigns"
               className="bg-primary-light text-primary hover:bg-primary/15 font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 border border-primary/20 transition-colors tabular-nums"
             >
-              <Briefcase size={16} /> Lượt đăng tin còn lại: {remainingCredits}
+              <Briefcase size={16} />
+              <span>
+                Miễn phí tháng: {quotaData?.freeMonthlyRemaining ?? 0}/
+                {quotaData?.freeMonthlyLimit ?? 2} · Gói trả phí:{" "}
+                {quotaData?.paidCreditsRemaining ?? 0}
+              </span>
             </Link>
           ) : (
             <Link
               href="/pricing"
               className="bg-danger-soft text-danger-text hover:bg-danger-light font-semibold px-4 py-2 rounded-lg text-sm flex items-center gap-2 border border-danger-border transition-colors"
             >
-              <Briefcase size={16} /> Hết lượt đăng tin · Mua gói ngay
+              <Briefcase size={16} /> Hết lượt tháng này · Mua gói ngay
             </Link>
           )}
         </div>
@@ -130,13 +139,22 @@ export default function PostJobPage() {
           onRichTextChange={handleRichTextChange}
         />
 
-        <div className="flex items-center justify-end gap-4 pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4">
           <button
             type="button"
             onClick={resetForm}
-            className="px-6 py-3 font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer text-sm"
+            disabled={isLoading}
+            className="px-5 py-3 font-semibold text-text-secondary bg-surface-card border border-border-default hover:bg-surface-muted rounded-lg transition-colors cursor-pointer text-sm disabled:opacity-60"
           >
             Làm mới form
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            disabled={isLoading}
+            className="px-5 py-3 font-semibold text-primary bg-primary-light border border-primary-subtle hover:bg-primary/15 rounded-lg transition-colors cursor-pointer text-sm disabled:opacity-60"
+          >
+            Lưu nháp (0 lượt)
           </button>
           <button
             type="submit"

@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import type { CampaignResponse, CampaignStatus } from "@viecngon/types";
+import type {
+  CampaignResponse,
+  CampaignStatus,
+  EmployerQuotaSummary,
+} from "@viecngon/types";
 import { API_BASE_URL } from "@/lib/env";
 import { packageKeys } from "@/queries/queryKeys";
 
@@ -103,4 +107,23 @@ export const useCampaigns = (options?: UseCampaignsOptions) => {
     isError: query.isError,
     refetch: query.refetch,
   };
+};
+
+export const useEmployerQuota = (options?: UseCampaignsOptions) => {
+  const enabled = options?.enabled ?? true;
+  return useQuery<EmployerQuotaSummary>({
+    queryKey: packageKeys.quota(),
+    enabled,
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE_URL}/campaigns/quota`, {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        throw new Error("Lỗi khi tải thông tin lượt đăng tin");
+      }
+      return res.json();
+    },
+    staleTime: 0,
+  });
 };

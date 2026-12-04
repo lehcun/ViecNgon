@@ -146,6 +146,7 @@ export const employerNotificationKeys = {
 export const packageKeys = {
   all: ["packages"] as const,
   myCampaigns: () => ["my-campaigns"] as const,
+  quota: () => ["campaigns", "quota"] as const,
 };
 
 export const recruiterKeys = {

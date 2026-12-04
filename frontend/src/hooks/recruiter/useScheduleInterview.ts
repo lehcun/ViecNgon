@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ScheduleInterviewPayload } from "@viecngon/types";
 import { toast } from "react-hot-toast";
+import { applicationKeys } from "@/queries/queryKeys";
 
 export const useScheduleInterview = () => {
   const queryClient = useQueryClient();
@@ -29,12 +30,25 @@ export const useScheduleInterview = () => {
 
       return res.json();
     },
-    onSuccess: () => {
-      toast.success("Đã lên lịch phỏng vấn và tạo Google Meet thành công!");
+    onSuccess: (data: { warning?: string }, variables) => {
+      if (data?.warning) {
+        toast(data.warning, { icon: "⚠️" });
+      } else if (!variables.taoGoogleMeet) {
+        toast.success("Đã lên lịch phỏng vấn trực tiếp thành công!");
+      } else {
+        toast.success("Đã lên lịch phỏng vấn và tạo Google Meet thành công!");
+      }
 
-      // Tự động làm mới dữ liệu để UI đổi trạng thái sang "Phỏng vấn" mà không cần F5
-      void queryClient.invalidateQueries({ queryKey: ["applicationDetail"] });
-      void queryClient.invalidateQueries({ queryKey: ["employer-candidates"] });
+      // Làm mới đúng query keys để UI cập nhật ngay lập tức
+      void queryClient.invalidateQueries({
+        queryKey: ["application-detail", variables.maDon],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: applicationKeys.detail(variables.maDon),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: applicationKeys.all,
+      });
     },
     onError: (error: Error) => {
       toast.error(`Thất bại: ${error.message}`);

@@ -114,8 +114,8 @@ export default function CompanyDetailModel() {
     );
   }
 
-  const averageRating = company.reviewSummary?.averageRating ?? 4.8;
-  const recommendPercent = company.reviewSummary?.recommendPercent ?? 97;
+  const averageRating = company.reviewSummary?.averageRating ?? 0;
+  const recommendPercent = company.reviewSummary?.recommendPercent ?? 0;
   const totalReviews = company.reviewSummary?.totalReviews ?? 0;
   const latestReview = company.reviewSummary?.latestReview ?? null;
   const totalPosts = company.totalPosts ?? 0;

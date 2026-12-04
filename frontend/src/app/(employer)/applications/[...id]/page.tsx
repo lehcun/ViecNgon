@@ -19,7 +19,10 @@ import {
   ExternalLink,
   ArrowRightLeft,
   Lock,
+  Video,
+  Copy,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { useApplicationDetail } from "@/hooks/recruiter/useApplicationDetail";
 import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import { useUpdateApplicationStatus } from "@/hooks/recruiter/useUpdateApplicationStatus";
@@ -292,6 +295,82 @@ export default function ApplicationDetailPage() {
           jobTitle={application.jobTitle}
           readOnly={isReadOnly}
         />
+      )}
+
+      {/* Lịch phỏng vấn đã đặt */}
+      {application.interviews && application.interviews.length > 0 && (
+        <div className="bg-surface-card border border-border-default rounded-xl p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-default">
+            <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
+              <CalendarClock size={18} className="text-primary" />
+              Lịch phỏng vấn ({application.interviews.length})
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {application.interviews.map((iv) => {
+              const dt = iv.scheduledAt ? new Date(iv.scheduledAt) : null;
+              const timeText =
+                dt && !Number.isNaN(dt.getTime())
+                  ? `${dt.toLocaleTimeString("vi-VN", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })} · ${formatDateVN(dt.toISOString())}`
+                  : "Chưa xác định thời gian";
+              return (
+                <div
+                  key={iv.id}
+                  className="rounded-xl border border-border-default bg-surface-page p-4 space-y-2 text-sm"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-text-primary tabular-nums">
+                      {timeText}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-light text-primary border border-primary-subtle">
+                      {iv.mode === "OFFLINE" ? "Trực tiếp" : "Google Meet"}
+                    </span>
+                  </div>
+                  {iv.location && (
+                    <p className="text-xs text-text-secondary flex items-center gap-1.5">
+                      <MapPin size={13} className="text-text-muted shrink-0" />
+                      <span>{iv.location}</span>
+                    </p>
+                  )}
+                  {iv.meetingLink && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <Video size={13} className="text-primary shrink-0" />
+                      <a
+                        href={iv.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary font-semibold hover:underline truncate"
+                      >
+                        {iv.meetingLink}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(
+                            iv.meetingLink || "",
+                          );
+                          toast.success("Đã sao chép link phỏng vấn!");
+                        }}
+                        className="p-1 text-text-muted hover:text-primary shrink-0 cursor-pointer"
+                        title="Sao chép link"
+                      >
+                        <Copy size={12} />
+                      </button>
+                    </div>
+                  )}
+                  {iv.note && (
+                    <p className="text-xs text-text-muted line-clamp-2">
+                      {iv.note}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* Chi tiết hồ sơ 2 cột */}

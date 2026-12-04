@@ -19,7 +19,10 @@ import EmployerContactFooter from "@/components/auth/employer-landing/EmployerCo
 import { EmployerSmoothScroll } from "@/components/auth/employer-landing/EmployerMotionPrimitives";
 import "@/components/auth/employer-landing/employer-motion.css";
 import { useEmployerLandingData } from "@/hooks/company/useEmployerLandingData";
-import { useRegisterEmployer } from "@/hooks/auth/useRegisterEmployer";
+import {
+  useRegisterEmployer,
+  useUploadBusinessLicense,
+} from "@/hooks/auth/useRegisterEmployer";
 import { useFormValidation } from "@/hooks/useFormValidation";
 import {
   parseApiError,
@@ -41,6 +44,8 @@ const STEP1_FIELDS: Array<keyof EmployerStep1Values> = [
 
 const STEP2_FIELDS: Array<keyof EmployerStep2Values> = [
   "companyName",
+  "taxCode",
+  "businessLicenseUrl",
   "location",
   "address",
   "website",
@@ -61,6 +66,8 @@ export default function EmployerRegistrationPage() {
   });
   const [step2, setStep2] = useState<EmployerStep2Values>({
     companyName: "",
+    taxCode: "",
+    businessLicenseUrl: "",
     location: "",
     address: "",
     website: "",
@@ -68,12 +75,15 @@ export default function EmployerRegistrationPage() {
     companySize: "",
     agreed: false,
   });
+  const [uploadedLicenseName, setUploadedLicenseName] = useState("");
   const [submittedInfo, setSubmittedInfo] = useState<{
     companyName: string;
     email: string;
   } | null>(null);
 
   const { mutateAsync: registerEmployer, isPending } = useRegisterEmployer();
+  const { mutateAsync: uploadLicense, isPending: isUploadingLicense } =
+    useUploadBusinessLicense();
   const {
     data: landingData,
     isLoading: isLoadingLanding,
@@ -89,7 +99,7 @@ export default function EmployerRegistrationPage() {
       email: (val) => validateEmail(val, true),
       phone: (val) => validatePhoneVN(val, true),
       title: (val) => validateRequiredText(val, "chức vụ", { maxLength: 100 }),
-      password: (val) => validatePassword(val, { minLength: 6 }),
+      password: (val) => validatePassword(val, { minLength: 8 }),
       confirmPassword: (val, form) => {
         if (!val) return "Vui lòng xác nhận mật khẩu.";
         return val === form.password
@@ -104,6 +114,18 @@ export default function EmployerRegistrationPage() {
     validators: {
       companyName: (val) =>
         validateRequiredText(val, "tên công ty", { maxLength: 150 }),
+      taxCode: (val) => {
+        const trimmed = val.trim();
+        if (!trimmed) return "Vui lòng nhập Mã số thuế doanh nghiệp.";
+        if (!/^[0-9]{10}(-[0-9]{3})?$/.test(trimmed)) {
+          return "Mã số thuế không hợp lệ (10 số hoặc 13 số dạng 0123456789-001).";
+        }
+        return "";
+      },
+      businessLicenseUrl: (val) =>
+        val.trim()
+          ? ""
+          : "Vui lòng tải lên Giấy phép kinh doanh (PDF, JPG, PNG hoặc WEBP).",
       location: (val) =>
         val ? "" : "Vui lòng chọn thành phố / trụ sở chính.",
       address: (val) =>
@@ -142,6 +164,23 @@ export default function EmployerRegistrationPage() {
     step2Validation.handleFieldChange(field, value as never, next);
   };
 
+  const handleUploadLicense = async (file: File) => {
+    try {
+      const { url } = await uploadLicense(file);
+      const next = { ...step2, businessLicenseUrl: url };
+      setStep2(next);
+      setUploadedLicenseName(file.name);
+      step2Validation.handleFieldChange("businessLicenseUrl", url, next);
+      toast.success("Tải lên Giấy phép kinh doanh thành công!");
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Không thể tải lên Giấy phép kinh doanh.",
+      );
+    }
+  };
+
   const handleNextStep = (e: React.FormEvent) => {
     e.preventDefault();
     if (!step1Validation.validateAll(step1)) return;
@@ -160,6 +199,8 @@ export default function EmployerRegistrationPage() {
         title: step1.title.trim(),
         password: step1.password,
         companyName: step2.companyName.trim(),
+        taxCode: step2.taxCode.trim(),
+        businessLicenseUrl: step2.businessLicenseUrl.trim(),
         location: step2.location.trim(),
         address: step2.address.trim() || undefined,
         website: step2.website.trim() || undefined,
@@ -252,10 +293,13 @@ export default function EmployerRegistrationPage() {
                   errors={step2Validation.errors}
                   formError={step2Validation.formError}
                   isSubmitting={isPending}
+                  isUploadingLicense={isUploadingLicense}
+                  uploadedLicenseName={uploadedLicenseName}
                   onChange={handleStep2Change}
                   onBlur={(field) =>
                     step2Validation.handleFieldBlur(field, step2[field], step2)
                   }
+                  onUploadLicense={handleUploadLicense}
                   onBack={() => setStep(1)}
                   onSubmit={handleFinalSubmit}
                 />

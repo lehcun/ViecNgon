@@ -289,7 +289,6 @@ function EditJobFormContent({
           ? new Date(formData.ngayHetHan).toISOString()
           : null,
       kyNangs: formData.kyNangs,
-      trangThai: isRepostMode ? "DA_DUYET" : formData.trangThai || undefined,
     });
   };
 
