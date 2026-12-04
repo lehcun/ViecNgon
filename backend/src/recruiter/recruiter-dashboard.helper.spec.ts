@@ -96,8 +96,9 @@ describe('buildEmployerDashboardOverview', () => {
 
     prisma.donXinViec.findMany
       .mockResolvedValueOnce([
-        { trangThai: 'CHO_DUYET', ngayNop: new Date('2026-12-04T03:00:00.000Z'), aiMatchScore: 90 },
-        { trangThai: 'CHUA_XEM', ngayNop: new Date('2026-12-03T08:00:00.000Z'), aiMatchScore: 72 },
+        { trangThai: 'CHO_DUYET', ngayNop: new Date('2026-12-04T03:00:00.000Z'), aiMatchScore: 90, congViec: { trangThai: 'DANG_TUYEN', ngayHetHan: new Date('2026-12-20T00:00:00.000Z'), deletedAt: null } },
+        { trangThai: 'CHUA_XEM', ngayNop: new Date('2026-12-03T08:00:00.000Z'), aiMatchScore: 72, congViec: { trangThai: 'DANG_TUYEN', ngayHetHan: null, deletedAt: null } },
+        { trangThai: 'CHO_DUYET', ngayNop: new Date('2026-12-03T09:00:00.000Z'), aiMatchScore: 95, congViec: { trangThai: 'HET_HAN', ngayHetHan: new Date('2026-11-30T00:00:00.000Z'), deletedAt: null } },
         { trangThai: 'DA_XEM', ngayNop: new Date('2026-12-02T08:00:00.000Z'), aiMatchScore: 81 },
         { trangThai: 'PHONG_VAN', ngayNop: new Date('2026-12-01T08:00:00.000Z'), aiMatchScore: 88 },
         { trangThai: 'TRUNG_TUYEN', ngayNop: new Date('2026-11-26T08:00:00.000Z'), aiMatchScore: 95 },
@@ -142,7 +143,7 @@ describe('buildEmployerDashboardOverview', () => {
       applications: 1,
     });
     expect(res7d.funnel).toEqual({
-      newApplications: 2,
+      newApplications: 3,
       reviewed: 1,
       interview: 1,
       hired: 1,
@@ -160,7 +161,7 @@ describe('buildEmployerDashboardOverview', () => {
         daysLeft: 2,
       },
     });
-    expect(res7d.kpis.totalApplications.percentChangeThisWeek).toBe(300);
+    expect(res7d.kpis.totalApplications.percentChangeThisWeek).toBe(400);
 
     // Kiểm tra range 30d
     prisma.donXinViec.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);

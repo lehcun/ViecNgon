@@ -16,6 +16,7 @@ import type { GetDashboardOverviewQueryDto } from './dto/get-dashboard-overview-
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ACTIVE_JOB_STATUSES = ['DANG_TUYEN', 'DA_DUYET', 'Đang tuyển', 'Đang nhận hồ sơ'];
+const ACTIVE_JOB_STATUS_SET = new Set(ACTIVE_JOB_STATUSES.map((s) => s.toUpperCase()));
 const PENDING_JOB_STATUSES = ['CHO_DUYET', 'Chờ duyệt'];
 const VIP_AD_LABELS = new Set(['DIAMOND', 'SUPER_HOT', 'HOT']);
 const CLOSED_INTERVIEW_STATUSES = new Set([
@@ -79,32 +80,45 @@ function buildTrendBuckets(
   return points;
 }
 
+function isActiveJobRecord(
+  job: { trangThai: string; ngayHetHan: Date | null; deletedAt: Date | null },
+  startOfTodayVN: Date,
+): boolean {
+  if (job.deletedAt !== null) return false;
+  if (!ACTIVE_JOB_STATUS_SET.has((job.trangThai ?? '').trim().toUpperCase())) return false;
+  return !job.ngayHetHan || new Date(job.ngayHetHan) >= startOfTodayVN;
+}
+
 function summarizeApplications(
-  apps: Array<{ trangThai: string; ngayNop: Date; aiMatchScore: number | null }>,
-  startOfCurrentWeekVN: Date,
-  startOfLastWeekVN: Date,
+  apps: Array<{
+    trangThai: string;
+    ngayNop: Date;
+    aiMatchScore: number | null;
+    congViec?: { trangThai: string; ngayHetHan: Date | null; deletedAt: Date | null } | null;
+  }>,
+  bounds: ReturnType<typeof getVnTimeBoundaries>,
   now: Date,
   range: DashboardChartRange,
 ) {
   const funnel: DashboardFunnelSummary = { newApplications: 0, reviewed: 0, interview: 0, hired: 0 };
-  let appsThisWeek = 0;
-  let appsLastWeek = 0;
-  let unreviewedCount = 0;
-  let highMatchUnreviewedCount = 0;
+  let [appsThisWeek, appsLastWeek, unreviewedCount, highMatchUnreviewedCount] = [0, 0, 0, 0];
 
   for (const app of apps) {
     const canonical = normalizeApplicationStatus(app.trangThai);
     if (canonical === 'CHO_DUYET') {
       funnel.newApplications += 1;
-      unreviewedCount += 1;
-      if ((app.aiMatchScore ?? 0) >= 85) highMatchUnreviewedCount += 1;
+      const onActiveJob = !app.congViec || isActiveJobRecord(app.congViec, bounds.startOfTodayVN);
+      if (onActiveJob) {
+        unreviewedCount += 1;
+        if ((app.aiMatchScore ?? 0) >= 85) highMatchUnreviewedCount += 1;
+      }
     } else if (canonical === 'DANG_XEM_XET') funnel.reviewed += 1;
     else if (canonical === 'PHONG_VAN') funnel.interview += 1;
     else if (canonical === 'DUOC_NHAN') funnel.hired += 1;
 
     const appliedAt = new Date(app.ngayNop);
-    if (appliedAt >= startOfCurrentWeekVN) appsThisWeek += 1;
-    else if (appliedAt >= startOfLastWeekVN && appliedAt < startOfCurrentWeekVN) appsLastWeek += 1;
+    if (appliedAt >= bounds.startOfCurrentWeekVN) appsThisWeek += 1;
+    else if (appliedAt >= bounds.startOfLastWeekVN && appliedAt < bounds.startOfCurrentWeekVN) appsLastWeek += 1;
   }
 
   const percentChangeThisWeek = appsLastWeek > 0
@@ -156,12 +170,14 @@ function buildActionQueue(
 }
 
 async function queryDashboardData(
-  prisma: PrismaService,
-  companyId: string,
-  jobWhere: Prisma.CongViecWhereInput,
-  appWhere: Prisma.DonXinViecWhereInput,
+  prisma: PrismaService, companyId: string,
+  jobWhere: Prisma.CongViecWhereInput, appWhere: Prisma.DonXinViecWhereInput,
   bounds: ReturnType<typeof getVnTimeBoundaries>,
 ) {
+  const activeJobWhere: Prisma.CongViecWhereInput = {
+    ...jobWhere, trangThai: { in: ACTIVE_JOB_STATUSES },
+    OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: bounds.startOfTodayVN } }],
+  };
   const [
     company, totalJobsCount, jobsCreatedThisMonth, activeJobsCount, pendingJobsCount,
     allScopedApps, todayInterviews, expiringJobs, recentJobsRaw, recentApplicantsRaw,
@@ -171,38 +187,28 @@ async function queryDashboardData(
     prisma.congViec.count({ where: { ...jobWhere, ngayDang: { gte: bounds.startOfCurrentMonthVN } } }),
     prisma.congViec.count({ where: { ...jobWhere, trangThai: { in: ACTIVE_JOB_STATUSES } } }),
     prisma.congViec.count({ where: { ...jobWhere, trangThai: { in: PENDING_JOB_STATUSES } } }),
-    prisma.donXinViec.findMany({ where: appWhere, select: { trangThai: true, ngayNop: true, aiMatchScore: true } }),
+    prisma.donXinViec.findMany({
+      where: appWhere,
+      select: { trangThai: true, ngayNop: true, aiMatchScore: true, congViec: { select: { trangThai: true, ngayHetHan: true, deletedAt: true } } },
+    }),
     prisma.lichPhongVan.findMany({
-      where: { thoiGian: { gte: bounds.startOfTodayVN, lte: bounds.endOfTodayVN }, donXinViec: appWhere },
-      select: { thoiGian: true, hinhThuc: true, linkMeeting: true, trangThaiLich: true },
-      orderBy: { thoiGian: 'asc' },
+      where: { thoiGian: { gte: bounds.startOfTodayVN, lte: bounds.endOfTodayVN }, donXinViec: { deletedAt: null, congViec: activeJobWhere } },
+      select: { thoiGian: true, hinhThuc: true, linkMeeting: true, trangThaiLich: true }, orderBy: { thoiGian: 'asc' },
     }),
     prisma.congViec.findMany({
       where: { ...jobWhere, trangThai: { in: ACTIVE_JOB_STATUSES }, ngayHetHan: { gte: bounds.startOfTodayVN, lte: bounds.threeDaysFromNow } },
-      select: { maCongViec: true, tenCongViec: true, ngayHetHan: true },
-      orderBy: { ngayHetHan: 'asc' },
+      select: { maCongViec: true, tenCongViec: true, ngayHetHan: true }, orderBy: { ngayHetHan: 'asc' },
     }),
     prisma.congViec.findMany({
       where: jobWhere, orderBy: { ngayDang: 'desc' }, take: 4,
-      select: {
-        maCongViec: true, tenCongViec: true, slug: true, trangThai: true,
-        doUuTien: true, nhanQuangCao: true, ngayDang: true,
-        donXinViecs: { where: { deletedAt: null }, select: { aiMatchScore: true } },
-      },
+      select: { maCongViec: true, tenCongViec: true, slug: true, trangThai: true, doUuTien: true, nhanQuangCao: true, ngayDang: true, donXinViecs: { where: { deletedAt: null }, select: { aiMatchScore: true } } },
     }),
     prisma.donXinViec.findMany({
       where: appWhere, orderBy: { ngayNop: 'desc' }, take: 4,
-      select: {
-        maDon: true, ngayNop: true, trangThai: true, aiMatchScore: true,
-        ungVien: { select: { maUngVien: true, tenUngVien: true, avatarUrl: true } },
-        congViec: { select: { tenCongViec: true } },
-      },
+      select: { maDon: true, ngayNop: true, trangThai: true, aiMatchScore: true, ungVien: { select: { maUngVien: true, tenUngVien: true, avatarUrl: true } }, congViec: { select: { tenCongViec: true } } },
     }),
   ]);
-  return {
-    company, totalJobsCount, jobsCreatedThisMonth, activeJobsCount, pendingJobsCount,
-    allScopedApps, todayInterviews, expiringJobs, recentJobsRaw, recentApplicantsRaw,
-  };
+  return { company, totalJobsCount, jobsCreatedThisMonth, activeJobsCount, pendingJobsCount, allScopedApps, todayInterviews, expiringJobs, recentJobsRaw, recentApplicantsRaw };
 }
 
 export async function buildEmployerDashboardOverview(
@@ -221,9 +227,7 @@ export async function buildEmployerDashboardOverview(
   const now = new Date();
   const bounds = getVnTimeBoundaries(now);
   const data = await queryDashboardData(prisma, ctx.maCongTy, jobWhere, appWhere, bounds);
-  const appSummary = summarizeApplications(
-    data.allScopedApps, bounds.startOfCurrentWeekVN, bounds.startOfLastWeekVN, now, range,
-  );
+  const appSummary = summarizeApplications(data.allScopedApps, bounds, now, range);
 
   const recentJobs: DashboardRecentJobItem[] = data.recentJobsRaw.map((job) => {
     const adLabel = job.nhanQuangCao ?? null;

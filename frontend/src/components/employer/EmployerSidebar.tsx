@@ -17,13 +17,13 @@ import {
 import LogoViecNgon from "@/components/LogoViecNgon";
 import { useEmployerNotifications } from "@/hooks/recruiter/useEmployerNotifications";
 
-const menuItems = [
+export const EMPLOYER_MENU_ITEMS = [
   { name: "Tổng quan", href: "/employer-dashboard", icon: LayoutDashboard },
   { name: "Đăng tin tuyển dụng", href: "/post-job", icon: PlusCircle },
   { name: "Quản lý đăng tin", href: "/employer-jobs", icon: Briefcase },
   { name: "Quản lý ứng viên", href: "/applications", icon: Users },
   { name: "Thông báo", href: "/employer-notifications", icon: Bell },
-  { name: "Hồ sơ công ty", href: "/company-profile", icon: Building2 },
+  { name: "Hồ sơ công ty", href: "/employer-company-profile", icon: Building2 },
   { name: "Chiến dịch quảng cáo", href: "/campaigns", icon: Megaphone },
   { name: "Gói dịch vụ & Bảng giá", href: "/pricing", icon: CreditCard },
   {
@@ -55,7 +55,7 @@ export default function EmployerSidebar() {
             Nhà tuyển dụng
           </div>
           <nav className="space-y-1">
-            {menuItems.map((item) => {
+            {EMPLOYER_MENU_ITEMS.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;

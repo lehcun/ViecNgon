@@ -1,2 +1,5 @@
-export { default } from "../employer-company-profile/page";
+import { redirect } from "next/navigation";
 
+export default function LegacyCompanyProfileRedirect() {
+  redirect("/employer-company-profile");
+}
