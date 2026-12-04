@@ -125,7 +125,27 @@ test.describe("Employer Multi-HR Isolation & Permissions", () => {
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     await mockCommonEmployerApis(page, "OWNER");
+    await page.route("**/recruiter/team", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          companyName: "ViecNgon Tech JSC",
+          summary: {
+            totalMembers: 1,
+            activeMembers: 1,
+            ownersCount: 1,
+            totalActiveJobs: 2,
+            totalUnreviewedApplications: 0,
+            totalTodayInterviews: 0,
+          },
+          members: [],
+        }),
+      }),
+    );
     await page.goto("/employer-permissions");
+
+    await page.getByRole("tab", { name: "Bảng phân quyền & Hướng dẫn" }).click();
 
     await expect(
       page.getByRole("heading", {

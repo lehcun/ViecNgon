@@ -27,7 +27,7 @@ export const EMPLOYER_MENU_ITEMS = [
   { name: "Chiến dịch quảng cáo", href: "/campaigns", icon: Megaphone },
   { name: "Gói dịch vụ & Bảng giá", href: "/pricing", icon: CreditCard },
   {
-    name: "Phân quyền & Hướng dẫn",
+    name: "Đội ngũ & Phân quyền",
     href: "/employer-permissions",
     icon: ShieldCheck,
   },

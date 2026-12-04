@@ -49,6 +49,12 @@ export class RecruiterController {
     return await this.recruiterService.getDashboardOverview(user.id, query);
   }
 
+  @Get('team')
+  @Roles('NHATUYENDUNG')
+  async getCompanyTeamOverview(@CurrentUser() user: jwtAuthGuard.AuthUser) {
+    return await this.recruiterService.getCompanyTeamOverview(user.id);
+  }
+
   @Get('job/metrics')
   @Roles('NHATUYENDUNG')
   async getJobMetrics(@CurrentUser() user: { id: string }) {

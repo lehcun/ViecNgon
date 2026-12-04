@@ -155,6 +155,7 @@ export const recruiterKeys = {
     [...recruiterKeys.all, "dashboard-overview", range, scope ?? "default"] as const,
   companyProfile: () => [...recruiterKeys.all, "company-profile"] as const,
   companyHrs: () => [...recruiterKeys.all, "company-hrs"] as const,
+  teamOverview: () => [...recruiterKeys.all, "team-overview"] as const,
   spotlightBanner: () => [...recruiterKeys.all, "spotlight-banner"] as const,
 };
 

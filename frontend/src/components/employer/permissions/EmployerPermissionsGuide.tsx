@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRightLeft,
@@ -17,6 +17,7 @@ import {
   PERMISSION_LEVEL_META,
 } from "@/constants/employer-permissions";
 import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
+import { CompanyTeamPanel } from "./CompanyTeamPanel";
 import { ErrorState } from "@/components/ui/StateViews";
 
 function PermissionsSkeleton() {
@@ -42,6 +43,9 @@ function PermissionsSkeleton() {
 
 export default function EmployerPermissionsGuide() {
   const { recruiterProfile, isLoading, isError } = useRecruiterProfile();
+  const [selectedTab, setSelectedTab] = useState<"team" | "permissions" | null>(
+    null,
+  );
 
   if (isLoading) {
     return <PermissionsSkeleton />;
@@ -61,6 +65,7 @@ export default function EmployerPermissionsGuide() {
   }
 
   const isOwner = recruiterProfile?.companyRole === "OWNER";
+  const activeTab = selectedTab ?? (isOwner ? "team" : "permissions");
   const companyName = recruiterProfile?.company?.name || "Quý doanh nghiệp";
   const hrName =
     recruiterProfile?.account?.userName ||
@@ -78,12 +83,59 @@ export default function EmployerPermissionsGuide() {
           <span>Quay lại Tổng quan</span>
         </Link>
         <h1 className="text-2xl font-bold text-text-primary tracking-tight">
-          Hướng dẫn &amp; Bảng phân quyền Nhà tuyển dụng
+          {activeTab === "team"
+            ? "Đội ngũ HR công ty"
+            : "Hướng dẫn & Bảng phân quyền Nhà tuyển dụng"}
         </h1>
         <p className="text-sm text-text-muted mt-1">
-          Quy tắc cô lập dữ liệu giữa Quản trị viên công ty và HR tuyển dụng nhằm tránh chồng chéo thao tác ứng viên.
+          {activeTab === "team"
+            ? `Theo dõi nhân sự tuyển dụng và khối lượng công việc thực tế tại ${companyName}.`
+            : "Quy tắc cô lập dữ liệu giữa Quản trị viên công ty và HR tuyển dụng nhằm tránh chồng chéo thao tác ứng viên."}
         </p>
+
+        <div
+          role="tablist"
+          aria-label="Đội ngũ và phân quyền nhà tuyển dụng"
+          className="mt-5 flex items-center gap-2 border-b border-border-default"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "team"}
+            onClick={() => setSelectedTab("team")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
+              activeTab === "team"
+                ? "border-primary text-primary font-bold"
+                : "border-transparent text-text-secondary hover:text-text-primary font-medium"
+            }`}
+          >
+            <Users size={16} />
+            <span>Đội ngũ HR công ty</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "permissions"}
+            onClick={() => setSelectedTab("permissions")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm border-b-2 transition-colors cursor-pointer ${
+              activeTab === "permissions"
+                ? "border-primary text-primary font-bold"
+                : "border-transparent text-text-secondary hover:text-text-primary font-medium"
+            }`}
+          >
+            <ShieldCheck size={16} />
+            <span>Bảng phân quyền &amp; Hướng dẫn</span>
+          </button>
+        </div>
       </div>
+
+      {activeTab === "team" ? (
+        <CompanyTeamPanel
+          isOwner={isOwner}
+          onSwitchToGuide={() => setSelectedTab("permissions")}
+        />
+      ) : (
+        <>
 
       {/* Thẻ trạng thái vai trò hiện tại */}
       <section className="bg-surface-card border border-border-default rounded-2xl p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -263,6 +315,8 @@ export default function EmployerPermissionsGuide() {
           ))}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }
