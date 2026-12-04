@@ -13,7 +13,6 @@ import type {
   RecommendedJobsResponse,
 } from '@viecngon/types';
 import { AuditLogService } from 'src/audit/audit-log.service';
-import { normalizePromotionBadge } from 'src/common/utils/package-tiers.util';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateJobDto } from './dto/create-job.dto';
@@ -44,7 +43,10 @@ import {
   getPublicJobs,
   getPublicRelatedJobs,
 } from './job-public-query.helper';
-import { getRecommendedJobsForCandidate } from './job-recommendation.helper';
+import {
+  getRecommendedJobsForCandidate,
+} from './job-recommendation.helper';
+import { consumeJobPostingQuota } from './job-quota.helper';
 import { buildUniqueJobSlug } from './job.mapper';
 
 @Injectable()
@@ -91,49 +93,33 @@ export class JobService {
     }
 
     const now = new Date();
-    return this.prisma.$transaction(async (tx) => {
-      const activeCampaign = await tx.muaQuangCao.findFirst({
-        where: {
-          nhaTuyenDung: { maCongTy: nhaTuyenDung.maCongTy },
-          trangThai: { in: ['Đang chạy', 'DANG_CHAY'] },
-          ngayKetThuc: { gte: now },
-          soLuotConLai: { gt: 0 },
-        },
-        include: { goiQuangCao: true },
-        orderBy: [{ goiQuangCao: { capDoUuTien: 'desc' } }, { ngayMua: 'asc' }],
-      });
+    const rawRequestedStatus = (jobData.trangThai || '').trim();
+    const isDraft =
+      rawRequestedStatus === 'NHAP' || rawRequestedStatus === 'Nháp';
+    const enforcedStatus = isDraft ? 'NHAP' : 'CHO_DUYET';
 
+    return this.prisma.$transaction(async (tx) => {
       let priorityLevel = 0;
       let promotionBadge: string | null = null;
+      let fundedCampaignId: string | null = null;
       let computedDeadline = jobData.ngayHetHan;
 
-      if (activeCampaign) {
-        priorityLevel = activeCampaign.goiQuangCao.capDoUuTien ?? 1;
-        promotionBadge =
-          activeCampaign.goiQuangCao.loaiHuyHieu ||
-          normalizePromotionBadge(
-            activeCampaign.goiQuangCao.loaiQuangCao,
-            priorityLevel,
-          );
+      if (!isDraft) {
+        const quota = await consumeJobPostingQuota(
+          tx,
+          nhaTuyenDung.maCongTy,
+          now,
+        );
+        priorityLevel = quota.priorityLevel;
+        promotionBadge = quota.promotionBadge;
+        fundedCampaignId = quota.maMua;
 
-        if (!computedDeadline && activeCampaign.goiQuangCao.thoiGianHieuLuc) {
+        if (!computedDeadline && quota.defaultDurationDays) {
           const autoExpire = new Date(now);
-          autoExpire.setDate(
-            autoExpire.getDate() + activeCampaign.goiQuangCao.thoiGianHieuLuc,
-          );
+          autoExpire.setDate(autoExpire.getDate() + quota.defaultDurationDays);
           computedDeadline = autoExpire.toISOString();
         }
-
-        await tx.muaQuangCao.update({
-          where: { maMua: activeCampaign.maMua },
-          data: { soLuotConLai: { decrement: 1 } },
-        });
       }
-
-      const rawRequestedStatus = (jobData.trangThai || '').trim();
-      const isDraft =
-        rawRequestedStatus === 'NHAP' || rawRequestedStatus === 'Nháp';
-      const enforcedStatus = isDraft ? 'NHAP' : 'CHO_DUYET';
 
       const createdJob = await tx.congViec.create({
         data: {
@@ -143,6 +129,7 @@ export class JobService {
           lastRefreshedAt: now,
           doUuTien: priorityLevel,
           nhanQuangCao: promotionBadge ? promotionBadge.slice(0, 30) : null,
+          maMua: fundedCampaignId,
           slug: uniqueSlug,
           moTa: cleanMoTa,
           yeuCauCongViec: cleanYeuCau,

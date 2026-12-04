@@ -6,8 +6,21 @@ export async function fetchCompanyDetailRecord(
   slug: string,
   now: Date,
 ): Promise<CompanyDetailRecord | null> {
-  return prisma.congTy.findUnique({
-    where: { slug },
+  return prisma.congTy.findFirst({
+    where: {
+      slug,
+      deletedAt: null,
+      OR: [
+        { trangThaiXacThuc: 'DA_XAC_THUC' },
+        {
+          nhaTuyenDungs: {
+            some: {
+              taiKhoan: { trangThai: 'HOATDONG', deletedAt: null },
+            },
+          },
+        },
+      ],
+    },
     select: {
       maCongTy: true,
       tenCongTy: true,

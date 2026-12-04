@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { JobDeleteCheckResponse } from '@viecngon/types';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
@@ -7,6 +7,7 @@ import { RepostJobDto } from './dto/repost-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
 import { evaluateJobDeleteConstraints } from './job-delete-guard.helper';
 import { requireOwnedEmployerJob } from './job-employer-query.helper';
+import { consumeJobPostingQuota } from './job-quota.helper';
 import { buildUniqueJobSlug } from './job.mapper';
 
 export async function updateEmployerJobRecord(
@@ -22,7 +23,15 @@ export async function updateEmployerJobRecord(
     'Bạn không có quyền chỉnh sửa tin tuyển dụng này.',
   );
 
-  const { kyNangs, ...fields } = dto;
+  const existingWithSkills = await prisma.congViec.findUnique({
+    where: { maCongViec: jobId },
+    select: {
+      congViecKyNangs: { select: { maKyNang: true } },
+    },
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { kyNangs, trangThai: _ignoredStatus, ...fields } = dto;
   const dataToUpdate: Prisma.CongViecUpdateInput = {};
 
   if (fields.moTa !== undefined) {
@@ -85,19 +94,43 @@ export async function updateEmployerJobRecord(
     }
   }
 
-  const isCriticalFieldChanged =
-    (fields.tenCongViec && fields.tenCongViec !== existingJob.tenCongViec) ||
-    (fields.moTa && fields.moTa !== existingJob.moTa) ||
-    (fields.yeuCauCongViec &&
-      fields.yeuCauCongViec !== existingJob.yeuCauCongViec);
+  const previousSkillIds = (existingWithSkills?.congViecKyNangs ?? [])
+    .map((k) => k.maKyNang)
+    .sort();
+  const nextSkillIds = Array.isArray(kyNangs) ? [...kyNangs].sort() : null;
+  const skillsChanged =
+    nextSkillIds !== null &&
+    (nextSkillIds.length !== previousSkillIds.length ||
+      nextSkillIds.some((id, idx) => id !== previousSkillIds[idx]));
 
-  if (fields.trangThai) {
-    dataToUpdate.trangThai = fields.trangThai;
-  } else if (
-    (existingJob.trangThai === 'DA_DUYET' ||
-      existingJob.trangThai === 'Đang tuyển') &&
-    isCriticalFieldChanged
-  ) {
+  const isCriticalFieldChanged =
+    (fields.tenCongViec !== undefined &&
+      fields.tenCongViec.trim() !== existingJob.tenCongViec) ||
+    (fields.moTa !== undefined && dataToUpdate.moTa !== existingJob.moTa) ||
+    (fields.yeuCauCongViec !== undefined &&
+      dataToUpdate.yeuCauCongViec !== existingJob.yeuCauCongViec) ||
+    (fields.mucLuongToiThieu !== undefined &&
+      Number(fields.mucLuongToiThieu ?? 0) !==
+        Number(existingJob.mucLuongToiThieu ?? 0)) ||
+    (fields.mucLuongToiDa !== undefined &&
+      Number(fields.mucLuongToiDa ?? 0) !==
+        Number(existingJob.mucLuongToiDa ?? 0)) ||
+    skillsChanged;
+
+  const isCurrentlyLive =
+    existingJob.trangThai === 'DA_DUYET' ||
+    existingJob.trangThai === 'Đang tuyển' ||
+    existingJob.trangThai === 'DANG_TUYEN' ||
+    existingJob.trangThai === 'ACTIVE';
+
+  const isCurrentlyRejected =
+    existingJob.trangThai === 'TU_CHOI' ||
+    existingJob.trangThai === 'TU_CHUOI' ||
+    existingJob.trangThai === 'Từ chối';
+
+  if (isCurrentlyLive && isCriticalFieldChanged) {
+    dataToUpdate.trangThai = 'CHO_DUYET';
+  } else if (isCurrentlyRejected) {
     dataToUpdate.trangThai = 'CHO_DUYET';
   }
 
@@ -130,33 +163,65 @@ export async function repostEmployerJobRecord(
   jobId: string,
   dto: RepostJobDto,
 ) {
-  await requireOwnedEmployerJob(
+  const { nhaTuyenDung, job } = await requireOwnedEmployerJob(
     prisma,
     userId,
     jobId,
     'Bạn không có quyền đăng lại tin tuyển dụng này.',
   );
 
-  const newDeadline = dto.ngayHetHanMoi
-    ? new Date(dto.ngayHetHanMoi)
-    : (() => {
-        const d = new Date();
-        d.setDate(d.getDate() + 30);
-        return d;
-      })();
+  if (job.anBoiAdmin) {
+    throw new BadRequestException(
+      'Tin tuyển dụng này đã bị Quản trị viên ẩn do vi phạm chính sách, không thể đăng lại.',
+    );
+  }
 
-  return prisma.congViec.update({
-    where: { maCongViec: jobId },
-    data: {
-      ngayDang: new Date(),
-      ngayHetHan: newDeadline,
-      trangThai: 'DA_DUYET',
-      ngayCapNhat: new Date(),
-    },
-    include: {
-      chiNhanh: true,
-      congViecKyNangs: { include: { kyNang: true } },
-    },
+  const now = new Date();
+  const isExpiredByDate = job.ngayHetHan
+    ? new Date(job.ngayHetHan) < now
+    : false;
+  const canRepostStatus =
+    isExpiredByDate ||
+    job.trangThai === 'HET_HAN' ||
+    job.trangThai === 'Hết hạn' ||
+    job.trangThai === 'DA_AN' ||
+    job.trangThai === 'Đã ẩn' ||
+    job.trangThai === 'Đã đóng';
+
+  if (!canRepostStatus) {
+    throw new BadRequestException(
+      'Chỉ có thể đăng lại các tin tuyển dụng đã hết hạn hoặc đang tạm ẩn.',
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const quota = await consumeJobPostingQuota(tx, nhaTuyenDung.maCongTy, now);
+
+    const newDeadline = dto.ngayHetHanMoi
+      ? new Date(dto.ngayHetHanMoi)
+      : (() => {
+          const d = new Date(now);
+          d.setDate(d.getDate() + (quota.defaultDurationDays || 30));
+          return d;
+        })();
+
+    return tx.congViec.update({
+      where: { maCongViec: jobId },
+      data: {
+        ngayDang: now,
+        ngayHetHan: newDeadline,
+        lastRefreshedAt: now,
+        trangThai: 'CHO_DUYET',
+        doUuTien: quota.priorityLevel,
+        nhanQuangCao: quota.promotionBadge,
+        maMua: quota.maMua,
+        ngayCapNhat: now,
+      },
+      include: {
+        chiNhanh: true,
+        congViecKyNangs: { include: { kyNang: true } },
+      },
+    });
   });
 }
 
@@ -172,10 +237,28 @@ export async function toggleEmployerJobVisibility(
     'Bạn không có quyền thao tác tin tuyển dụng này.',
   );
 
+  if (job.anBoiAdmin) {
+    throw new BadRequestException(
+      'Tin tuyển dụng này đã bị Quản trị viên ẩn do vi phạm, không thể tự bật hiển thị lại.',
+    );
+  }
+
   const isCurrentlyHidden =
     job.trangThai === 'DA_AN' ||
     job.trangThai === 'Đã đóng' ||
     job.trangThai === 'Đã ẩn';
+
+  const isCurrentlyVisible =
+    job.trangThai === 'DA_DUYET' ||
+    job.trangThai === 'Đang tuyển' ||
+    job.trangThai === 'DANG_TUYEN' ||
+    job.trangThai === 'ACTIVE';
+
+  if (!isCurrentlyHidden && !isCurrentlyVisible) {
+    throw new BadRequestException(
+      'Chỉ có thể ẩn hoặc hiện lại tin tuyển dụng đã được Quản trị viên phê duyệt.',
+    );
+  }
 
   return prisma.congViec.update({
     where: { maCongViec: jobId },

@@ -175,6 +175,9 @@ export class AdminUsersService {
                 website: true,
                 moHinhCongTy: true,
                 quyMo: true,
+                maSoThue: true,
+                giayPhepKdUrl: true,
+                trangThaiXacThuc: true,
               },
             },
             _count: { select: { congViecs: true } },
@@ -228,6 +231,12 @@ export class AdminUsersService {
             website: account.nhaTuyenDung.congTy.website,
             moHinhCongTy: account.nhaTuyenDung.congTy.moHinhCongTy,
             quyMo: account.nhaTuyenDung.congTy.quyMo,
+            maSoThue: account.nhaTuyenDung.congTy.maSoThue,
+            giayPhepKdUrl: account.nhaTuyenDung.congTy.giayPhepKdUrl,
+            trangThaiXacThuc: account.nhaTuyenDung.congTy.trangThaiXacThuc as
+              | 'CHO_XAC_THUC'
+              | 'DA_XAC_THUC'
+              | 'TU_CHOI',
             jobsCount: account.nhaTuyenDung._count.congViecs,
           }
         : null,
@@ -261,7 +270,13 @@ export class AdminUsersService {
             tenNguoiDung: true,
             vaiTro: true,
             trangThai: true,
-            nhaTuyenDung: { select: { maNTD: true } },
+            nhaTuyenDung: {
+              select: {
+                maNTD: true,
+                maCongTy: true,
+                vaiTroTrongCongTy: true,
+              },
+            },
           },
         });
         if (!target) {
@@ -286,11 +301,51 @@ export class AdminUsersService {
           }
         }
 
+        if (
+          target.vaiTro === 'NHATUYENDUNG' &&
+          dto.trangThai === 'KHOA' &&
+          target.nhaTuyenDung?.vaiTroTrongCongTy === 'OWNER'
+        ) {
+          const [otherActiveHrs, otherActiveOwners] = await Promise.all([
+            tx.nhaTuyenDung.count({
+              where: {
+                maCongTy: target.nhaTuyenDung.maCongTy,
+                maNTD: { not: target.nhaTuyenDung.maNTD },
+                taiKhoan: { deletedAt: null, trangThai: 'HOATDONG' },
+              },
+            }),
+            tx.nhaTuyenDung.count({
+              where: {
+                maCongTy: target.nhaTuyenDung.maCongTy,
+                maNTD: { not: target.nhaTuyenDung.maNTD },
+                vaiTroTrongCongTy: 'OWNER',
+                taiKhoan: { deletedAt: null, trangThai: 'HOATDONG' },
+              },
+            }),
+          ]);
+          if (otherActiveHrs > 0 && otherActiveOwners === 0) {
+            throw new BadRequestException(
+              'Không thể khóa Owner duy nhất khi doanh nghiệp vẫn còn nhân sự HR đang hoạt động. Vui lòng chỉ định một Owner khác trước.',
+            );
+          }
+        }
+
         const updated = await tx.taiKhoan.update({
           where: { maTaiKhoan: targetId },
           data: { trangThai: dto.trangThai },
           select: USER_LIST_SELECT,
         });
+
+        if (
+          dto.trangThai === 'HOATDONG' &&
+          target.vaiTro === 'NHATUYENDUNG' &&
+          target.nhaTuyenDung
+        ) {
+          await tx.congTy.update({
+            where: { maCongTy: target.nhaTuyenDung.maCongTy },
+            data: { trangThaiXacThuc: 'DA_XAC_THUC' },
+          });
+        }
 
         let autoHiddenJobs = 0;
         if (dto.trangThai === 'KHOA') {

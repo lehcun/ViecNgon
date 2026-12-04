@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
 } from 'class-validator';
 
 export class ScheduleInterviewDto {
@@ -18,6 +19,11 @@ export class ScheduleInterviewDto {
   @IsString()
   @IsOptional()
   moTa?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  diaDiem?: string;
 
   @IsBoolean()
   @IsNotEmpty()

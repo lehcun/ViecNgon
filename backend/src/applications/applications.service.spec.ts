@@ -60,7 +60,15 @@ describe('ApplicationsService', () => {
     prisma.ungVien.findUnique.mockResolvedValue(lowCompletionCandidate);
     prisma.congViec.findUnique.mockResolvedValue({
       maCongViec: 'job-1',
+      tenCongViec: 'Frontend React',
+      trangThai: 'DA_DUYET',
+      deletedAt: null,
       ngayHetHan: null,
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-tk-1',
+        hoTen: 'HR Test',
+        taiKhoan: { email: 'hr@corp.vn', tenNguoiDung: 'HR Test' },
+      },
     });
     prisma.donXinViec.findFirst.mockResolvedValue(null);
 
@@ -122,7 +130,15 @@ describe('ApplicationsService', () => {
     });
     prisma.congViec.findUnique.mockResolvedValue({
       maCongViec: 'job-1',
+      tenCongViec: 'Frontend React',
+      trangThai: 'DA_DUYET',
+      deletedAt: null,
       ngayHetHan: null,
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-tk-1',
+        hoTen: 'HR Test',
+        taiKhoan: { email: 'hr@corp.vn', tenNguoiDung: 'HR Test' },
+      },
     });
     prisma.donXinViec.findFirst.mockResolvedValue(null);
     prisma.donXinViec.create.mockResolvedValue({
@@ -139,6 +155,39 @@ describe('ApplicationsService', () => {
       'tk-1',
     );
     expect(res.data.maDon).toBe('don-sys');
+    expect(prisma.thongBao.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          maTaiKhoan: 'hr-tk-1',
+          duongDan: '/applications/don-sys',
+        }),
+      }),
+    );
+  });
+
+  it('chặn ứng tuyển vào tin nháp/chưa duyệt hoặc đã xóa mềm', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({
+      maUngVien: 'uv-1',
+      tenUngVien: 'Nguyễn A',
+      taiKhoan: { tenNguoiDung: 'Nguyễn A', sdt: '0901234567' },
+    });
+    prisma.congViec.findUnique.mockResolvedValue({
+      maCongViec: 'job-draft',
+      trangThai: 'NHAP',
+      deletedAt: null,
+      ngayHetHan: null,
+      nhaTuyenDung: { maTaiKhoan: 'hr-tk-1', taiKhoan: null },
+    });
+
+    await expect(
+      service.createApplication(
+        {
+          maCongViec: 'job-draft',
+          fileCvUrl: 'https://drive.google.com/file/d/external',
+        },
+        'tk-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 
   describe('updateApplicationStatus', () => {

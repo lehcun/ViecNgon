@@ -4,9 +4,11 @@ import { AuthService } from './auth.service';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy';
 import { getJwtSecret } from './jwt-secret.util';
+import { CloudinaryModule } from '../cloudinary/cloudinary.module';
 
 @Module({
   imports: [
+    CloudinaryModule,
     JwtModule.registerAsync({
       global: true,
       useFactory: () => ({

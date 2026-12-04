@@ -1,12 +1,19 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { PrismaService } from 'src/prisma/prisma.service';
-import type { PackageResponse } from '@viecngon/types';
+import type { EmployerQuotaSummary, PackageResponse } from '@viecngon/types';
 import { AuditLogService } from 'src/audit/audit-log.service';
 import {
   assertEmployerOwner,
   getEmployerContext,
 } from 'src/common/utils/employer-scope.helper';
 import { resolvePackageTierTemplate } from 'src/common/utils/package-tiers.util';
+import { computeEmployerQuotaSummary } from 'src/job/job-quota.helper';
 
 @Injectable()
 export class CampaignService {
@@ -111,6 +118,12 @@ export class CampaignService {
     }));
   }
 
+  // 2.1 API lấy tổng quan lượt đăng tin (gói trả phí + 2 tin cơ bản miễn phí/tháng)
+  async getQuotaSummary(maTaiKhoan: string): Promise<EmployerQuotaSummary> {
+    const hr = await getEmployerContext(this.prisma, maTaiKhoan);
+    return computeEmployerQuotaSummary(this.prisma, hr.maCongTy);
+  }
+
   // 3. API Thanh toán & Kích hoạt gói dịch vụ trong Transaction
   async purchasePackage(maTaiKhoan: string, maGoi: string) {
     const hr = await getEmployerContext(this.prisma, maTaiKhoan);
@@ -120,6 +133,11 @@ export class CampaignService {
       where: { maGoi },
     });
     if (!pkg) throw new NotFoundException('Không tìm thấy gói dịch vụ này');
+    if (pkg.trangThai !== 'HOATDONG') {
+      throw new BadRequestException(
+        'Gói dịch vụ này hiện đã ngừng cung cấp.',
+      );
+    }
 
     const template = resolvePackageTierTemplate({
       tieuDe: pkg.tieuDe,
@@ -150,11 +168,13 @@ export class CampaignService {
           ngayMua: now,
           trangThai: 'Đang chạy',
           maNTD: hr.maNTD,
+          maCongTy: hr.maCongTy,
           maGoi: pkg.maGoi,
         },
       });
 
       // 3.2 Tạo hóa đơn thanh toán
+      const txSuffix = randomBytes(3).toString('hex').toUpperCase();
       await tx.thanhToan.create({
         data: {
           ngayThanhToan: now,
@@ -162,26 +182,12 @@ export class CampaignService {
           phuongThucTT: 'VNPay (Giả lập)',
           trangThaiTT: 'Thành công',
           ghiChu: `Thanh toán thành công gói ${pkg.tieuDe}`.slice(0, 255),
-          maGiaoDichDoiTac: `VNPAY_${Date.now()}`.slice(0, 100),
+          maGiaoDichDoiTac: `VNPAY_${Date.now()}_${txSuffix}`.slice(0, 100),
           maMua: newCampaign.maMua,
         },
       });
 
-      // 3.3 Nâng cấp ưu tiên cho các tin đang tuyển hiện tại của HR nếu gói mới cao hơn
-      await tx.congViec.updateMany({
-        where: {
-          maNTD: hr.maNTD,
-          trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-          doUuTien: { lt: priorityLevel },
-        },
-        data: {
-          doUuTien: priorityLevel,
-          nhanQuangCao: badgeType,
-          lastRefreshedAt: now,
-        },
-      });
-
-      // 3.4 Tạo thông báo cho HR
+      // 3.3 Tạo thông báo cho HR
       await tx.thongBao.create({
         data: {
           tieuDe: '💳 Thanh toán gói dịch vụ thành công'.slice(0, 100),

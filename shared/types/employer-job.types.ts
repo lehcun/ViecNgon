@@ -17,6 +17,7 @@ export type EmployerJobStatus =
   | "ALL"
   | "CHO_DUYET"
   | "DA_DUYET"
+  | "TU_CHOI"
   | "TU_CHUOI"
   | "NHAP"
   | "HET_HAN"
@@ -78,6 +79,7 @@ export interface EmployerJobListItem {
   skills: EmployerJobSkillInfo[];
   branch: EmployerJobBranchInfo | null;
   isExpired: boolean;
+  hiddenByAdmin?: boolean;
   ownerHrId?: string;
   ownerHrName?: string;
   isOwnedByCurrentHr?: boolean;
@@ -88,6 +90,7 @@ export interface EmployerJobStatusCounts {
   ALL: number;
   DA_DUYET: number;
   CHO_DUYET: number;
+  TU_CHOI?: number;
   TU_CHUOI: number;
   NHAP: number;
   HET_HAN: number;
@@ -134,6 +137,7 @@ export interface EmployerJobDetailResponse {
   branch: EmployerJobBranchInfo | null;
   applicationsCount: number;
   isExpired: boolean;
+  hiddenByAdmin?: boolean;
   ownerHrId?: string;
   ownerHrName?: string;
   isOwnedByCurrentHr?: boolean;

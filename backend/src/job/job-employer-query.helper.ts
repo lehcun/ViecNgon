@@ -30,8 +30,8 @@ export async function requireOwnedEmployerJob(
   forbiddenMessage: string,
 ) {
   const ctx = await getEmployerContext(prisma, userId);
-  const job = await prisma.congViec.findUnique({
-    where: { maCongViec: jobId },
+  const job = await prisma.congViec.findFirst({
+    where: { maCongViec: jobId, deletedAt: null },
     include: { nhaTuyenDung: true },
   });
 
@@ -63,6 +63,7 @@ function buildEmployerStatusCounts(
     ALL: allCompanyJobs.length,
     DA_DUYET: 0,
     CHO_DUYET: 0,
+    TU_CHOI: 0,
     TU_CHUOI: 0,
     NHAP: 0,
     HET_HAN: 0,
@@ -79,7 +80,8 @@ function buildEmployerStatusCounts(
       countsByStatus.CHO_DUYET++;
     } else if (st === 'DA_AN' || st === 'Đã ẩn' || st === 'Đã đóng') {
       countsByStatus.DA_AN++;
-    } else if (st === 'TU_CHUOI' || st === 'Từ chối') {
+    } else if (st === 'TU_CHOI' || st === 'TU_CHUOI' || st === 'Từ chối') {
+      countsByStatus.TU_CHOI++;
       countsByStatus.TU_CHUOI++;
     } else if (st === 'NHAP' || st === 'Nháp') {
       countsByStatus.NHAP++;
@@ -111,10 +113,11 @@ export async function getEmployerJobsList(
   const baseScopeWhere: Prisma.CongViecWhereInput =
     scope === 'company'
       ? {
+          deletedAt: null,
           nhaTuyenDung: { maCongTy: ctx.maCongTy },
           ...(targetOwnerHrId ? { maNTD: targetOwnerHrId } : {}),
         }
-      : { maNTD: ctx.maNTD };
+      : { maNTD: ctx.maNTD, deletedAt: null };
 
   const allScopedJobs = await prisma.congViec.findMany({
     where: baseScopeWhere,
@@ -122,39 +125,49 @@ export async function getEmployerJobsList(
   });
 
   const countsByStatus = buildEmployerStatusCounts(allScopedJobs, now);
-  const whereCondition: Prisma.CongViecWhereInput = { ...baseScopeWhere };
+  const andFilters: Prisma.CongViecWhereInput[] = [baseScopeWhere];
 
   if (search?.trim()) {
     const term = search.trim();
-    whereCondition.OR = [
-      { tenCongViec: { contains: term } },
-      { thanhPho: { contains: term } },
-      { capBac: { contains: term } },
-    ];
+    andFilters.push({
+      OR: [
+        { tenCongViec: { contains: term } },
+        { thanhPho: { contains: term } },
+        { capBac: { contains: term } },
+      ],
+    });
   }
 
   if (status && status !== 'ALL') {
     const upperStatus = status.toUpperCase();
     if (upperStatus === 'HET_HAN') {
-      whereCondition.OR = [
-        { trangThai: { in: ['HET_HAN', 'Hết hạn'] } },
-        { ngayHetHan: { lt: now } },
-      ];
+      andFilters.push({
+        OR: [
+          { trangThai: { in: ['HET_HAN', 'Hết hạn'] } },
+          { ngayHetHan: { lt: now } },
+        ],
+      });
     } else if (upperStatus === 'DA_DUYET' || upperStatus === 'DANG_TUYEN') {
-      whereCondition.AND = [
-        { trangThai: { in: ['DA_DUYET', 'DANG_TUYEN', 'Đang tuyển'] } },
-        { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
-      ];
+      andFilters.push({
+        trangThai: { in: ['DA_DUYET', 'DANG_TUYEN', 'Đang tuyển'] },
+      });
+      andFilters.push({
+        OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
+      });
     } else if (upperStatus === 'CHO_DUYET') {
-      whereCondition.trangThai = { in: ['CHO_DUYET', 'Chờ duyệt'] };
+      andFilters.push({ trangThai: { in: ['CHO_DUYET', 'Chờ duyệt'] } });
     } else if (upperStatus === 'DA_AN') {
-      whereCondition.trangThai = { in: ['DA_AN', 'Đã ẩn', 'Đã đóng'] };
-    } else if (upperStatus === 'TU_CHUOI') {
-      whereCondition.trangThai = { in: ['TU_CHOI', 'TU_CHUOI', 'Từ chối'] };
+      andFilters.push({ trangThai: { in: ['DA_AN', 'Đã ẩn', 'Đã đóng'] } });
+    } else if (upperStatus === 'TU_CHOI' || upperStatus === 'TU_CHUOI') {
+      andFilters.push({
+        trangThai: { in: ['TU_CHOI', 'TU_CHUOI', 'Từ chối'] },
+      });
     } else if (upperStatus === 'NHAP') {
-      whereCondition.trangThai = { in: ['NHAP', 'Nháp'] };
+      andFilters.push({ trangThai: { in: ['NHAP', 'Nháp'] } });
     }
   }
+
+  const whereCondition: Prisma.CongViecWhereInput = { AND: andFilters };
 
   let orderBy: Prisma.CongViecOrderByWithRelationInput = { ngayDang: 'desc' };
   if (sortBy === 'expiring_soon') {
@@ -210,8 +223,8 @@ export async function getEmployerJobDetail(
 ): Promise<EmployerJobDetailResponse> {
   const ctx = await getEmployerContext(prisma, userId);
 
-  const job = await prisma.congViec.findUnique({
-    where: { maCongViec: jobId },
+  const job = await prisma.congViec.findFirst({
+    where: { maCongViec: jobId, deletedAt: null },
     include: {
       nhaTuyenDung: {
         include: { taiKhoan: { select: { email: true } } },

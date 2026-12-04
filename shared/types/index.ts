@@ -99,6 +99,17 @@ export interface RegisterResponse {
   };
 }
 
+export type CompanyVerificationStatus =
+  | "CHO_XAC_THUC"
+  | "DA_XAC_THUC"
+  | "TU_CHOI";
+
+export interface CompanyKybInfo {
+  taxCode: string | null;
+  businessLicenseUrl: string | null;
+  verificationStatus: CompanyVerificationStatus;
+}
+
 export interface RegisterEmployerPayload {
   // Bước 1: Thông tin tài khoản & Người đại diện
   employerName: string;
@@ -107,14 +118,15 @@ export interface RegisterEmployerPayload {
   title: string;
   password: string;
 
-  // Bước 2: Thông tin doanh nghiệp
+  // Bước 2: Thông tin doanh nghiệp & Xác thực KYB
   companyName: string;
   location: string;
   address?: string;
   website?: string;
   companyModel?: string;
   companySize?: string;
-  maCongTy?: string;
+  taxCode: string;
+  businessLicenseUrl: string;
 }
 
 export interface RegisterEmployerResponse {
@@ -721,12 +733,23 @@ export interface ApplyJobPayload {
 
 import type { SharedCandidateEvaluationDto } from "./reviews.types";
 
+export interface InterviewScheduleItem {
+  id: string;
+  scheduledAt: string | null;
+  mode: "ONLINE" | "OFFLINE" | string;
+  location: string | null;
+  meetingLink: string | null;
+  note: string | null;
+  status: string;
+}
+
 export interface AppliedJobItem {
   applicationId: string;
   appliedDate: string;
   applicationStatus: string; // 'CHO_DUYET' | 'DA_XEM' | 'PHU_HOP' | 'PHONG_VAN' | 'TRUNG_TUYEN' | 'KHONG_PHU_HOP'
   cvUrl: string | null;
   sharedEvaluations?: SharedCandidateEvaluationDto[];
+  interviews?: InterviewScheduleItem[];
   job: {
     id: string;
     title: string;
@@ -922,6 +945,7 @@ export interface ApplicationDetailResponse {
     endDate: Date | string | null;
     gpa: string | null;
   }[];
+  interviews?: InterviewScheduleItem[];
 }
 
 export interface ScheduleInterviewPayload {
@@ -929,6 +953,7 @@ export interface ScheduleInterviewPayload {
   tieuDe: string;
   thoiGian: string; // Định dạng ISO 8601
   moTa?: string;
+  diaDiem?: string;
   taoGoogleMeet: boolean;
 }
 
@@ -1032,6 +1057,14 @@ export interface CampaignResponse {
   trangThai: CampaignStatus;
   priorityLevel?: number;
   badgeType?: string | null;
+}
+
+export interface EmployerQuotaSummary {
+  paidCreditsRemaining: number;
+  freeMonthlyLimit: number;
+  freeMonthlyUsed: number;
+  freeMonthlyRemaining: number;
+  totalAvailableCredits: number;
 }
 
 // =====================================================================

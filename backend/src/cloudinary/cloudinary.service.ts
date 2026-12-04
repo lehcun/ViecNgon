@@ -128,4 +128,56 @@ export class CloudinaryService {
       throw new Error('Upload ảnh lên Cloud thất bại!');
     }
   }
+
+  /**
+   * Upload Giấy phép kinh doanh (PDF, JPG, PNG, WEBP <= 5MB) cho quy trình KYB
+   */
+  async uploadBusinessLicense(file: UploadedBinaryFile): Promise<string> {
+    const allowedMimeTypes = new Set([
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ]);
+
+    if (!file || !file.buffer) {
+      throw new BadRequestException(
+        'Vui lòng tải lên tệp Giấy phép kinh doanh hợp lệ.',
+      );
+    }
+
+    if (!allowedMimeTypes.has(file.mimetype)) {
+      throw new BadRequestException(
+        'Giấy phép kinh doanh chỉ hỗ trợ định dạng PDF, JPG, PNG hoặc WEBP.',
+      );
+    }
+
+    if (
+      file.mimetype === 'application/pdf' &&
+      file.buffer.subarray(0, 4).toString('ascii') !== '%PDF'
+    ) {
+      throw new BadRequestException('Tệp PDF Giấy phép kinh doanh không hợp lệ.');
+    }
+
+    if ((file.size ?? file.buffer.length) > 5 * 1024 * 1024) {
+      throw new BadRequestException(
+        'Dung lượng tệp Giấy phép kinh doanh tối đa là 5MB.',
+      );
+    }
+
+    try {
+      const b64 = Buffer.from(file.buffer).toString('base64');
+      const dataURI = `data:${file.mimetype};base64,${b64}`;
+
+      const result = await cloudinary.uploader.upload(dataURI, {
+        folder: 'viecngon_business_licenses',
+        resource_type: 'auto',
+      });
+
+      return result.secure_url;
+    } catch (error) {
+      console.error('Lỗi khi upload GPKD lên Cloudinary:', error);
+      throw new Error('Upload Giấy phép kinh doanh lên Cloud thất bại!');
+    }
+  }
 }

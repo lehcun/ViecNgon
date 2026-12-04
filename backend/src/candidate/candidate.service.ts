@@ -363,6 +363,9 @@ export class CandidateService {
             ngayDanhGia: true,
           },
         },
+        lichPhongVans: {
+          orderBy: { thoiGian: 'desc' },
+        },
         congViec: {
           include: {
             nhaTuyenDung: {

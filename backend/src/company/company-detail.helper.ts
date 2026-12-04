@@ -59,13 +59,13 @@ export async function getCompanyDetailBySlugHelper(
       ? Math.round(
           (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10,
         ) / 10
-      : 4.8;
+      : 0;
   const recommendPercent =
     reviews.length > 0
       ? Math.round(
           (reviews.filter((r) => r.recommend).length / reviews.length) * 100,
         )
-      : 97;
+      : 0;
 
   const allActiveJobs: CompanyActiveJobItem[] = (company.nhaTuyenDungs ?? [])
     .flatMap((hr): CompanyDetailJobRow[] => hr.congViecs ?? [])

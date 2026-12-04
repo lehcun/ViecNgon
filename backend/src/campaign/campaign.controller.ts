@@ -23,6 +23,14 @@ export class CampaignController {
     return await this.campaignService.getMyCampaigns(user.id);
   }
 
+  // API 2.1: GET /campaigns/quota -> Tổng quan lượt đăng tin (gói + miễn phí tháng)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('NHATUYENDUNG')
+  @Get('quota')
+  async getQuota(@CurrentUser() user: { id: string }) {
+    return await this.campaignService.getQuotaSummary(user.id);
+  }
+
   // API 3: POST /campaigns/purchase -> Chỉ Nhà tuyển dụng đã kích hoạt
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('NHATUYENDUNG')

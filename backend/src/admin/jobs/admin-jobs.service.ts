@@ -176,6 +176,7 @@ export class AdminJobsService {
           tenCongViec: true,
           trangThai: true,
           ngayHetHan: true,
+          maMua: true,
           nhaTuyenDung: {
             select: {
               maTaiKhoan: true,
@@ -215,9 +216,27 @@ export class AdminJobsService {
             ? 'TU_CHOI'
             : 'DA_AN';
 
+      const refundedCredit =
+        dto.action === 'REJECT' &&
+        (target.trangThai === 'CHO_DUYET' ||
+          target.trangThai === 'Chờ duyệt') &&
+        Boolean(target.maMua);
+
+      if (refundedCredit && target.maMua) {
+        await tx.muaQuangCao.updateMany({
+          where: { maMua: target.maMua },
+          data: { soLuotConLai: { increment: 1 } },
+        });
+      }
+
       const updated = await tx.congViec.update({
         where: { maCongViec: id },
-        data: { trangThai: nextStatus },
+        data: {
+          trangThai: nextStatus,
+          ...(dto.action === 'HIDE' ? { anBoiAdmin: true } : {}),
+          ...(dto.action === 'APPROVE' ? { anBoiAdmin: false } : {}),
+          ...(refundedCredit ? { maMua: null } : {}),
+        },
         select: ADMIN_JOB_LIST_SELECT,
       });
 

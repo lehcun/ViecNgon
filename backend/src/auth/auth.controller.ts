@@ -10,8 +10,17 @@ import {
   UnauthorizedException,
   Patch,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  Optional,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
+import {
+  CloudinaryService,
+  type UploadedBinaryFile,
+} from '../cloudinary/cloudinary.service';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import express from 'express';
@@ -73,6 +82,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private jwtService: JwtService,
+    @Optional() private readonly cloudinaryService?: CloudinaryService,
   ) {}
 
   @Get('me')
@@ -161,6 +171,29 @@ export class AuthController {
   @Post('resend-verification')
   async resendVerification(@Body() dto: ResendVerificationDto) {
     return await this.authService.resendVerificationEmail(dto);
+  }
+
+  // Upload Giấy phép kinh doanh (KYB) trước khi hoàn tất đăng ký Nhà tuyển dụng
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('register/employer/upload-license')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  async uploadBusinessLicense(
+    @UploadedFile() file: UploadedBinaryFile | undefined,
+  ) {
+    if (!this.cloudinaryService) {
+      throw new BadRequestException('Dịch vụ lưu trữ chưa sẵn sàng.');
+    }
+    if (!file) {
+      throw new BadRequestException(
+        'Vui lòng chọn tệp Giấy phép kinh doanh (PDF, JPG, PNG hoặc WEBP).',
+      );
+    }
+    const url = await this.cloudinaryService.uploadBusinessLicense(file);
+    return { url };
   }
 
   // Đăng ký cho HR (Public - Admin-Managed Onboarding, chống spam 3 lượt/15 phút/IP)

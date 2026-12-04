@@ -21,6 +21,19 @@ export class CompanyService {
   async getCompaniesWithJobCount() {
     const now = new Date();
     const companies = await this.prisma.congTy.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { trangThaiXacThuc: 'DA_XAC_THUC' },
+          {
+            nhaTuyenDungs: {
+              some: {
+                taiKhoan: { trangThai: 'HOATDONG', deletedAt: null },
+              },
+            },
+          },
+        ],
+      },
       select: {
         maCongTy: true,
         tenCongTy: true,
@@ -131,6 +144,17 @@ export class CompanyService {
 
     const companies = await this.prisma.congTy.findMany({
       where: {
+        deletedAt: null,
+        OR: [
+          { trangThaiXacThuc: 'DA_XAC_THUC' },
+          {
+            nhaTuyenDungs: {
+              some: {
+                taiKhoan: { trangThai: 'HOATDONG', deletedAt: null },
+              },
+            },
+          },
+        ],
         nhaTuyenDungs: {
           some: {
             muaQuangCaos: {

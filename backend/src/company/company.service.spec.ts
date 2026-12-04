@@ -102,7 +102,7 @@ describe('CompanyService', () => {
   });
 
   it('trả về getCompanyDetailBySlug đầy đủ citiesDisplay, branches kèm tọa độ, reviews và sectionImages', async () => {
-    prisma.congTy.findUnique.mockResolvedValue({
+    prisma.congTy.findFirst.mockResolvedValue({
       maCongTy: 'ct-1',
       tenCongTy: 'MoMo',
       logoUrl: null,
@@ -180,6 +180,41 @@ describe('CompanyService', () => {
     expect(detail.reviewSummary?.latestReview?.title).toBe('Môi trường tuyệt vời');
     expect(detail.totalPosts).toBe(1);
     expect(detail.followerCount).toBe(12);
+  });
+
+  it('getCompanyDetailBySlug không bịa rating 4.8 hay giải thưởng giả khi công ty chưa có dữ liệu', async () => {
+    prisma.congTy.findFirst.mockResolvedValue({
+      maCongTy: 'ct-empty',
+      tenCongTy: 'Startup Mới',
+      logoUrl: null,
+      diaChi: 'Đà Nẵng',
+      website: null,
+      slug: 'startup-moi',
+      moTa: null,
+      phucLoi: null,
+      chuyenMon: null,
+      aboutMe: null,
+      quocGia: 'Việt Nam',
+      thanhPho: 'Đà Nẵng',
+      moHinhCongTy: null,
+      linhVuc: null,
+      quyMo: null,
+      thoiGianLamViec: null,
+      chinhSachOT: null,
+      giaiThuong: null,
+      hinhAnhCongTyJson: null,
+      chiNhanhs: [],
+      baiViets: [],
+      _count: { nguoiTheoDois: 0 },
+      nhaTuyenDungs: [],
+    });
+    prisma.danhGia.findMany.mockResolvedValue([]);
+
+    const detail = await service.getCompanyDetailBySlug('startup-moi');
+    expect(detail.awards).toEqual([]);
+    expect(detail.reviewSummary?.averageRating).toBe(0);
+    expect(detail.reviewSummary?.recommendPercent).toBe(0);
+    expect(detail.reviewSummary?.totalReviews).toBe(0);
   });
 
   it('toggleFollow thêm mới và xóa theo dõi công ty cho ứng viên', async () => {

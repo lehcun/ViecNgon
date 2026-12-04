@@ -15,6 +15,8 @@ export type AdminUserStatus = 'HOATDONG' | 'KHOA' | 'CHUAKICHHOAT';
 
 export type AdminUserProvider = 'LOCAL' | 'GOOGLE';
 
+export type AdminCompanyKybStatus = 'CHO_XAC_THUC' | 'DA_XAC_THUC' | 'TU_CHOI';
+
 export type AdminUserSortBy = 'ngayTao' | 'tenNguoiDung' | 'email';
 
 export type AdminSortOrder = 'asc' | 'desc';
@@ -94,6 +96,9 @@ export interface AdminUserDetailResponse extends AdminUserListItem {
     website?: string | null;
     moHinhCongTy?: string | null;
     quyMo?: string | null;
+    maSoThue?: string | null;
+    giayPhepKdUrl?: string | null;
+    trangThaiXacThuc?: AdminCompanyKybStatus;
     jobsCount: number;
   } | null;
   recentNotifications: Array<{

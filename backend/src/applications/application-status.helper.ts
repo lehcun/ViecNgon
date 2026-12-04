@@ -169,3 +169,67 @@ export function buildDecisionEmailHtml(params: {
 </div>`,
   };
 }
+
+export function buildNewApplicationEmailHtml(params: {
+  hrName: string;
+  candidateName: string;
+  jobTitle: string;
+  applicationUrl: string;
+}): { subject: string; html: string } {
+  const subject =
+    `[ViecNgon] Ứng viên mới cho vị trí ${params.jobTitle}`.slice(0, 200);
+  return {
+    subject,
+    html: `<div style="font-family: Arial, sans-serif; line-height: 1.65; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+  <h2 style="margin-top: 0; color: #2563EB;">Có hồ sơ ứng tuyển mới</h2>
+  <p>Chào ${escapeHtml(params.hrName)},</p>
+  <p>Ứng viên <strong>${escapeHtml(params.candidateName)}</strong> vừa nộp hồ sơ ứng tuyển vào vị trí <strong>${escapeHtml(params.jobTitle)}</strong>.</p>
+  <p style="margin-top: 20px;">
+    <a href="${escapeHtml(params.applicationUrl)}" style="display: inline-block; padding: 10px 18px; background: #2563EB; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 600;">Xem hồ sơ ứng viên</a>
+  </p>
+</div>`,
+  };
+}
+
+export function buildInterviewFallbackEmailHtml(params: {
+  candidateName: string;
+  companyName: string;
+  jobTitle: string;
+  interviewTitle: string;
+  scheduledAtText: string;
+  isOnline: boolean;
+  location?: string | null;
+  meetingLink?: string | null;
+  note?: string | null;
+}): { subject: string; html: string } {
+  const subject =
+    `[${params.companyName}] Thư mời phỏng vấn: ${params.interviewTitle}`.slice(
+      0,
+      200,
+    );
+  const modeLabel = params.isOnline
+    ? 'Phỏng vấn trực tuyến (Online)'
+    : 'Phỏng vấn trực tiếp tại văn phòng';
+  const detailLine = params.isOnline
+    ? params.meetingLink
+      ? `<p><strong>Link phòng họp:</strong> <a href="${escapeHtml(params.meetingLink)}">${escapeHtml(params.meetingLink)}</a></p>`
+      : '<p><strong>Link phòng họp:</strong> Nhà tuyển dụng sẽ gửi thông tin phòng họp trực tuyến trước giờ phỏng vấn.</p>'
+    : `<p><strong>Địa điểm:</strong> ${escapeHtml(params.location || 'Theo thông báo từ Nhà tuyển dụng')}</p>`;
+  const noteLine = params.note
+    ? `<p><strong>Ghi chú từ HR:</strong><br/>${escapeHtml(params.note).replaceAll('\n', '<br/>')}</p>`
+    : '';
+
+  return {
+    subject,
+    html: `<div style="font-family: Arial, sans-serif; line-height: 1.65; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+  <h2 style="margin-top: 0; color: #2563EB;">Thư mời phỏng vấn từ ${escapeHtml(params.companyName)}</h2>
+  <p>Chào ${escapeHtml(params.candidateName)},</p>
+  <p>Bạn có lịch hẹn phỏng vấn cho vị trí <strong>${escapeHtml(params.jobTitle)}</strong>:</p>
+  <p><strong>Chủ đề:</strong> ${escapeHtml(params.interviewTitle)}</p>
+  <p><strong>Thời gian:</strong> ${escapeHtml(params.scheduledAtText)} (GMT+7)</p>
+  <p><strong>Hình thức:</strong> ${modeLabel}</p>
+  ${detailLine}
+  ${noteLine}
+</div>`,
+  };
+}

@@ -167,17 +167,11 @@ export function parseSectionImages(raw?: string | null): CompanySectionImages {
 }
 
 export function parseAwards(raw?: string | null): string[] {
-  const defaults = [
-    'Công ty IT tốt nhất Việt Nam 2026',
-    'Công ty IT tốt nhất Việt Nam 2025',
-    'Công ty IT tốt nhất Việt Nam 2023',
-  ];
-  if (!raw?.trim()) return defaults;
-  const items = raw
+  if (!raw?.trim()) return [];
+  return raw
     .split(/[;\n]+/)
     .map((item) => item.trim())
     .filter(Boolean);
-  return items.length > 0 ? items : defaults;
 }
 
 export function extractBenefitHighlights(html?: string | null): string[] {

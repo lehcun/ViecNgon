@@ -29,6 +29,8 @@ import {
 } from 'src/candidate/utils/profile-completion.util';
 import {
   buildDecisionEmailHtml,
+  buildInterviewFallbackEmailHtml,
+  buildNewApplicationEmailHtml,
   buildStatusNotification,
   isTerminalApplicationStatus,
   validateStatusTransition,
@@ -67,13 +69,29 @@ export class ApplicationsService {
       throw new NotFoundException('Hồ sơ ứng viên này không tồn tại.');
     }
 
-    // 2. Kiểm tra xem Công việc có tồn tại và còn hạn nộp hồ sơ không
+    // 2. Kiểm tra xem Công việc có tồn tại, đang công khai và còn hạn nộp hồ sơ không
     const job = await this.prisma.congViec.findUnique({
       where: { maCongViec },
+      include: {
+        nhaTuyenDung: {
+          select: {
+            maTaiKhoan: true,
+            hoTen: true,
+            taiKhoan: { select: { email: true, tenNguoiDung: true } },
+          },
+        },
+      },
     });
 
-    if (!job) {
+    if (!job || job.deletedAt) {
       throw new NotFoundException('Công việc này không tồn tại.');
+    }
+
+    const publicJobStatuses = new Set(['DA_DUYET', 'Đang tuyển', 'ACTIVE']);
+    if (!publicJobStatuses.has(job.trangThai)) {
+      throw new BadRequestException(
+        'Tin tuyển dụng này hiện không ở trạng thái mở nhận hồ sơ.',
+      );
     }
 
     if (job.ngayHetHan && new Date(job.ngayHetHan) < new Date()) {
@@ -129,17 +147,56 @@ export class ApplicationsService {
       throw new BadRequestException('Vui lòng cung cấp CV để ứng tuyển.');
     }
 
-    // 5. Tiến hành lưu Đơn xin việc vào cơ sở dữ liệu
-    const newApplication = await this.prisma.donXinViec.create({
-      data: {
-        maCongViec,
-        maUngVien: candidate.maUngVien,
-        chiTiet: coverLetter || chiTiet || null,
-        fileCvUrl: finalCvUrl,
-        ngayNop: new Date(),
-        trangThai: 'Chờ xử lý',
-      },
+    // 5. Tiến hành lưu Đơn xin việc & tạo thông báo cho HR phụ trách trong Transaction
+    const candidateDisplayName =
+      candidate.tenUngVien || candidate.taiKhoan?.tenNguoiDung || 'Ứng viên';
+    const newApplication = await this.prisma.$transaction(async (tx) => {
+      const createdApp = await tx.donXinViec.create({
+        data: {
+          maCongViec,
+          maUngVien: candidate.maUngVien,
+          chiTiet: coverLetter || chiTiet || null,
+          fileCvUrl: finalCvUrl,
+          ngayNop: new Date(),
+          trangThai: 'Chờ xử lý',
+        },
+      });
+
+      await tx.thongBao.create({
+        data: {
+          maTaiKhoan: job.nhaTuyenDung.maTaiKhoan,
+          tieuDe: `Ứng viên mới: ${candidateDisplayName}`.slice(0, 255),
+          noiDung: `${candidateDisplayName} vừa nộp hồ sơ ứng tuyển vào vị trí "${job.tenCongViec}".`,
+          trangThai: 'CHUA_DOC',
+          duongDan: `/applications/${createdApp.maDon}`.slice(0, 255),
+        },
+      });
+
+      return createdApp;
     });
+
+    const hrEmailAddress = job.nhaTuyenDung.taiKhoan?.email;
+    if (hrEmailAddress) {
+      const frontendBase = (
+        process.env.FRONTEND_URL || 'http://localhost:3000'
+      ).replace(/\/+$/, '');
+      const { subject, html } = buildNewApplicationEmailHtml({
+        hrName:
+          job.nhaTuyenDung.hoTen ||
+          job.nhaTuyenDung.taiKhoan?.tenNguoiDung ||
+          'Nhà tuyển dụng',
+        candidateName: candidateDisplayName,
+        jobTitle: job.tenCongViec,
+        applicationUrl: `${frontendBase}/applications/${newApplication.maDon}`,
+      });
+      void this.mailerService
+        .sendMail({ to: hrEmailAddress, subject, html })
+        .catch((err: unknown) => {
+          this.logger.warn(
+            `Gửi email thông báo đơn mới ${newApplication.maDon} cho HR thất bại: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
+    }
 
     // Chạy ngầm chấm điểm AI ngay khi nộp đơn để HR có sẵn kết quả
     void this.aiMatchService.triggerBackgroundAnalysis(newApplication.maDon);
@@ -332,6 +389,9 @@ export class ApplicationsService {
             danhSachFileCv: true, // Để đối chiếu file nếu cần
           },
         },
+        lichPhongVans: {
+          orderBy: { thoiGian: 'desc' },
+        },
       },
     });
 
@@ -417,6 +477,15 @@ export class ApplicationsService {
         endDate: edu.ngayTotNghiep,
         gpa: edu.gpa,
       })),
+      interviews: (application.lichPhongVans ?? []).map((iv) => ({
+        id: iv.maLich,
+        scheduledAt: iv.thoiGian ? iv.thoiGian.toISOString() : null,
+        mode: iv.hinhThuc || 'ONLINE',
+        location: iv.diaDiem ?? null,
+        meetingLink: iv.linkMeeting ?? null,
+        note: iv.ghiChu ?? null,
+        status: iv.trangThaiLich,
+      })),
     };
   }
 
@@ -497,8 +566,15 @@ export class ApplicationsService {
       include: {
         congViec: {
           select: {
+            tenCongViec: true,
             maNTD: true,
-            nhaTuyenDung: { select: { maCongTy: true, hoTen: true } },
+            nhaTuyenDung: {
+              select: {
+                maCongTy: true,
+                hoTen: true,
+                congTy: { select: { tenCongTy: true } },
+              },
+            },
           },
         },
         ungVien: { include: { taiKhoan: true } },
@@ -537,7 +613,16 @@ export class ApplicationsService {
       dto.taoGoogleMeet,
     );
 
-    const meetLink = googleEvent.hangoutLink || null;
+    const meetLink = googleEvent.hangoutLink
+      ? googleEvent.hangoutLink.slice(0, 500)
+      : null;
+    const interviewMode = dto.taoGoogleMeet ? 'ONLINE' : 'OFFLINE';
+    const trimmedLocation = dto.diaDiem?.trim().slice(0, 255) || null;
+    const trimmedNote = dto.moTa?.trim().slice(0, 500) || null;
+    const scheduledDate = new Date(dto.thoiGian);
+    const scheduledTimeDisplay = scheduledDate.toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    });
 
     // 3. Lưu vào Database (Sử dụng Transaction để toàn vẹn dữ liệu)
     const newInterview = await this.prisma.$transaction(async (tx) => {
@@ -547,11 +632,14 @@ export class ApplicationsService {
         data: { trangThai: 'PHONG_VAN' },
       });
 
-      // Tạo lịch vào bảng LICHPHONGVAN
+      // Tạo lịch vào bảng LICHPHONGVAN với đầy đủ thông tin thật
       const createdInterview = await tx.lichPhongVan.create({
         data: {
           maDon: maDon,
-          thoiGian: new Date(dto.thoiGian),
+          thoiGian: scheduledDate,
+          hinhThuc: interviewMode,
+          diaDiem: trimmedLocation,
+          ghiChu: trimmedNote,
           linkMeeting: meetLink,
           trangThaiLich: 'Đã lên lịch',
         },
@@ -560,10 +648,12 @@ export class ApplicationsService {
       // Tạo thông báo cho ứng viên trên web
       await tx.thongBao.create({
         data: {
-          tieuDe: `Lịch phỏng vấn mới: ${dto.tieuDe}`,
-          noiDung: meetLink
-            ? `Bạn có một lịch phỏng vấn vào lúc ${new Date(dto.thoiGian).toLocaleString('vi-VN')}. Vui lòng kiểm tra email để lấy link tham gia.`
-            : `Bạn có một lịch phỏng vấn vào lúc ${new Date(dto.thoiGian).toLocaleString('vi-VN')}. Nhà tuyển dụng sẽ gửi thông tin chi tiết phòng họp tới bạn.`,
+          tieuDe: `Lịch phỏng vấn mới: ${dto.tieuDe}`.slice(0, 255),
+          noiDung: dto.taoGoogleMeet
+            ? meetLink
+              ? `Bạn có một lịch phỏng vấn trực tuyến vào lúc ${scheduledTimeDisplay}. Link tham gia: ${meetLink}`
+              : `Bạn có một lịch phỏng vấn trực tuyến vào lúc ${scheduledTimeDisplay}. Nhà tuyển dụng sẽ gửi thông tin phòng họp tới bạn.`
+            : `Bạn có một lịch phỏng vấn trực tiếp vào lúc ${scheduledTimeDisplay}${trimmedLocation ? ` tại ${trimmedLocation}` : ''}.`,
           trangThai: 'CHUA_DOC',
           duongDan: `/my-jobs/applied?applicationId=${maDon}`.slice(0, 255),
           maTaiKhoan: application.ungVien.maTaiKhoan,
@@ -572,6 +662,35 @@ export class ApplicationsService {
 
       return createdInterview;
     });
+
+    // 4. Gửi email dự phòng qua Nodemailer nếu phỏng vấn Offline hoặc Google Calendar không đồng bộ được
+    if (!dto.taoGoogleMeet || !googleEvent.calendarSynced) {
+      const companyLabel =
+        application.congViec.nhaTuyenDung.congTy?.tenCongTy || 'Nhà tuyển dụng';
+      const { subject, html } = buildInterviewFallbackEmailHtml({
+        candidateName: application.ungVien.tenUngVien || 'Ứng viên',
+        companyName: companyLabel,
+        jobTitle: application.congViec.tenCongViec,
+        interviewTitle: dto.tieuDe,
+        scheduledAtText: scheduledTimeDisplay,
+        isOnline: dto.taoGoogleMeet,
+        location: trimmedLocation,
+        meetingLink: meetLink,
+        note: trimmedNote,
+      });
+
+      try {
+        await this.mailerService.sendMail({
+          to: candidateEmail,
+          subject,
+          html,
+        });
+      } catch (err) {
+        this.logger.warn(
+          `Gửi email lịch phỏng vấn dự phòng cho đơn ${maDon} thất bại: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
 
     void this.auditLog?.record({
       action: 'EMPLOYER_SCHEDULE_INTERVIEW',

@@ -24,12 +24,12 @@ export async function getPublicJobs(
   ];
   if (sortBy === JobSortBy.SALARY_DESC) {
     orderBy = [
-      { doUuTien: 'desc' },
       { mucLuongToiDa: 'desc' },
+      { mucLuongToiThieu: 'desc' },
       { ngayDang: 'desc' },
     ];
   } else if (sortBy === JobSortBy.MOST_VIEWED) {
-    orderBy = [{ doUuTien: 'desc' }, { luotXem: 'desc' }, { ngayDang: 'desc' }];
+    orderBy = [{ luotXem: 'desc' }, { ngayDang: 'desc' }];
   }
 
   const [jobs, total] = await Promise.all([
@@ -63,7 +63,11 @@ export async function getPublicJobDetail(
   userId?: string,
 ): Promise<JobDetailResponse> {
   const job = await prisma.congViec.findFirst({
-    where: { OR: [{ slug: slugOrId }, { maCongViec: slugOrId }] },
+    where: {
+      deletedAt: null,
+      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      OR: [{ slug: slugOrId }, { maCongViec: slugOrId }],
+    },
     include: {
       nhaTuyenDung: { include: { congTy: true } },
       congViecKyNangs: { include: { kyNang: true } },
@@ -104,8 +108,13 @@ export async function getPublicRelatedJobs(
   prisma: PrismaService,
   slugOrId: string,
 ): Promise<JobDetailResponse[]> {
+  const now = new Date();
   const job = await prisma.congViec.findFirst({
-    where: { OR: [{ slug: slugOrId }, { maCongViec: slugOrId }] },
+    where: {
+      deletedAt: null,
+      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      OR: [{ slug: slugOrId }, { maCongViec: slugOrId }],
+    },
     include: { nhaTuyenDung: true, congViecKyNangs: true },
   });
   if (!job) return [];
@@ -114,13 +123,19 @@ export async function getPublicRelatedJobs(
   const relatedJobs = await prisma.congViec.findMany({
     where: {
       maCongViec: { not: job.maCongViec },
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển'] },
-      OR: [
-        { nhaTuyenDung: { maCongTy: job.nhaTuyenDung.maCongTy } },
-        ...(skillIds.length > 0
-          ? [{ congViecKyNangs: { some: { maKyNang: { in: skillIds } } } }]
-          : []),
-        ...(job.thanhPho ? [{ thanhPho: job.thanhPho }] : []),
+      deletedAt: null,
+      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      AND: [
+        { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
+        {
+          OR: [
+            { nhaTuyenDung: { maCongTy: job.nhaTuyenDung.maCongTy } },
+            ...(skillIds.length > 0
+              ? [{ congViecKyNangs: { some: { maKyNang: { in: skillIds } } } }]
+              : []),
+            ...(job.thanhPho ? [{ thanhPho: job.thanhPho }] : []),
+          ],
+        },
       ],
     },
     take: 4,

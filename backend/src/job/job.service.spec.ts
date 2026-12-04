@@ -120,7 +120,7 @@ describe('JobService', () => {
       maNTD: 'hr-other',
       maCongTy: 'ct-other',
     });
-    prisma.congViec.findUnique.mockResolvedValue({
+    prisma.congViec.findFirst.mockResolvedValue({
       maCongViec: 'j-1',
       maNTD: 'hr-1',
       nhaTuyenDung: { maCongTy: 'ct-1' },
@@ -136,7 +136,7 @@ describe('JobService', () => {
       maNTD: 'hr-1',
       maCongTy: 'ct-1',
     });
-    prisma.congViec.findUnique.mockResolvedValue({
+    prisma.congViec.findFirst.mockResolvedValue({
       maCongViec: 'j-1',
       maNTD: 'hr-1',
       nhaTuyenDung: { maCongTy: 'ct-1' },
@@ -179,7 +179,7 @@ describe('JobService', () => {
       maNTD: 'ntd-1',
       maCongTy: 'ct-1',
     });
-    prisma.congViec.findUnique.mockResolvedValue({
+    prisma.congViec.findFirst.mockResolvedValue({
       maCongViec: 'j-1',
       maNTD: 'ntd-1',
       trangThai: 'DA_DUYET',
@@ -226,8 +226,13 @@ describe('JobService', () => {
     expect(prisma.congViec.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          nhaTuyenDung: { maCongTy: 'ct-1' },
-          maNTD: 'hr-member-1',
+          AND: [
+            {
+              deletedAt: null,
+              nhaTuyenDung: { maCongTy: 'ct-1' },
+              maNTD: 'hr-member-1',
+            },
+          ],
         },
       }),
     );
@@ -247,7 +252,65 @@ describe('JobService', () => {
 
     expect(prisma.congViec.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        where: { maNTD: 'hr-member-1' },
+        where: { AND: [{ maNTD: 'hr-member-1', deletedAt: null }] },
+      }),
+    );
+  });
+
+  it('create chặn đăng tin khi hết lượt gói trả phí và đã dùng hết 2 tin cơ bản miễn phí trong tháng', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maCongTy: 'ct-1',
+    });
+    prisma.muaQuangCao.findFirst.mockResolvedValue(null);
+    prisma.congViec.count.mockResolvedValue(2);
+
+    await expect(
+      service.create({
+        maTaiKhoan: 'tk-hr',
+        tenCongViec: 'Backend Node.js',
+        loaiHinh: 'Full-time',
+        kyNangs: [],
+        ngayDang: new Date().toISOString(),
+        trangThai: 'Đang tuyển',
+      } as any),
+    ).rejects.toThrow('đã sử dụng hết 2 lượt đăng tin cơ bản miễn phí');
+  });
+
+  it('updateEmployerJob ép về CHO_DUYET khi sửa nội dung quan trọng dù client cố gửi trangThai=DA_DUYET', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maTaiKhoan: 'tk-hr',
+      maCongTy: 'ct-1',
+      vaiTroTrongCongTy: 'OWNER',
+    });
+    prisma.congViec.findFirst.mockResolvedValue({
+      maCongViec: 'j-1',
+      maNTD: 'hr-1',
+      tenCongViec: 'Cũ',
+      moTa: '<p>Cũ</p>',
+      yeuCauCongViec: '<p>Cũ</p>',
+      mucLuongToiThieu: 10000000,
+      mucLuongToiDa: 20000000,
+      trangThai: 'DA_DUYET',
+      deletedAt: null,
+      nhaTuyenDung: { maCongTy: 'ct-1' },
+    });
+    prisma.congViec.findUnique.mockResolvedValue({
+      congViecKyNangs: [],
+    });
+    prisma.congViec.update.mockResolvedValue({ maCongViec: 'j-1' });
+
+    await service.updateEmployerJob('tk-hr', 'j-1', {
+      tenCongViec: 'Mới thay đổi',
+      trangThai: 'DA_DUYET',
+    });
+
+    expect(prisma.congViec.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          trangThai: 'CHO_DUYET',
+        }),
       }),
     );
   });

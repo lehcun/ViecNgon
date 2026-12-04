@@ -16,7 +16,7 @@ export class RegisterEmployerDto {
 
   @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu.' })
   @IsString({ message: 'Mật khẩu phải là chuỗi ký tự.' })
-  @MinLength(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự.' })
+  @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự.' })
   @MaxLength(50, { message: 'Mật khẩu không được vượt quá 50 ký tự.' })
   password: string;
 
@@ -68,9 +68,24 @@ export class RegisterEmployerDto {
   @MaxLength(100, { message: 'Quy mô nhân sự tối đa 100 ký tự.' })
   companySize?: string;
 
-  @IsOptional()
-  @IsString()
-  maCongTy?: string; // Dùng cho luồng nội bộ nếu cần liên kết công ty có sẵn
+  @IsNotEmpty({ message: 'Vui lòng nhập Mã số thuế doanh nghiệp.' })
+  @IsString({ message: 'Mã số thuế phải là chuỗi ký tự.' })
+  @Matches(/^[0-9]{10}(-[0-9]{3})?$/, {
+    message:
+      'Mã số thuế không hợp lệ (10 chữ số hoặc 13 chữ số dạng 0123456789-001).',
+  })
+  @MaxLength(20, { message: 'Mã số thuế tối đa 20 ký tự.' })
+  taxCode: string;
+
+  @IsNotEmpty({ message: 'Vui lòng tải lên Giấy phép kinh doanh (GPKD).' })
+  @IsString({ message: 'Đường dẫn Giấy phép kinh doanh phải là chuỗi ký tự.' })
+  @Matches(/^https?:\/\/\S+$/i, {
+    message: 'Đường dẫn Giấy phép kinh doanh không hợp lệ.',
+  })
+  @MaxLength(255, {
+    message: 'Đường dẫn Giấy phép kinh doanh tối đa 255 ký tự.',
+  })
+  businessLicenseUrl: string;
 
   @IsOptional()
   @IsString()

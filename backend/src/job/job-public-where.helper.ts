@@ -1,22 +1,70 @@
 import { Prisma } from '@prisma/client';
+import { canonicalCityKey } from 'src/company/company.mapper';
 import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { SearchJobsDto } from './dto/search-jobs.dto';
 
 const SALARY_RANGE_MAP: Record<string, Prisma.CongViecWhereInput> = {
-  UNDER_10: { mucLuongToiDa: { lte: 10000000, gt: 0 } },
+  UNDER_10: {
+    OR: [
+      { mucLuongToiDa: { lte: 10000000, gt: 0 } },
+      {
+        AND: [
+          { mucLuongToiDa: null },
+          { mucLuongToiThieu: { lte: 10000000, gt: 0 } },
+        ],
+      },
+    ],
+  },
   '10_20': {
-    AND: [
-      { mucLuongToiThieu: { lte: 20000000 } },
-      { mucLuongToiDa: { gte: 10000000 } },
+    OR: [
+      {
+        AND: [
+          { mucLuongToiThieu: { lte: 20000000 } },
+          { mucLuongToiDa: { gte: 10000000 } },
+        ],
+      },
+      {
+        AND: [
+          { mucLuongToiThieu: null },
+          { mucLuongToiDa: { gte: 10000000, lte: 20000000 } },
+        ],
+      },
+      {
+        AND: [
+          { mucLuongToiDa: null },
+          { mucLuongToiThieu: { gte: 10000000, lte: 20000000 } },
+        ],
+      },
     ],
   },
   '20_30': {
-    AND: [
-      { mucLuongToiThieu: { lte: 30000000 } },
-      { mucLuongToiDa: { gte: 20000000 } },
+    OR: [
+      {
+        AND: [
+          { mucLuongToiThieu: { lte: 30000000 } },
+          { mucLuongToiDa: { gte: 20000000 } },
+        ],
+      },
+      {
+        AND: [
+          { mucLuongToiThieu: null },
+          { mucLuongToiDa: { gte: 20000000, lte: 30000000 } },
+        ],
+      },
+      {
+        AND: [
+          { mucLuongToiDa: null },
+          { mucLuongToiThieu: { gte: 20000000, lte: 30000000 } },
+        ],
+      },
     ],
   },
-  OVER_30: { mucLuongToiDa: { gte: 30000000 } },
+  OVER_30: {
+    OR: [
+      { mucLuongToiDa: { gte: 30000000 } },
+      { mucLuongToiThieu: { gte: 30000000 } },
+    ],
+  },
 };
 
 function appendSalaryFilter(
@@ -86,6 +134,7 @@ export function buildPublicJobsWhere(
   } = filters as SearchJobsDto;
 
   const andConditions: Prisma.CongViecWhereInput[] = [
+    { deletedAt: null },
     {
       OR: [
         { trangThai: 'DA_DUYET' },
@@ -112,7 +161,31 @@ export function buildPublicJobsWhere(
   }
 
   if (thanhPho?.trim()) {
-    andConditions.push({ thanhPho: { contains: thanhPho.trim() } });
+    const cityKey = canonicalCityKey(thanhPho.trim());
+    if (cityKey === 'hcm') {
+      andConditions.push({
+        OR: [
+          { thanhPho: { contains: 'Hồ Chí Minh' } },
+          { thanhPho: { contains: 'HCM' } },
+        ],
+      });
+    } else if (cityKey === 'hanoi') {
+      andConditions.push({
+        OR: [
+          { thanhPho: { contains: 'Hà Nội' } },
+          { thanhPho: { contains: 'Ha Noi' } },
+        ],
+      });
+    } else if (cityKey === 'danang') {
+      andConditions.push({
+        OR: [
+          { thanhPho: { contains: 'Đà Nẵng' } },
+          { thanhPho: { contains: 'Da Nang' } },
+        ],
+      });
+    } else {
+      andConditions.push({ thanhPho: { contains: thanhPho.trim() } });
+    }
   }
   if (loaiHinh?.trim()) {
     andConditions.push({ loaiHinh: { contains: loaiHinh.trim() } });
@@ -132,12 +205,7 @@ export function buildPublicJobsWhere(
       andConditions.push(
         expNum === 0
           ? { OR: [{ yeuCauKinhNghiem: null }, { yeuCauKinhNghiem: 0 }] }
-          : {
-              OR: [
-                { yeuCauKinhNghiem: null },
-                { yeuCauKinhNghiem: { lte: expNum } },
-              ],
-            },
+          : { yeuCauKinhNghiem: { gte: expNum } },
       );
     }
   }

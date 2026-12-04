@@ -33,6 +33,7 @@ export type CandidateAppliedJobPayload = Prisma.DonXinViecGetPayload<{
         ngayDanhGia: true;
       };
     };
+    lichPhongVans: true;
     congViec: {
       include: {
         nhaTuyenDung: {
@@ -201,6 +202,15 @@ export function formatAppliedJobsList(
         tieuDe: ev.tieuDe ?? '',
         noiDung: ev.noiDung ?? '',
         createdAt: ev.ngayDanhGia.toISOString(),
+      })),
+      interviews: (app.lichPhongVans ?? []).map((iv) => ({
+        id: iv.maLich,
+        scheduledAt: iv.thoiGian ? iv.thoiGian.toISOString() : null,
+        mode: iv.hinhThuc || 'ONLINE',
+        location: iv.diaDiem ?? null,
+        meetingLink: iv.linkMeeting ?? null,
+        note: iv.ghiChu ?? null,
+        status: iv.trangThaiLich,
       })),
       job: {
         id: job.maCongViec,

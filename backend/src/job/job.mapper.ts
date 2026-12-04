@@ -117,6 +117,8 @@ export function formatEmployerJobListItem(
     mappedStatus = 'DA_DUYET';
   } else if (job.trangThai === 'Chờ duyệt') {
     mappedStatus = 'CHO_DUYET';
+  } else if (job.trangThai === 'Từ chối' || job.trangThai === 'TU_CHUOI') {
+    mappedStatus = 'TU_CHOI';
   } else if (job.trangThai === 'Đã đóng' || job.trangThai === 'Đã ẩn') {
     mappedStatus = 'DA_AN';
   }
@@ -154,6 +156,7 @@ export function formatEmployerJobListItem(
         }
       : null,
     isExpired,
+    hiddenByAdmin: Boolean(job.anBoiAdmin),
     ownerHrId: job.maNTD,
     ownerHrName:
       job.nhaTuyenDung?.hoTen?.trim() ||
@@ -207,6 +210,7 @@ export function formatEmployerJobDetail(
       : null,
     applicationsCount: job._count.donXinViecs,
     isExpired,
+    hiddenByAdmin: Boolean(job.anBoiAdmin),
     ownerHrId: job.maNTD,
     ownerHrName:
       job.nhaTuyenDung?.hoTen?.trim() ||

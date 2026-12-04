@@ -68,6 +68,8 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
     website: 'acme-tech.vn',
     companyModel: 'Product',
     companySize: '51-150 nhân viên',
+    taxCode: '0123456789',
+    businessLicenseUrl: 'https://res.cloudinary.com/demo/image/upload/gpkd.pdf',
   };
 
   it('tạo đầy đủ TaiKhoan (CHUAKICHHOAT), CongTy, ChiNhanh, NhaTuyenDung (OWNER), ThongBao Admin và gửi email xác nhận', async () => {
@@ -116,6 +118,9 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
       website: 'https://acme-tech.vn',
       moHinhCongTy: 'Product',
       quyMo: '51-150 nhân viên',
+      maSoThue: '0123456789',
+      giayPhepKdUrl: 'https://res.cloudinary.com/demo/image/upload/gpkd.pdf',
+      trangThaiXacThuc: 'CHO_XAC_THUC',
     });
 
     expect(tx.chiNhanh.create).toHaveBeenCalledWith({

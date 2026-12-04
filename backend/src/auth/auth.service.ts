@@ -147,20 +147,20 @@ export class AuthService {
       );
     }
 
-    if (!user.googleId) {
-      user = await this.prisma.taiKhoan.update({
-        where: { maTaiKhoan: user.maTaiKhoan },
-        data: { googleId, provider: 'GOOGLE' },
-      });
+    if (user.deletedAt || user.trangThai === 'KHOA') {
+      throw new UnauthorizedException('Tài khoản của bạn đã bị khóa!');
     }
-
     if (user.vaiTro !== 'UNGVIEN') {
       throw new UnauthorizedException(
         'Đăng nhập bằng Google chỉ dành cho tài khoản Ứng viên. Vui lòng sử dụng cổng đăng nhập đúng vai trò!',
       );
     }
-    if (user.trangThai === 'KHOA') {
-      throw new UnauthorizedException('Tài khoản của bạn đã bị khóa!');
+
+    if (!user.googleId) {
+      user = await this.prisma.taiKhoan.update({
+        where: { maTaiKhoan: user.maTaiKhoan },
+        data: { googleId, provider: 'GOOGLE' },
+      });
     }
     if (user.trangThai === 'CHUAKICHHOAT') {
       user = await this.prisma.taiKhoan.update({
@@ -510,7 +510,8 @@ export class AuthService {
     const website = normalizeWebsiteUrl(signupDto.website);
     const companyModel = signupDto.companyModel?.trim().slice(0, 100) || null;
     const companySize = signupDto.companySize?.trim().slice(0, 100) || null;
-    const maCongTyInput = signupDto.maCongTy?.trim();
+    const taxCode = signupDto.taxCode.trim().slice(0, 20);
+    const businessLicenseUrl = signupDto.businessLicenseUrl.trim().slice(0, 255);
 
     const existingUser = await this.prisma.taiKhoan.findUnique({
       where: { email },
@@ -521,22 +522,30 @@ export class AuthService {
       });
     }
 
-    if (!maCongTyInput) {
-      if (!companyName) {
-        throw fieldBadRequest({
-          companyName: 'Vui lòng nhập tên công ty của bạn!',
-        });
-      }
-      const existingCompany = await this.prisma.congTy.findFirst({
-        where: { tenCongTy: companyName, deletedAt: null },
-        select: { maCongTy: true },
+    if (!companyName) {
+      throw fieldBadRequest({
+        companyName: 'Vui lòng nhập tên công ty của bạn!',
       });
-      if (existingCompany) {
-        throw fieldBadRequest({
-          companyName:
-            'Doanh nghiệp này đã có tài khoản trên ViecNgon. Để cấp thêm tài khoản HR cho công ty, vui lòng liên hệ quản trị viên ViecNgon (love@viecngon.vn).',
-        });
-      }
+    }
+    const existingCompany = await this.prisma.congTy.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [{ tenCongTy: companyName }, { maSoThue: taxCode }],
+      },
+      select: { maCongTy: true, maSoThue: true },
+    });
+    if (existingCompany) {
+      throw fieldBadRequest(
+        existingCompany.maSoThue === taxCode
+          ? {
+              taxCode:
+                'Mã số thuế này đã được đăng ký bởi một doanh nghiệp trên ViecNgon.',
+            }
+          : {
+              companyName:
+                'Doanh nghiệp này đã có tài khoản trên ViecNgon. Để cấp thêm tài khoản HR cho công ty, vui lòng liên hệ quản trị viên ViecNgon (love@viecngon.vn).',
+            },
+      );
     }
 
     const hashedPassword = await bcrypt.hash(signupDto.password, 10);
@@ -552,54 +561,39 @@ export class AuthService {
         },
       });
 
-      let targetCompanyId = maCongTyInput;
-      let resolvedCompanyName = companyName;
-      let resolvedCompanySlug = '';
-
-      if (!targetCompanyId) {
-        let slug = buildCompanySlug(companyName);
-        const slugCollision = await tx.congTy.findUnique({
-          where: { slug },
-          select: { maCongTy: true },
-        });
-        if (slugCollision) {
-          slug = `${slug.slice(0, 188)}-${randomBytes(3).toString('hex')}`;
-        }
-        const newCompany = await tx.congTy.create({
+      let slug = buildCompanySlug(companyName);
+      const slugCollision = await tx.congTy.findUnique({
+        where: { slug },
+        select: { maCongTy: true },
+      });
+      if (slugCollision) {
+        slug = `${slug.slice(0, 188)}-${randomBytes(3).toString('hex')}`;
+      }
+      const newCompany = await tx.congTy.create({
+        data: {
+          tenCongTy: companyName,
+          slug,
+          thanhPho: location,
+          diaChi: address,
+          website,
+          moHinhCongTy: companyModel,
+          quyMo: companySize,
+          maSoThue: taxCode,
+          giayPhepKdUrl: businessLicenseUrl,
+          trangThaiXacThuc: 'CHO_XAC_THUC',
+        },
+      });
+      const targetCompanyId = newCompany.maCongTy;
+      const resolvedCompanyName = newCompany.tenCongTy;
+      const resolvedCompanySlug = newCompany.slug;
+      if (location) {
+        await tx.chiNhanh.create({
           data: {
-            tenCongTy: companyName,
-            slug,
+            maCongTy: targetCompanyId,
             thanhPho: location,
-            diaChi: address,
-            website,
-            moHinhCongTy: companyModel,
-            quyMo: companySize,
+            diaChi: address || location,
           },
         });
-        targetCompanyId = newCompany.maCongTy;
-        resolvedCompanyName = newCompany.tenCongTy;
-        resolvedCompanySlug = newCompany.slug;
-        if (location) {
-          await tx.chiNhanh.create({
-            data: {
-              maCongTy: targetCompanyId,
-              thanhPho: location,
-              diaChi: address || location,
-            },
-          });
-        }
-      } else {
-        const existingComp = await tx.congTy.findUnique({
-          where: { maCongTy: targetCompanyId },
-          select: { tenCongTy: true, slug: true },
-        });
-        if (!existingComp) {
-          throw fieldBadRequest({
-            companyName: 'Không tìm thấy doanh nghiệp đã chọn.',
-          });
-        }
-        resolvedCompanyName = existingComp.tenCongTy;
-        resolvedCompanySlug = existingComp.slug;
       }
 
       await tx.nhaTuyenDung.create({
@@ -609,7 +603,7 @@ export class AuthService {
           hoTen: name,
           chucVu: title,
           soDienThoai: phone,
-          vaiTroTrongCongTy: maCongTyInput ? 'RECRUITER' : 'OWNER',
+          vaiTroTrongCongTy: 'OWNER',
         },
       });
 
@@ -620,10 +614,11 @@ export class AuthService {
       if (activeAdmins.length > 0) {
         const companyLabel = resolvedCompanyName || 'Doanh nghiệp mới';
         const tieuDe = truncateAuthText(
-          `Nhà tuyển dụng mới chờ duyệt: ${companyLabel}`,
+          `Nhà tuyển dụng mới chờ duyệt KYB: ${companyLabel}`,
           255,
         );
         const detailParts = [
+          `MST: ${taxCode}`,
           `Người đại diện: ${name}${title ? ` (${title})` : ''}`,
           `Email: ${email}`,
           phone ? `SĐT: ${phone}` : null,
@@ -631,7 +626,7 @@ export class AuthService {
         ]
           .filter(Boolean)
           .join(' • ');
-        const noiDung = `Doanh nghiệp ${companyLabel} vừa đăng ký tài khoản Nhà tuyển dụng (${detailParts}) và đang chờ Quản trị viên xét duyệt tại trang Quản lý người dùng.`;
+        const noiDung = `Doanh nghiệp ${companyLabel} vừa đăng ký tài khoản Nhà tuyển dụng (${detailParts}) và đã đính kèm GPKD chờ Quản trị viên xác thực tại trang Quản lý người dùng.`;
 
         await tx.thongBao.createMany({
           data: activeAdmins.map((admin) => ({

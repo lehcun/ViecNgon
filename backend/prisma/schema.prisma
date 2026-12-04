@@ -213,6 +213,12 @@ model CongTy {
   bannerTagline    String? @db.NVarChar(200)
   bannerBadgeText  String? @db.NVarChar(40)
   bannerJobIdsJson String?   @db.NVarChar(Max)
+
+  // Xác thực doanh nghiệp (KYB)
+  maSoThue         String?   @db.VarChar(20)
+  giayPhepKdUrl    String?   @db.VarChar(255)
+  trangThaiXacThuc String    @default("CHO_XAC_THUC") @db.VarChar(20) // CHO_XAC_THUC | DA_XAC_THUC | TU_CHOI
+
   ngayTao          DateTime  @default(now())
   ngayCapNhat      DateTime  @default(now()) @updatedAt
   deletedAt        DateTime?
@@ -304,6 +310,8 @@ model CongViec {
   trangThai       String    @db.NVarChar(30)
   doUuTien        Int       @default(0) // 4: Kim Cương, 3: VIP, 2: Tiêu Chuẩn, 1: Cơ Bản, 0: Thường
   nhanQuangCao    String?   @db.VarChar(30) // DIAMOND | SUPER_HOT | HOT | BASIC | HEADHUNT
+  maMua           String?   @db.VarChar(50) // Nguồn chiến dịch gói trả phí đã trừ lượt (dùng để hoàn lượt khi từ chối)
+  anBoiAdmin      Boolean   @default(false) // Đánh dấu tin bị Quản trị viên ẩn vi phạm để NTD không tự bật lại
 
   // --- KHÓA NGOẠI & QUAN HỆ ---
   maNTD        String       @db.VarChar(50)
