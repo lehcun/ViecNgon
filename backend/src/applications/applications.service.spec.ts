@@ -292,7 +292,7 @@ describe('ApplicationsService', () => {
 
       expect(prisma.donXinViec.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { congViec: { maNTD: 'hr-1' } },
+          where: { deletedAt: null, congViec: { maNTD: 'hr-1' } },
         }),
       );
 
@@ -308,7 +308,10 @@ describe('ApplicationsService', () => {
 
       expect(prisma.donXinViec.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          where: { congViec: { nhaTuyenDung: { maCongTy: 'ct-1' } } },
+          where: {
+            deletedAt: null,
+            congViec: { nhaTuyenDung: { maCongTy: 'ct-1' } },
+          },
         }),
       );
     });

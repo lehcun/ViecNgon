@@ -1,37 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   ArrowRightLeft,
-  FileText,
-  Lock,
-  Mail,
   Briefcase,
   Calendar,
+  CalendarClock,
   ChevronRight,
+  FileText,
+  GraduationCap,
+  Lock,
+  Mail,
   Sparkles,
-  Loader2,
   UserCheck,
 } from "lucide-react";
-import { ApplicationItem } from "@viecngon/types";
-import { useUpdateApplicationStatus } from "@/hooks/recruiter/useUpdateApplicationStatus";
-import StatusDecisionModal, {
-  type DecisionTargetStatus,
-} from "@/components/employer/StatusDecisionModal";
+import type { ApplicationItem } from "@viecngon/types";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge, getAiScoreTone } from "@/components/ui/StatusBadge";
-import {
-  canTransitionApplicationStatus,
-  isTerminalApplicationStatus,
-  normalizeApplicationStatus,
-} from "@/lib/application-status";
 import { formatDateVN } from "@/lib/formatters";
 
 interface CandidateApplicationCardProps {
   application: ApplicationItem;
   isOwner?: boolean;
   showOwnerBadge?: boolean;
+  showInactiveJobBadge?: boolean;
   onOpenReassignModal?: (application: ApplicationItem) => void;
 }
 
@@ -39,30 +32,16 @@ export default function CandidateApplicationCard({
   application,
   isOwner = false,
   showOwnerBadge = false,
+  showInactiveJobBadge = false,
   onOpenReassignModal,
 }: CandidateApplicationCardProps) {
-  const { mutate: updateStatus, isPending } = useUpdateApplicationStatus();
-  const [decisionTarget, setDecisionTarget] =
-    useState<DecisionTargetStatus | null>(null);
-
-  const normalizedStatus = normalizeApplicationStatus(application.status);
-  const isTerminal = isTerminalApplicationStatus(application.status);
   const isReadOnly = application.isOwnedByCurrentHr === false;
-
-  const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newStatus = e.target.value;
-    if (newStatus === normalizedStatus) return;
-    if (newStatus === "DUOC_NHAN" || newStatus === "BI_LOAI") {
-      setDecisionTarget(newStatus);
-      return;
-    }
-    updateStatus({ maDon: application.applicationId, status: newStatus });
-  };
+  const isNotGraduated = application.graduationStatus === "CHUA_TOT_NGHIEP";
+  const isArchivedJob = application.isJobActive === false;
 
   return (
-    <div className="bg-surface-card border border-border-default rounded-xl p-5 shadow-xs hover:shadow-md hover:border-border-strong transition-all flex flex-col md:flex-row md:items-center justify-between gap-4">
-      {/* Thông tin ứng viên */}
-      <div className="flex items-start gap-4 min-w-0">
+    <div className="p-5 hover:bg-surface-page/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex items-start gap-4 min-w-0 flex-1">
         <CompanyLogo
           src={application.avatarUrl}
           name={application.candidateName}
@@ -85,7 +64,29 @@ export default function CandidateApplicationCard({
                 tone={getAiScoreTone(application.aiMatchScore)}
                 label={`AI ${application.aiMatchScore}%`}
                 icon={<Sparkles size={12} />}
+                className="tabular-nums"
               />
+            )}
+            {isNotGraduated && (
+              <StatusBadge
+                type="custom"
+                tone="info"
+                label="Chưa tốt nghiệp"
+                icon={<GraduationCap size={12} />}
+              />
+            )}
+            {application.todayInterview && (
+              <StatusBadge
+                type="custom"
+                tone="primary"
+                label={`${application.todayInterview.time} hôm nay • ${
+                  application.todayInterview.isOnline ? "Google Meet" : "Trực tiếp"
+                }`}
+                icon={<CalendarClock size={12} />}
+              />
+            )}
+            {showInactiveJobBadge && isArchivedJob && application.jobStatus && (
+              <StatusBadge type="job" status={application.jobStatus} />
             )}
             {showOwnerBadge && application.ownerHrName && (
               <span
@@ -107,36 +108,62 @@ export default function CandidateApplicationCard({
               <span className="truncate">{application.jobTitle}</span>
             </span>
 
+            {application.educationLabel && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+                <GraduationCap size={13} className="shrink-0" />
+                <span className="truncate max-w-60">
+                  {application.educationLabel}
+                </span>
+              </span>
+            )}
+
             {application.contactEmail && (
-              <span className="inline-flex items-center gap-1.5 text-text-muted">
-                <Mail size={14} className="shrink-0" />
+              <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+                <Mail size={13} className="shrink-0" />
                 <span className="truncate">{application.contactEmail}</span>
               </span>
             )}
 
-            <span className="inline-flex items-center gap-1.5 text-text-muted">
-              <Calendar size={14} className="shrink-0" />
+            <span className="inline-flex items-center gap-1.5 text-xs text-text-muted tabular-nums">
+              <Calendar size={13} className="shrink-0" />
               <span>Nộp ngày {formatDateVN(application.appliedAt)}</span>
             </span>
           </div>
+
+          {application.skills && application.skills.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              {application.skills.slice(0, 3).map((skill) => (
+                <span
+                  key={skill}
+                  className="px-2 py-0.5 rounded-md bg-surface-muted text-text-secondary text-[11px] font-medium border border-border-default"
+                >
+                  {skill}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Thao tác */}
-      <div className="flex flex-wrap items-center gap-2.5 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-border-default">
-        {application.cvUrl && (
+      {/* Thao tác review nhanh (không sửa status trực tiếp tại danh sách) */}
+      <div className="flex flex-wrap items-center gap-2 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border-default">
+        {application.cvUrl ? (
           <a
             href={application.cvUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-text-primary bg-surface-muted hover:bg-surface-subtle border border-border-default rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-text-primary bg-surface-muted hover:bg-surface-subtle border border-border-default rounded-lg transition-colors"
           >
             <FileText size={14} className="text-primary" />
-            Xem CV PDF
+            <span>Xem CV PDF</span>
           </a>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-text-placeholder bg-surface-page border border-border-default rounded-lg">
+            Chưa có CV PDF
+          </span>
         )}
 
-        {isReadOnly ? (
+        {isReadOnly && (
           <>
             <span
               className="inline-flex items-center gap-1 h-9 px-3 text-xs font-semibold text-text-muted bg-surface-subtle border border-border-default rounded-lg"
@@ -156,96 +183,16 @@ export default function CandidateApplicationCard({
               </button>
             )}
           </>
-        ) : (
-          <div className="relative">
-            <select
-              value={normalizedStatus}
-              onChange={handleStatusChange}
-              disabled={isPending || isTerminal}
-              title={
-                isTerminal
-                  ? "Hồ sơ đã chốt kết quả, không thể thay đổi."
-                  : undefined
-              }
-              aria-label={`Cập nhật trạng thái hồ sơ của ${application.candidateName}`}
-              className="h-9 px-3 pr-7 text-xs font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
-            >
-              <option value="CHO_DUYET" disabled={normalizedStatus !== "CHO_DUYET"}>
-                Đã ứng tuyển
-              </option>
-              <option
-                value="DANG_XEM_XET"
-                disabled={
-                  normalizedStatus !== "DANG_XEM_XET" &&
-                  !canTransitionApplicationStatus(
-                    application.status,
-                    "DANG_XEM_XET",
-                  )
-                }
-              >
-                Đang xem xét
-              </option>
-              <option
-                value="PHONG_VAN"
-                disabled={
-                  normalizedStatus !== "PHONG_VAN" &&
-                  !canTransitionApplicationStatus(application.status, "PHONG_VAN")
-                }
-              >
-                Mời phỏng vấn
-              </option>
-              <option
-                value="DUOC_NHAN"
-                disabled={
-                  normalizedStatus !== "DUOC_NHAN" &&
-                  !canTransitionApplicationStatus(application.status, "DUOC_NHAN")
-                }
-              >
-                Được nhận
-              </option>
-              <option
-                value="BI_LOAI"
-                disabled={
-                  normalizedStatus !== "BI_LOAI" &&
-                  !canTransitionApplicationStatus(application.status, "BI_LOAI")
-                }
-              >
-                Chưa phù hợp
-              </option>
-            </select>
-            {isPending && (
-              <Loader2
-                size={14}
-                className="animate-spin text-primary absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
-              />
-            )}
-          </div>
         )}
 
         <Link
           href={`/applications/${application.applicationId}`}
           className="inline-flex items-center gap-1 h-9 px-3.5 text-xs font-semibold text-white bg-primary hover:bg-primary-hover rounded-lg transition-colors"
         >
-          <span>Chi tiết</span>
+          <span>Chi tiết &amp; Xử lý</span>
           <ChevronRight size={14} />
         </Link>
       </div>
-
-      <StatusDecisionModal
-        isOpen={decisionTarget !== null}
-        onClose={() => setDecisionTarget(null)}
-        targetStatus={decisionTarget}
-        applicationId={application.applicationId}
-        candidateName={application.candidateName}
-        candidateEmail={application.contactEmail}
-        jobTitle={application.jobTitle}
-        isPending={isPending}
-        onConfirm={(payload) =>
-          updateStatus(payload, {
-            onSuccess: () => setDecisionTarget(null),
-          })
-        }
-      />
     </div>
   );
 }

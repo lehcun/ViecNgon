@@ -11,8 +11,8 @@ import { AuditLogService } from 'src/audit/audit-log.service';
 import {
   assertCanAccessEmployerJob,
   getEmployerContext,
-  resolveEffectiveEmployerScope,
 } from 'src/common/utils/employer-scope.helper';
+import { fetchCandidatesForEmployer } from './employer-applications.helper';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 import type {
   ApplicationDetailResponse,
@@ -161,64 +161,7 @@ export class ApplicationsService {
   }
 
   async getCandidatesForEmployer(maTaiKhoan: string, requestedScope?: string) {
-    const ctx = await getEmployerContext(this.prisma, maTaiKhoan);
-    const scope = resolveEffectiveEmployerScope(ctx, requestedScope);
-
-    const applications = await this.prisma.donXinViec.findMany({
-      where: {
-        congViec:
-          scope === 'company'
-            ? { nhaTuyenDung: { maCongTy: ctx.maCongTy } }
-            : { maNTD: ctx.maNTD },
-      },
-      include: {
-        ungVien: {
-          select: {
-            maUngVien: true,
-            tenUngVien: true,
-            avatarUrl: true,
-            cvUrl: true,
-            chuyenMon: true,
-            taiKhoan: {
-              select: { email: true, sdt: true },
-            },
-          },
-        },
-        congViec: {
-          select: {
-            maCongViec: true,
-            tenCongViec: true,
-            maNTD: true,
-            nhaTuyenDung: {
-              select: { hoTen: true, taiKhoan: { select: { email: true } } },
-            },
-          },
-        },
-      },
-      orderBy: {
-        ngayNop: 'desc',
-      },
-    });
-
-    return applications.map((app) => ({
-      applicationId: app.maDon,
-      candidateId: app.ungVien.maUngVien,
-      candidateName: app.ungVien.tenUngVien,
-      avatarUrl: app.ungVien.avatarUrl,
-      contactEmail: app.ungVien.taiKhoan.email,
-      jobId: app.congViec.maCongViec,
-      jobTitle: app.congViec.tenCongViec,
-      appliedAt: app.ngayNop,
-      status: app.trangThai,
-      cvUrl: app.fileCvUrl || app.ungVien.cvUrl,
-      aiMatchScore: app.aiMatchScore ?? null,
-      ownerHrId: app.congViec.maNTD,
-      ownerHrName:
-        app.congViec.nhaTuyenDung?.hoTen?.trim() ||
-        app.congViec.nhaTuyenDung?.taiKhoan?.email ||
-        undefined,
-      isOwnedByCurrentHr: app.congViec.maNTD === ctx.maNTD,
-    }));
+    return fetchCandidatesForEmployer(this.prisma, maTaiKhoan, requestedScope);
   }
 
   async updateApplicationStatus(

@@ -836,6 +836,17 @@ export interface RecruiterJobMetricsResponse {
   averageResponseRate: number;
 }
 
+export type CandidateGraduationStatus =
+  | "CHUA_TOT_NGHIEP"
+  | "DA_TOT_NGHIEP"
+  | "CHUA_CAP_NHAT";
+
+export interface ApplicationTodayInterview {
+  time: string;
+  isOnline: boolean;
+  linkMeeting: string | null;
+}
+
 export interface ApplicationItem {
   applicationId: string;
   candidateId: string;
@@ -851,6 +862,12 @@ export interface ApplicationItem {
   ownerHrId?: string;
   ownerHrName?: string;
   isOwnedByCurrentHr?: boolean;
+  jobStatus?: string;
+  isJobActive?: boolean;
+  graduationStatus?: CandidateGraduationStatus;
+  educationLabel?: string | null;
+  skills?: string[];
+  todayInterview?: ApplicationTodayInterview | null;
 }
 
 export interface ApplicationDetailResponse {
