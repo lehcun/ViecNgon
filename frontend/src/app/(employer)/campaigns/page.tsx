@@ -11,11 +11,13 @@ import {
   CreditCard,
   RefreshCcw,
   SlidersHorizontal,
+  Info,
 } from "lucide-react";
 import {
   normalizeCampaignStatus,
   useCampaigns,
 } from "@/hooks/recruiter/useCampaigns";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import SpotlightBannerModal from "@/components/employer/SpotlightBannerModal";
 import {
@@ -35,6 +37,8 @@ export default function CampaignsPage() {
     isError,
     refetch,
   } = useCampaigns();
+  const { recruiterProfile } = useRecruiterProfile();
+  const isRecruiterOnly = recruiterProfile?.companyRole === "RECRUITER";
   const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
 
   const normalizedCampaigns = campaigns.map((c) => ({
@@ -58,13 +62,34 @@ export default function CampaignsPage() {
           </p>
         </div>
 
-        <Link
-          href="/pricing"
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-lg shadow-xs transition-colors shrink-0"
-        >
-          <ShoppingCart size={16} /> Mua thêm gói
-        </Link>
+        {!isRecruiterOnly && (
+          <Link
+            href="/pricing"
+            className="inline-flex items-center justify-center gap-2 h-10 px-5 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-lg shadow-xs transition-colors shrink-0"
+          >
+            <ShoppingCart size={16} /> Mua thêm gói
+          </Link>
+        )}
       </div>
+
+      {isRecruiterOnly && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl bg-info-soft border border-info-border text-xs text-info-text">
+          <div className="flex items-start gap-2.5">
+            <Info size={16} className="shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              Số lượt đăng tin của các gói đang hoạt động được{" "}
+              <strong>dùng chung cho toàn bộ HR trong công ty</strong>. Việc mua gói mới và tùy chỉnh Banner Nổi bật do{" "}
+              <strong>Quản trị viên công ty (Owner)</strong> quản lý.
+            </p>
+          </div>
+          <Link
+            href="/employer-permissions"
+            className="shrink-0 font-semibold text-primary hover:underline"
+          >
+            Xem phân quyền HR →
+          </Link>
+        </div>
+      )}
 
       {/* Summary Cards */}
       {isLoading ? (
@@ -251,7 +276,8 @@ export default function CampaignsPage() {
 
                         <td className="px-6 py-4 whitespace-nowrap text-right">
                           <div className="inline-flex items-center justify-end gap-2">
-                            {c.normalizedStatus === "DANG_CHAY" &&
+                            {!isRecruiterOnly &&
+                              c.normalizedStatus === "DANG_CHAY" &&
                               ((c.priorityLevel ?? 0) >= 4 ||
                                 c.tenGoi.toLowerCase().includes("kim cương") ||
                                 c.badgeType === "DIAMOND") && (
@@ -274,7 +300,8 @@ export default function CampaignsPage() {
                                 </Link>
                               )}
 
-                            {c.normalizedStatus === "DANG_CHAY" &&
+                            {!isRecruiterOnly &&
+                              c.normalizedStatus === "DANG_CHAY" &&
                               remaining === 0 && (
                                 <Link
                                   href="/pricing"
@@ -284,23 +311,25 @@ export default function CampaignsPage() {
                                 </Link>
                               )}
 
-                            {c.normalizedStatus === "DA_KET_THUC" && (
-                              <Link
-                                href="/pricing"
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface-card hover:bg-surface-muted text-text-primary font-semibold rounded-lg text-xs transition-colors border border-border-default"
-                              >
-                                <RefreshCcw size={14} /> Gia hạn
-                              </Link>
-                            )}
+                            {!isRecruiterOnly &&
+                              c.normalizedStatus === "DA_KET_THUC" && (
+                                <Link
+                                  href="/pricing"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface-card hover:bg-surface-muted text-text-primary font-semibold rounded-lg text-xs transition-colors border border-border-default"
+                                >
+                                  <RefreshCcw size={14} /> Gia hạn
+                                </Link>
+                              )}
 
-                            {c.normalizedStatus === "CHO_THANH_TOAN" && (
-                              <Link
-                                href="/pricing"
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-warning text-white font-semibold rounded-lg text-xs transition-colors hover:opacity-90"
-                              >
-                                <CreditCard size={14} /> Thanh toán
-                              </Link>
-                            )}
+                            {!isRecruiterOnly &&
+                              c.normalizedStatus === "CHO_THANH_TOAN" && (
+                                <Link
+                                  href="/pricing"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-warning text-white font-semibold rounded-lg text-xs transition-colors hover:opacity-90"
+                                >
+                                  <CreditCard size={14} /> Thanh toán
+                                </Link>
+                              )}
                           </div>
                         </td>
                       </tr>

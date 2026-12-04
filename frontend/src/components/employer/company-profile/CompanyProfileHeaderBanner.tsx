@@ -37,6 +37,7 @@ interface CompanyProfileHeaderBannerProps {
   citiesPreview: string;
   hasUnsavedChanges: boolean;
   isUpdating: boolean;
+  readOnly?: boolean;
   uploadingTarget: "logo" | "intro" | "culture" | null;
   onTriggerLogoUpload: () => void;
   onResetFromServer: () => void;
@@ -55,6 +56,7 @@ export function CompanyProfileHeaderBanner({
   citiesPreview,
   hasUnsavedChanges,
   isUpdating,
+  readOnly = false,
   uploadingTarget,
   onTriggerLogoUpload,
   onResetFromServer,
@@ -108,24 +110,26 @@ export function CompanyProfileHeaderBanner({
             Xem trang công khai
           </Link>
 
-          <button
-            type="button"
-            onClick={onSaveProfile}
-            disabled={isUpdating}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover disabled:bg-primary-disabled text-white rounded-lg text-xs md:text-sm font-semibold transition shadow-sm"
-          >
-            {isUpdating ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                Đang lưu...
-              </>
-            ) : (
-              <>
-                <Save size={16} />
-                Lưu thay đổi
-              </>
-            )}
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={onSaveProfile}
+              disabled={isUpdating}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover disabled:bg-primary-disabled text-white rounded-lg text-xs md:text-sm font-semibold transition shadow-sm"
+            >
+              {isUpdating ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Đang lưu...
+                </>
+              ) : (
+                <>
+                  <Save size={16} />
+                  Lưu thay đổi
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 

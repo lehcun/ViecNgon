@@ -25,6 +25,7 @@ interface CandidateEvaluationCardProps {
   applicationId: string;
   candidateName: string;
   jobTitle: string;
+  readOnly?: boolean;
 }
 
 export function CandidateEvaluationSkeleton() {
@@ -48,6 +49,7 @@ export default function CandidateEvaluationCard({
   applicationId,
   candidateName,
   jobTitle,
+  readOnly = false,
 }: CandidateEvaluationCardProps) {
   const {
     data: evaluations = [],
@@ -130,15 +132,17 @@ export default function CandidateEvaluationCard({
           </p>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={handleOpenModal}
-          className="shrink-0"
-        >
-          <Plus size={15} />
-          Thêm đánh giá
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleOpenModal}
+            className="shrink-0"
+          >
+            <Plus size={15} />
+            Thêm đánh giá
+          </Button>
+        )}
       </div>
 
       {/* Điểm trung bình 4 tiêu chí */}

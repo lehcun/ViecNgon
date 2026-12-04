@@ -83,6 +83,11 @@ const routeAccessRules = [
     loginUrl: "/employer/login",
   },
   {
+    prefix: "/employer-permissions",
+    allowedRoles: ["NHATUYENDUNG"],
+    loginUrl: "/employer/login",
+  },
+  {
     prefix: "/post-job",
     allowedRoles: ["NHATUYENDUNG"],
     loginUrl: "/employer/login",

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
+import { Lock } from "lucide-react";
 import { SectionMediaPanel } from "@/components/employer/company-profile/SectionMediaPanel";
 import { CompanyPostsManager } from "@/components/employer/company-profile/CompanyPostsManager";
 import { CompanyReviewsSummaryTab } from "@/components/employer/company-profile/CompanyReviewsSummaryTab";
@@ -17,6 +19,7 @@ import { useCompanyProfileForm } from "@/components/employer/company-profile/use
 import type { CompanyProfileResponse } from "@viecngon/types";
 import type { ProfileTab } from "@/components/employer/company-profile/companyProfileFormUtils";
 import { useEmployerProfile } from "@/hooks/recruiter/useEmployerProfile";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 
 function CompanyProfileSkeleton() {
   return (
@@ -97,6 +100,8 @@ function CompanyProfileEditor({
   onResetFromServer: () => void;
 }) {
   const form = useCompanyProfileForm(profileData, setActiveTab);
+  const { recruiterProfile } = useRecruiterProfile();
+  const isRecruiterOnly = recruiterProfile?.companyRole === "RECRUITER";
   const logoInputRef = useRef<HTMLInputElement>(null);
   const { company, completion, stats } = profileData;
   const posts = profileData.posts ?? [];
@@ -136,6 +141,24 @@ function CompanyProfileEditor({
         onConfirm={form.handleConfirmCroppedLogo}
       />
 
+      {isRecruiterOnly && (
+        <div className="p-4 rounded-xl bg-warning-soft border border-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Lock size={18} className="text-warning-text shrink-0 mt-0.5" />
+            <p className="text-xs sm:text-sm text-warning-text leading-relaxed">
+              <strong>Chế độ xem thông tin công ty:</strong> Chỉ{" "}
+              <strong>Quản trị viên công ty (Owner)</strong> mới có quyền chỉnh sửa hồ sơ doanh nghiệp, logo, chi nhánh và bài viết công ty.
+            </p>
+          </div>
+          <Link
+            href="/employer-permissions"
+            className="shrink-0 text-xs font-semibold text-primary hover:underline"
+          >
+            Xem bảng phân quyền →
+          </Link>
+        </div>
+      )}
+
       <CompanyProfileHeaderBanner
         companyForm={form.companyForm}
         companySlug={company.slug}
@@ -146,68 +169,80 @@ function CompanyProfileEditor({
         branchesCount={form.branchesList.length}
         postsCount={posts.length}
         citiesPreview={citiesPreview}
-        hasUnsavedChanges={form.hasUnsavedChanges}
+        hasUnsavedChanges={!isRecruiterOnly && form.hasUnsavedChanges}
         isUpdating={form.isUpdating}
+        readOnly={isRecruiterOnly}
         uploadingTarget={form.uploadingTarget}
-        onTriggerLogoUpload={() => logoInputRef.current?.click()}
+        onTriggerLogoUpload={() => {
+          if (!isRecruiterOnly) logoInputRef.current?.click();
+        }}
         onResetFromServer={onResetFromServer}
         onSaveProfile={form.handleSaveProfile}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          {activeTab === "general" && (
-            <CompanyProfileGeneralTab
-              companyForm={form.companyForm}
-              setCompanyForm={form.setCompanyForm}
-              sectors={form.sectors}
-              setSectors={form.setSectors}
-              newSectorInput={form.newSectorInput}
-              setNewSectorInput={form.setNewSectorInput}
-              introImagesCount={form.sectionImages.introImages.length}
-              onAddSector={form.handleAddSector}
-              onGoToMediaTab={() => setActiveTab("media")}
-            />
-          )}
-          {activeTab === "culture" && (
-            <CompanyProfileCultureTab
-              companyForm={form.companyForm}
-              setCompanyForm={form.setCompanyForm}
-              awardsList={form.awardsList}
-              setAwardsList={form.setAwardsList}
-              newAwardInput={form.newAwardInput}
-              setNewAwardInput={form.setNewAwardInput}
-              cultureImagesCount={form.sectionImages.cultureImages.length}
-              onAddAward={form.handleAddAward}
-              onGoToMediaTab={() => setActiveTab("media")}
-            />
-          )}
-          {activeTab === "media" && (
-            <SectionMediaPanel
-              sectionImages={form.sectionImages}
-              uploadingTarget={form.uploadingTarget}
-              onUploadFiles={form.handleUploadSectionFiles}
-              onUpdateImages={(field, nextList) =>
-                form.setSectionImages((prev) => ({ ...prev, [field]: nextList }))
-              }
-            />
-          )}
-          {activeTab === "branches" && (
-            <CompanyBranchesManager
-              branchesList={form.branchesList}
-              selectedBranchKey={form.selectedBranchKey}
-              mainAddress={form.companyForm.diaChi || ""}
-              citiesPreview={citiesPreview}
-              geocodingKey={form.geocodingKey}
-              onSelectBranch={form.setSelectedBranchKey}
-              onAddBranch={form.handleAddBranch}
-              onUpdateBranch={form.handleUpdateBranch}
-              onRemoveBranch={form.handleRemoveBranch}
-              onLookupCoords={form.handleLookupCoords}
-              onSetHeadquarters={form.handleSetHeadquarters}
-            />
-          )}
-          {activeTab === "posts" && <CompanyPostsManager posts={posts} />}
+          <div
+            className={
+              isRecruiterOnly && activeTab !== "reviews"
+                ? "pointer-events-none select-text opacity-80 space-y-6"
+                : "space-y-6"
+            }
+            aria-disabled={isRecruiterOnly && activeTab !== "reviews"}
+          >
+            {activeTab === "general" && (
+              <CompanyProfileGeneralTab
+                companyForm={form.companyForm}
+                setCompanyForm={form.setCompanyForm}
+                sectors={form.sectors}
+                setSectors={form.setSectors}
+                newSectorInput={form.newSectorInput}
+                setNewSectorInput={form.setNewSectorInput}
+                introImagesCount={form.sectionImages.introImages.length}
+                onAddSector={form.handleAddSector}
+                onGoToMediaTab={() => setActiveTab("media")}
+              />
+            )}
+            {activeTab === "culture" && (
+              <CompanyProfileCultureTab
+                companyForm={form.companyForm}
+                setCompanyForm={form.setCompanyForm}
+                awardsList={form.awardsList}
+                setAwardsList={form.setAwardsList}
+                newAwardInput={form.newAwardInput}
+                setNewAwardInput={form.setNewAwardInput}
+                cultureImagesCount={form.sectionImages.cultureImages.length}
+                onAddAward={form.handleAddAward}
+                onGoToMediaTab={() => setActiveTab("media")}
+              />
+            )}
+            {activeTab === "media" && (
+              <SectionMediaPanel
+                sectionImages={form.sectionImages}
+                uploadingTarget={form.uploadingTarget}
+                onUploadFiles={form.handleUploadSectionFiles}
+                onUpdateImages={(field, nextList) =>
+                  form.setSectionImages((prev) => ({ ...prev, [field]: nextList }))
+                }
+              />
+            )}
+            {activeTab === "branches" && (
+              <CompanyBranchesManager
+                branchesList={form.branchesList}
+                selectedBranchKey={form.selectedBranchKey}
+                mainAddress={form.companyForm.diaChi || ""}
+                citiesPreview={citiesPreview}
+                geocodingKey={form.geocodingKey}
+                onSelectBranch={form.setSelectedBranchKey}
+                onAddBranch={form.handleAddBranch}
+                onUpdateBranch={form.handleUpdateBranch}
+                onRemoveBranch={form.handleRemoveBranch}
+                onLookupCoords={form.handleLookupCoords}
+                onSetHeadquarters={form.handleSetHeadquarters}
+              />
+            )}
+            {activeTab === "posts" && <CompanyPostsManager posts={posts} />}
+          </div>
           {activeTab === "reviews" && (
             <CompanyReviewsSummaryTab
               slug={form.companyForm.slug || company.slug}
@@ -228,14 +263,16 @@ function CompanyProfileEditor({
           followerCount={stats.followerCount ?? 0}
           branchesList={form.branchesList}
           normalizedMainAddress={(form.companyForm.diaChi || "").trim().toLowerCase()}
-          onTriggerLogoUpload={() => logoInputRef.current?.click()}
+          onTriggerLogoUpload={() => {
+            if (!isRecruiterOnly) logoInputRef.current?.click();
+          }}
           setActiveTab={setActiveTab}
           onSelectBranch={form.setSelectedBranchKey}
-          onAddBranch={form.handleAddBranch}
+          onAddBranch={isRecruiterOnly ? () => {} : form.handleAddBranch}
         />
       </div>
 
-      {form.hasUnsavedChanges && (
+      {!isRecruiterOnly && form.hasUnsavedChanges && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-2xl rounded-xl border border-warning-border bg-surface-card/95 backdrop-blur-md px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs sm:text-sm font-medium text-text-primary">
             Bạn có thay đổi chưa được lưu lên trang công khai.

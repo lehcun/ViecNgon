@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import * as jwtAuthGuard from 'src/auth/guards/jwt-auth.guard';
@@ -41,15 +42,27 @@ export class ApplicationsController {
   // 2. API DÀNH CHO NHÀ TUYỂN DỤNG (EMPLOYER)
   // =========================================================
 
-  @UseGuards(jwtAuthGuard.JwtAuthGuard)
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('NHATUYENDUNG')
   @Get('employer')
-  async getCandidates(@CurrentUser() user: jwtAuthGuard.AuthUser) {
-    return await this.applicationService.getCandidatesForEmployer(user.id);
+  async getCandidates(
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+    @Query('scope') scope?: string,
+  ) {
+    return await this.applicationService.getCandidatesForEmployer(
+      user.id,
+      scope,
+    );
   }
 
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('NHATUYENDUNG')
   @Get('employer/:maDon')
-  async getApplicationDetail(@Param('maDon') maDon: string) {
-    return await this.applicationService.getApplicationDetail(maDon);
+  async getApplicationDetail(
+    @Param('maDon') maDon: string,
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+  ) {
+    return await this.applicationService.getApplicationDetail(maDon, user.id);
   }
 
   @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
@@ -67,31 +80,36 @@ export class ApplicationsController {
     );
   }
 
-  @UseGuards(jwtAuthGuard.JwtAuthGuard)
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('NHATUYENDUNG')
   @Post('employer/:maDon/send-email')
   async sendEmail(
     @Param('maDon') maDon: string,
     @Body() sendEmailDto: SendEmailDto,
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
   ) {
     return await this.applicationService.sendEmailToCandidate(
       maDon,
       sendEmailDto.subject,
       sendEmailDto.content,
+      user.id,
     );
   }
 
-  @UseGuards(jwtAuthGuard.JwtAuthGuard)
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('NHATUYENDUNG')
   @Post('employer/:maDon/schedule')
   async scheduleInterview(
     @Param('maDon') maDon: string,
     @Body() scheduleDto: ScheduleInterviewDto,
-    @CurrentUser() user: { email: string },
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
   ) {
     // Truyền email HR lấy từ JWT Token để Google biết ai là người tổ chức cuộc họp
     return await this.applicationService.scheduleInterview(
       maDon,
       scheduleDto,
-      user.email,
+      user.email ?? '',
+      user.id,
     );
   }
 }

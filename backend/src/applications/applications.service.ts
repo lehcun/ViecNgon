@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AuditLogService } from 'src/audit/audit-log.service';
+import {
+  assertCanAccessEmployerJob,
+  getEmployerContext,
+  resolveEffectiveEmployerScope,
+} from 'src/common/utils/employer-scope.helper';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 import type {
   ApplicationDetailResponse,
@@ -155,30 +160,18 @@ export class ApplicationsService {
     };
   }
 
-  async getCandidatesForEmployer(maTaiKhoan: string) {
-    const nhaTuyenDung = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: maTaiKhoan },
-      select: { maNTD: true },
-    });
+  async getCandidatesForEmployer(maTaiKhoan: string, requestedScope?: string) {
+    const ctx = await getEmployerContext(this.prisma, maTaiKhoan);
+    const scope = resolveEffectiveEmployerScope(ctx, requestedScope);
 
-    // BẢO MẬT: Bắt lỗi nếu tài khoản này không có hồ sơ Nhà tuyển dụng
-    if (!nhaTuyenDung) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin Nhà tuyển dụng hợp lệ cho tài khoản này.',
-      );
-    }
-
-    const maNTD = nhaTuyenDung.maNTD;
-    // Bước 1: Query qua bảng DonXinViec
     const applications = await this.prisma.donXinViec.findMany({
       where: {
-        // BẢO MẬT: Chỉ lấy những đơn xin việc nộp vào CÔNG VIỆC thuộc về HR này
-        congViec: {
-          maNTD: maNTD,
-        },
+        congViec:
+          scope === 'company'
+            ? { nhaTuyenDung: { maCongTy: ctx.maCongTy } }
+            : { maNTD: ctx.maNTD },
       },
       include: {
-        // Kéo thông tin Ứng viên (để in ra Avatar và Tên)
         ungVien: {
           select: {
             maUngVien: true,
@@ -187,38 +180,44 @@ export class ApplicationsService {
             cvUrl: true,
             chuyenMon: true,
             taiKhoan: {
-              select: { email: true, sdt: true }, // Lấy thông tin liên lạc
+              select: { email: true, sdt: true },
             },
           },
         },
-        // Kéo thông tin Công việc (để in ra chữ: "Ứng tuyển: Senior ReactJS")
         congViec: {
           select: {
             maCongViec: true,
             tenCongViec: true,
+            maNTD: true,
+            nhaTuyenDung: {
+              select: { hoTen: true, taiKhoan: { select: { email: true } } },
+            },
           },
         },
       },
       orderBy: {
-        ngayNop: 'desc', // Sắp xếp hồ sơ mới nộp lên đầu tiên
+        ngayNop: 'desc',
       },
     });
 
-    // Bước 2: Chuẩn hóa dữ liệu (Format) trả về cho Frontend UI
     return applications.map((app) => ({
       applicationId: app.maDon,
       candidateId: app.ungVien.maUngVien,
       candidateName: app.ungVien.tenUngVien,
       avatarUrl: app.ungVien.avatarUrl,
       contactEmail: app.ungVien.taiKhoan.email,
-
       jobId: app.congViec.maCongViec,
       jobTitle: app.congViec.tenCongViec,
-
       appliedAt: app.ngayNop,
-      status: app.trangThai, // Các trạng thái: CHUA_XEM, PHU_HOP...
-      cvUrl: app.fileCvUrl || app.ungVien.cvUrl, // Ưu tiên CV tải lên riêng, nếu không có thì lấy CV gốc
+      status: app.trangThai,
+      cvUrl: app.fileCvUrl || app.ungVien.cvUrl,
       aiMatchScore: app.aiMatchScore ?? null,
+      ownerHrId: app.congViec.maNTD,
+      ownerHrName:
+        app.congViec.nhaTuyenDung?.hoTen?.trim() ||
+        app.congViec.nhaTuyenDung?.taiKhoan?.email ||
+        undefined,
+      isOwnedByCurrentHr: app.congViec.maNTD === ctx.maNTD,
     }));
   }
 
@@ -352,18 +351,21 @@ export class ApplicationsService {
 
   async getApplicationDetail(
     maDon: string,
+    employerAccountId?: string,
   ): Promise<ApplicationDetailResponse> {
-    // Bước 1: Query qua bảng DonXinViec và include lồng sâu xuống UngVien
     const application = await this.prisma.donXinViec.findUnique({
       where: { maDon: maDon },
       include: {
-        // Lấy thông tin Công việc đang ứng tuyển
         congViec: {
           select: {
             maCongViec: true,
             tenCongViec: true,
+            maNTD: true,
             nhaTuyenDung: {
               select: {
+                maCongTy: true,
+                hoTen: true,
+                taiKhoan: { select: { email: true } },
                 congTy: { select: { tenCongTy: true } },
               },
             },
@@ -390,14 +392,28 @@ export class ApplicationsService {
       },
     });
 
-    // Bắt lỗi nếu mã đơn không tồn tại (Ví dụ: Ứng viên đã rút đơn)
     if (!application) {
       throw new NotFoundException(
         'Không tìm thấy đơn ứng tuyển này hoặc đơn đã bị thu hồi.',
       );
     }
 
-    // Bước 2: Format dữ liệu chuẩn hóa sang tiếng Anh trả về cho Frontend
+    let isOwnedByCurrentHr: boolean | undefined;
+    if (employerAccountId) {
+      const ctx = await getEmployerContext(this.prisma, employerAccountId);
+      assertCanAccessEmployerJob(
+        ctx,
+        {
+          maNTD: application.congViec.maNTD,
+          maCongTy: application.congViec.nhaTuyenDung.maCongTy,
+          ownerHrName: application.congViec.nhaTuyenDung.hoTen,
+        },
+        'READ',
+        'Bạn không có quyền xem hồ sơ ứng tuyển này.',
+      );
+      isOwnedByCurrentHr = application.congViec.maNTD === ctx.maNTD;
+    }
+
     const ungVien = application.ungVien;
 
     return {
@@ -409,6 +425,12 @@ export class ApplicationsService {
 
       // Ưu tiên file CV đính kèm lúc nộp. Nếu không có, lấy CV mặc định của ứng viên
       cvUrl: application.fileCvUrl || ungVien.cvUrl,
+      ownerHrId: application.congViec.maNTD,
+      ownerHrName:
+        application.congViec.nhaTuyenDung?.hoTen?.trim() ||
+        application.congViec.nhaTuyenDung?.taiKhoan?.email ||
+        undefined,
+      isOwnedByCurrentHr,
 
       // --- THÔNG TIN CÔNG VIỆC (JOB INFO) ---
       jobId: application.congViec.maCongViec,
@@ -455,11 +477,21 @@ export class ApplicationsService {
     };
   }
 
-  async sendEmailToCandidate(maDon: string, subject: string, content: string) {
-    // 1. Tìm thông tin đơn ứng tuyển, lấy Email và Mã tài khoản của ứng viên
+  async sendEmailToCandidate(
+    maDon: string,
+    subject: string,
+    content: string,
+    employerAccountId?: string,
+  ) {
     const application = await this.prisma.donXinViec.findUnique({
       where: { maDon: maDon },
       include: {
+        congViec: {
+          select: {
+            maNTD: true,
+            nhaTuyenDung: { select: { maCongTy: true, hoTen: true } },
+          },
+        },
         ungVien: {
           include: {
             taiKhoan: { select: { email: true, maTaiKhoan: true } },
@@ -470,6 +502,20 @@ export class ApplicationsService {
 
     if (!application) {
       throw new NotFoundException('Không tìm thấy đơn ứng tuyển này.');
+    }
+
+    if (employerAccountId) {
+      const ctx = await getEmployerContext(this.prisma, employerAccountId);
+      assertCanAccessEmployerJob(
+        ctx,
+        {
+          maNTD: application.congViec.maNTD,
+          maCongTy: application.congViec.nhaTuyenDung.maCongTy,
+          ownerHrName: application.congViec.nhaTuyenDung.hoTen,
+        },
+        'WRITE',
+        'Bạn không có quyền gửi email cho ứng viên của tin tuyển dụng khác.',
+      );
     }
 
     const candidateEmail = application.ungVien.taiKhoan.email;
@@ -501,17 +547,36 @@ export class ApplicationsService {
     maDon: string,
     dto: ScheduleInterviewDto,
     hrEmail: string,
+    employerAccountId?: string,
   ) {
-    // 1. Tìm thông tin đơn ứng tuyển và email ứng viên
     const application = await this.prisma.donXinViec.findUnique({
       where: { maDon },
       include: {
+        congViec: {
+          select: {
+            maNTD: true,
+            nhaTuyenDung: { select: { maCongTy: true, hoTen: true } },
+          },
+        },
         ungVien: { include: { taiKhoan: true } },
       },
     });
 
     if (!application)
       throw new NotFoundException('Không tìm thấy đơn xin việc');
+    if (employerAccountId) {
+      const ctx = await getEmployerContext(this.prisma, employerAccountId);
+      assertCanAccessEmployerJob(
+        ctx,
+        {
+          maNTD: application.congViec.maNTD,
+          maCongTy: application.congViec.nhaTuyenDung.maCongTy,
+          ownerHrName: application.congViec.nhaTuyenDung.hoTen,
+        },
+        'WRITE',
+        'Bạn không có quyền mời phỏng vấn ứng viên của tin tuyển dụng khác.',
+      );
+    }
     if (isTerminalApplicationStatus(application.trangThai)) {
       throw new BadRequestException(
         'Hồ sơ đã chốt kết quả, không thể mời phỏng vấn thêm.',

@@ -2,6 +2,10 @@ import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { PackageResponse } from '@viecngon/types';
 import { AuditLogService } from 'src/audit/audit-log.service';
+import {
+  assertEmployerOwner,
+  getEmployerContext,
+} from 'src/common/utils/employer-scope.helper';
 import { resolvePackageTierTemplate } from 'src/common/utils/package-tiers.util';
 
 @Injectable()
@@ -109,10 +113,8 @@ export class CampaignService {
 
   // 3. API Thanh toán & Kích hoạt gói dịch vụ trong Transaction
   async purchasePackage(maTaiKhoan: string, maGoi: string) {
-    const hr = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan },
-    });
-    if (!hr) throw new NotFoundException('Không tìm thấy thông tin HR');
+    const hr = await getEmployerContext(this.prisma, maTaiKhoan);
+    assertEmployerOwner(hr, 'mua gói dịch vụ quảng cáo cho công ty');
 
     const pkg = await this.prisma.goiQuangCao.findUnique({
       where: { maGoi },

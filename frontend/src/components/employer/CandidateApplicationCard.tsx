@@ -3,13 +3,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRightLeft,
   FileText,
+  Lock,
   Mail,
   Briefcase,
   Calendar,
   ChevronRight,
   Sparkles,
   Loader2,
+  UserCheck,
 } from "lucide-react";
 import { ApplicationItem } from "@viecngon/types";
 import { useUpdateApplicationStatus } from "@/hooks/recruiter/useUpdateApplicationStatus";
@@ -27,10 +30,16 @@ import { formatDateVN } from "@/lib/formatters";
 
 interface CandidateApplicationCardProps {
   application: ApplicationItem;
+  isOwner?: boolean;
+  showOwnerBadge?: boolean;
+  onOpenReassignModal?: (application: ApplicationItem) => void;
 }
 
 export default function CandidateApplicationCard({
   application,
+  isOwner = false,
+  showOwnerBadge = false,
+  onOpenReassignModal,
 }: CandidateApplicationCardProps) {
   const { mutate: updateStatus, isPending } = useUpdateApplicationStatus();
   const [decisionTarget, setDecisionTarget] =
@@ -38,6 +47,7 @@ export default function CandidateApplicationCard({
 
   const normalizedStatus = normalizeApplicationStatus(application.status);
   const isTerminal = isTerminalApplicationStatus(application.status);
+  const isReadOnly = application.isOwnedByCurrentHr === false;
 
   const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newStatus = e.target.value;
@@ -77,6 +87,18 @@ export default function CandidateApplicationCard({
                 icon={<Sparkles size={12} />}
               />
             )}
+            {showOwnerBadge && application.ownerHrName && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  isReadOnly
+                    ? "bg-info-light text-info-text"
+                    : "bg-primary-light text-primary"
+                }`}
+              >
+                <UserCheck size={11} />
+                Phụ trách: {isReadOnly ? application.ownerHrName : "Tôi"}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-1.5 text-sm text-text-secondary">
@@ -114,69 +136,91 @@ export default function CandidateApplicationCard({
           </a>
         )}
 
-        <div className="relative">
-          <select
-            value={normalizedStatus}
-            onChange={handleStatusChange}
-            disabled={isPending || isTerminal}
-            title={
-              isTerminal
-                ? "Hồ sơ đã chốt kết quả, không thể thay đổi."
-                : undefined
-            }
-            aria-label={`Cập nhật trạng thái hồ sơ của ${application.candidateName}`}
-            className="h-9 px-3 pr-7 text-xs font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
-          >
-            <option value="CHO_DUYET" disabled={normalizedStatus !== "CHO_DUYET"}>
-              Đã ứng tuyển
-            </option>
-            <option
-              value="DANG_XEM_XET"
-              disabled={
-                normalizedStatus !== "DANG_XEM_XET" &&
-                !canTransitionApplicationStatus(
-                  application.status,
-                  "DANG_XEM_XET",
-                )
-              }
+        {isReadOnly ? (
+          <>
+            <span
+              className="inline-flex items-center gap-1 h-9 px-3 text-xs font-semibold text-text-muted bg-surface-subtle border border-border-default rounded-lg"
+              title={`Hồ sơ thuộc tin đang do ${application.ownerHrName || "HR khác"} phụ trách`}
             >
-              Đang xem xét
-            </option>
-            <option
-              value="PHONG_VAN"
-              disabled={
-                normalizedStatus !== "PHONG_VAN" &&
-                !canTransitionApplicationStatus(application.status, "PHONG_VAN")
+              <Lock size={13} />
+              Chỉ đọc
+            </span>
+            {isOwner && onOpenReassignModal && (
+              <button
+                type="button"
+                onClick={() => onOpenReassignModal(application)}
+                className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-primary bg-primary-light hover:bg-primary/15 rounded-lg transition-colors cursor-pointer"
+              >
+                <ArrowRightLeft size={13} />
+                Bàn giao tin
+              </button>
+            )}
+          </>
+        ) : (
+          <div className="relative">
+            <select
+              value={normalizedStatus}
+              onChange={handleStatusChange}
+              disabled={isPending || isTerminal}
+              title={
+                isTerminal
+                  ? "Hồ sơ đã chốt kết quả, không thể thay đổi."
+                  : undefined
               }
+              aria-label={`Cập nhật trạng thái hồ sơ của ${application.candidateName}`}
+              className="h-9 px-3 pr-7 text-xs font-semibold text-text-primary bg-surface-card border border-border-default rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
             >
-              Mời phỏng vấn
-            </option>
-            <option
-              value="DUOC_NHAN"
-              disabled={
-                normalizedStatus !== "DUOC_NHAN" &&
-                !canTransitionApplicationStatus(application.status, "DUOC_NHAN")
-              }
-            >
-              Được nhận
-            </option>
-            <option
-              value="BI_LOAI"
-              disabled={
-                normalizedStatus !== "BI_LOAI" &&
-                !canTransitionApplicationStatus(application.status, "BI_LOAI")
-              }
-            >
-              Chưa phù hợp
-            </option>
-          </select>
-          {isPending && (
-            <Loader2
-              size={14}
-              className="animate-spin text-primary absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
-            />
-          )}
-        </div>
+              <option value="CHO_DUYET" disabled={normalizedStatus !== "CHO_DUYET"}>
+                Đã ứng tuyển
+              </option>
+              <option
+                value="DANG_XEM_XET"
+                disabled={
+                  normalizedStatus !== "DANG_XEM_XET" &&
+                  !canTransitionApplicationStatus(
+                    application.status,
+                    "DANG_XEM_XET",
+                  )
+                }
+              >
+                Đang xem xét
+              </option>
+              <option
+                value="PHONG_VAN"
+                disabled={
+                  normalizedStatus !== "PHONG_VAN" &&
+                  !canTransitionApplicationStatus(application.status, "PHONG_VAN")
+                }
+              >
+                Mời phỏng vấn
+              </option>
+              <option
+                value="DUOC_NHAN"
+                disabled={
+                  normalizedStatus !== "DUOC_NHAN" &&
+                  !canTransitionApplicationStatus(application.status, "DUOC_NHAN")
+                }
+              >
+                Được nhận
+              </option>
+              <option
+                value="BI_LOAI"
+                disabled={
+                  normalizedStatus !== "BI_LOAI" &&
+                  !canTransitionApplicationStatus(application.status, "BI_LOAI")
+                }
+              >
+                Chưa phù hợp
+              </option>
+            </select>
+            {isPending && (
+              <Loader2
+                size={14}
+                className="animate-spin text-primary absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+            )}
+          </div>
+        )}
 
         <Link
           href={`/applications/${application.applicationId}`}

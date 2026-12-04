@@ -35,6 +35,9 @@ export const jobKeys = {
 // --- QUẢN LÝ ĐƠN ỨNG TUYỂN (EMPLOYER) ---
 export const applicationKeys = {
   all: ["applications"] as const,
+  employerList: (scope: string) =>
+    [...applicationKeys.all, "employer", scope] as const,
+  detail: (maDon: string) => [...applicationKeys.all, "detail", maDon] as const,
   aiAnalysis: (maDon: string) =>
     [...applicationKeys.all, "ai-analysis", maDon] as const,
 };
@@ -138,7 +141,9 @@ export const packageKeys = {
 
 export const recruiterKeys = {
   all: ["recruiter"] as const,
+  profile: () => ["recruiterProfile"] as const,
   companyProfile: () => [...recruiterKeys.all, "company-profile"] as const,
+  companyHrs: () => [...recruiterKeys.all, "company-hrs"] as const,
   spotlightBanner: () => [...recruiterKeys.all, "spotlight-banner"] as const,
 };
 

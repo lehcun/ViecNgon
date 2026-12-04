@@ -2,15 +2,16 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
+  CompanyHrMemberItem,
   EmployerJobsResponse,
-  EmployerJobStatus,
   EmployerJobsQueryParams,
   JobDeleteCheckResponse,
+  ReassignEmployerJobResponse,
   RepostJobPayload,
 } from "@viecngon/types";
 import toast from "react-hot-toast";
 import { API_BASE_URL } from "@/lib/env";
-import { jobKeys } from "@/queries/queryKeys";
+import { applicationKeys, jobKeys, recruiterKeys } from "@/queries/queryKeys";
 
 export const EMPLOYER_JOBS_QUERY_KEY = ["employerJobs"] as const;
 
@@ -18,10 +19,20 @@ export const EMPLOYER_JOBS_QUERY_KEY = ["employerJobs"] as const;
  * Hook fetch danh sách tin tuyển dụng có tìm kiếm, lọc status và phân trang
  */
 export function useEmployerJobs(params: EmployerJobsQueryParams = {}) {
-  const { page = 1, limit = 10, search = "", status = "ALL", sortBy = "newest" } = params;
+  const {
+    page = 1,
+    limit = 10,
+    search = "",
+    status = "ALL",
+    sortBy = "newest",
+    scope = "mine",
+  } = params;
 
   return useQuery<EmployerJobsResponse, Error>({
-    queryKey: [...EMPLOYER_JOBS_QUERY_KEY, { page, limit, search, status, sortBy }],
+    queryKey: [
+      ...EMPLOYER_JOBS_QUERY_KEY,
+      { page, limit, search, status, sortBy, scope },
+    ],
     queryFn: async ({ signal }) => {
       const searchParams = new URLSearchParams();
       if (page) searchParams.set("page", String(page));
@@ -29,6 +40,7 @@ export function useEmployerJobs(params: EmployerJobsQueryParams = {}) {
       if (search && search.trim() !== "") searchParams.set("search", search.trim());
       if (status && status !== "ALL") searchParams.set("status", status);
       if (sortBy) searchParams.set("sortBy", sortBy);
+      if (scope) searchParams.set("scope", scope);
 
       const url = `${API_BASE_URL}/employer/jobs?${searchParams.toString()}`;
 
@@ -174,6 +186,67 @@ export function useDeleteEmployerJob() {
     },
     onError: (error) => {
       toast.error(error.message || "Đã xảy ra lỗi khi xóa tin tuyển dụng.");
+    },
+  });
+}
+
+/** Lấy danh sách HR cùng công ty để Owner bàn giao phụ trách tin tuyển dụng */
+export function useCompanyHrMembers(enabled = true) {
+  return useQuery<CompanyHrMemberItem[], Error>({
+    queryKey: recruiterKeys.companyHrs(),
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`${API_BASE_URL}/employer/jobs/company-hrs`, {
+        method: "GET",
+        credentials: "include",
+        signal,
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(
+          errJson?.message || "Không thể tải danh sách HR trong công ty.",
+        );
+      }
+      return res.json() as Promise<CompanyHrMemberItem[]>;
+    },
+    enabled,
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+/** Owner chuyển quyền phụ trách tin tuyển dụng sang HR khác cùng công ty */
+export function useReassignEmployerJob() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    ReassignEmployerJobResponse,
+    Error,
+    { jobId: string; targetMaNTD: string }
+  >({
+    mutationFn: async ({ jobId, targetMaNTD }) => {
+      const res = await fetch(`${API_BASE_URL}/employer/jobs/${jobId}/reassign`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ targetMaNTD }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(
+          errJson?.message || "Không thể bàn giao người phụ trách tin tuyển dụng.",
+        );
+      }
+      return res.json() as Promise<ReassignEmployerJobResponse>;
+    },
+    onSuccess: (data, variables) => {
+      toast.success(data?.message || "Đã bàn giao người phụ trách thành công!");
+      void queryClient.invalidateQueries({ queryKey: EMPLOYER_JOBS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["employerJobDetail", variables.jobId] });
+      void queryClient.invalidateQueries({ queryKey: applicationKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["application-detail"] });
+      void queryClient.invalidateQueries({ queryKey: ["employer-application"] });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Lỗi khi bàn giao người phụ trách.");
     },
   });
 }

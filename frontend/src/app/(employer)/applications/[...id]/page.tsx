@@ -17,17 +17,20 @@ import {
   XCircle,
   UserCheck,
   ExternalLink,
+  ArrowRightLeft,
+  Lock,
 } from "lucide-react";
 import { useApplicationDetail } from "@/hooks/recruiter/useApplicationDetail";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import { useUpdateApplicationStatus } from "@/hooks/recruiter/useUpdateApplicationStatus";
 import SendEmailModal from "@/components/employer/SendEmailModel";
 import ScheduleInterviewModal from "@/components/employer/ScheduleInterviewModal";
 import StatusDecisionModal, {
   type DecisionTargetStatus,
 } from "@/components/employer/StatusDecisionModal";
+import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import AiCandidateScreeningCard from "@/components/employer/AiCandidateScreeningCard";
 import CandidateEvaluationCard from "@/components/employer/CandidateEvaluationCard";
-import { useAuthStore } from "@/store/authStore";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
@@ -58,10 +61,12 @@ export default function ApplicationDetailPage() {
   } = useApplicationDetail(maDon);
   const { mutate: updateStatus, isPending: isUpdatingStatus } =
     useUpdateApplicationStatus();
+  const { recruiterProfile } = useRecruiterProfile();
+  const isOwner = recruiterProfile?.companyRole === "OWNER";
 
-  const { user } = useAuthStore();
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
   const [decisionTarget, setDecisionTarget] =
     useState<DecisionTargetStatus | null>(null);
 
@@ -100,22 +105,20 @@ export default function ApplicationDetailPage() {
     updateStatus({ maDon: application.applicationId, status: newStatus });
   };
 
-  const canMarkReviewing = canTransitionApplicationStatus(
-    application.status,
-    "DANG_XEM_XET",
-  );
-  const canScheduleInterview = canTransitionApplicationStatus(
-    application.status,
-    "PHONG_VAN",
-  );
-  const canMarkHired = canTransitionApplicationStatus(
-    application.status,
-    "DUOC_NHAN",
-  );
-  const canMarkRejected = canTransitionApplicationStatus(
-    application.status,
-    "BI_LOAI",
-  );
+  const isReadOnly = application.isOwnedByCurrentHr === false;
+  const readOnlyReason = `Hồ sơ thuộc tin do ${application.ownerHrName || "HR khác"} phụ trách`;
+
+  const canMarkReviewing =
+    !isReadOnly &&
+    canTransitionApplicationStatus(application.status, "DANG_XEM_XET");
+  const canScheduleInterview =
+    !isReadOnly &&
+    canTransitionApplicationStatus(application.status, "PHONG_VAN");
+  const canMarkHired =
+    !isReadOnly &&
+    canTransitionApplicationStatus(application.status, "DUOC_NHAN");
+  const canMarkRejected =
+    !isReadOnly && canTransitionApplicationStatus(application.status, "BI_LOAI");
 
   return (
     <div className="max-w-6xl mx-auto p-6 md:p-8 pb-14 space-y-6">
@@ -129,6 +132,31 @@ export default function ApplicationDetailPage() {
           <span>Quay lại danh sách ứng viên</span>
         </Link>
       </div>
+
+      {/* Chế độ Chỉ đọc khi Owner xem hồ sơ của HR khác */}
+      {isReadOnly && (
+        <div className="p-4 rounded-xl bg-warning-soft border border-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Lock size={18} className="text-warning-text shrink-0 mt-0.5" />
+            <div className="text-xs text-warning-text leading-relaxed">
+              <strong>Chế độ Chỉ đọc:</strong> Hồ sơ này thuộc tin tuyển dụng{" "}
+              <strong>{application.jobTitle}</strong> hiện đang do{" "}
+              <strong>{application.ownerHrName || "HR khác"}</strong> phụ trách. Các thao tác đổi trạng thái, gửi email, đặt lịch và đánh giá đã được khóa để tránh xung đột.
+            </div>
+          </div>
+          {isOwner && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsReassignModalOpen(true)}
+              className="shrink-0"
+            >
+              <ArrowRightLeft size={14} />
+              Chuyển người phụ trách
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Header Hồ sơ Ứng viên */}
       <div className="bg-surface-card border border-border-default rounded-xl p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -185,6 +213,8 @@ export default function ApplicationDetailPage() {
           <Button
             variant="secondary"
             size="md"
+            disabled={isReadOnly}
+            title={isReadOnly ? readOnlyReason : undefined}
             onClick={() => setIsEmailModalOpen(true)}
           >
             <Mail size={16} />
@@ -195,7 +225,11 @@ export default function ApplicationDetailPage() {
             variant="primary"
             size="md"
             disabled={!canScheduleInterview}
-            title={getDisabledReason(application.status, "PHONG_VAN")}
+            title={
+              isReadOnly
+                ? readOnlyReason
+                : getDisabledReason(application.status, "PHONG_VAN")
+            }
             onClick={() => setIsScheduleModalOpen(true)}
           >
             <CalendarClock size={16} />
@@ -245,7 +279,10 @@ export default function ApplicationDetailPage() {
       </div>
 
       {/* AI Screening Block */}
-      <AiCandidateScreeningCard applicationId={application.applicationId} />
+      <AiCandidateScreeningCard
+        applicationId={application.applicationId}
+        readOnly={isReadOnly}
+      />
 
       {/* Chỉ mở khóa Đánh giá ứng viên khi đã đạt trạng thái Phỏng vấn / Trúng tuyển / Chưa phù hợp */}
       {EVALUABLE_APPLICATION_STATUSES.has(application.status) && (
@@ -253,6 +290,7 @@ export default function ApplicationDetailPage() {
           applicationId={application.applicationId}
           candidateName={application.candidateName}
           jobTitle={application.jobTitle}
+          readOnly={isReadOnly}
         />
       )}
 
@@ -474,6 +512,16 @@ export default function ApplicationDetailPage() {
             onSuccess: () => setDecisionTarget(null),
           })
         }
+      />
+
+      <ReassignJobModal
+        key={isReassignModalOpen ? application.jobId : "app-reassign-closed"}
+        isOpen={isReassignModalOpen}
+        jobId={application.jobId}
+        jobTitle={application.jobTitle}
+        currentOwnerHrId={application.ownerHrId}
+        currentOwnerHrName={application.ownerHrName}
+        onClose={() => setIsReassignModalOpen(false)}
       />
     </div>
   );

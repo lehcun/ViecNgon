@@ -1,3 +1,5 @@
+import type { EmployerCompanyRole } from "./admin-users.types";
+
 /**
  * =====================================================================
  * VIECNGON SHARED TYPES & INTERFACES
@@ -774,6 +776,7 @@ export interface RecruiterProfileResponse {
   recruiterId: string;
   accountId: string;
   companyId: string;
+  companyRole?: EmployerCompanyRole;
   account: {
     email: string;
     userName: string;
@@ -845,6 +848,9 @@ export interface ApplicationItem {
   status: string;
   cvUrl: string | null;
   aiMatchScore?: number | null;
+  ownerHrId?: string;
+  ownerHrName?: string;
+  isOwnedByCurrentHr?: boolean;
 }
 
 export interface ApplicationDetailResponse {
@@ -854,6 +860,9 @@ export interface ApplicationDetailResponse {
   status: string;
   coverLetter: string | null;
   cvUrl: string | null;
+  ownerHrId?: string;
+  ownerHrName?: string;
+  isOwnedByCurrentHr?: boolean;
 
   // Thông tin công việc
   jobId: string;

@@ -6,6 +6,7 @@ import type {
   UpdateApplicationStatusResponse,
 } from "@viecngon/types";
 import { toast } from "react-hot-toast";
+import { applicationKeys } from "@/queries/queryKeys";
 
 export const useUpdateApplicationStatus = () => {
   const queryClient = useQueryClient();
@@ -100,7 +101,9 @@ export const useUpdateApplicationStatus = () => {
       void queryClient.invalidateQueries({
         queryKey: ["application-detail", variables.maDon],
       });
+      void queryClient.invalidateQueries({ queryKey: applicationKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["employer-candidates"] });
+      void queryClient.invalidateQueries({ queryKey: ["employer-application"] });
       void queryClient.invalidateQueries({ queryKey: ["recruiterProfile"] });
     },
     onError: (error, _variables, context) => {

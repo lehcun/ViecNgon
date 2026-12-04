@@ -11,6 +11,7 @@ import {
   Building2,
   CreditCard,
   Megaphone,
+  ShieldCheck,
 } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
 
@@ -22,6 +23,11 @@ const menuItems = [
   { name: "Hồ sơ công ty", href: "/company-profile", icon: Building2 },
   { name: "Chiến dịch quảng cáo", href: "/campaigns", icon: Megaphone },
   { name: "Gói dịch vụ & Bảng giá", href: "/pricing", icon: CreditCard },
+  {
+    name: "Phân quyền & Hướng dẫn",
+    href: "/employer-permissions",
+    icon: ShieldCheck,
+  },
 ];
 
 export default function EmployerSidebar() {

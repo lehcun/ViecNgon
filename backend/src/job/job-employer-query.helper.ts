@@ -1,9 +1,14 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
   EmployerJobDetailResponse,
   EmployerJobListItem,
 } from '@viecngon/types';
+import {
+  assertCanAccessEmployerJob,
+  getEmployerContext,
+  resolveEffectiveEmployerScope,
+} from 'src/common/utils/employer-scope.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { GetEmployerJobsQueryDto } from './dto/get-employer-jobs-query.dto';
 import {
@@ -15,13 +20,7 @@ export async function requireEmployerByUserId(
   prisma: PrismaService,
   userId: string,
 ) {
-  const nhaTuyenDung = await prisma.nhaTuyenDung.findUnique({
-    where: { maTaiKhoan: userId },
-  });
-  if (!nhaTuyenDung) {
-    throw new NotFoundException('Không tìm thấy thông tin nhà tuyển dụng.');
-  }
-  return nhaTuyenDung;
+  return getEmployerContext(prisma, userId);
 }
 
 export async function requireOwnedEmployerJob(
@@ -30,7 +29,7 @@ export async function requireOwnedEmployerJob(
   jobId: string,
   forbiddenMessage: string,
 ) {
-  const nhaTuyenDung = await requireEmployerByUserId(prisma, userId);
+  const ctx = await getEmployerContext(prisma, userId);
   const job = await prisma.congViec.findUnique({
     where: { maCongViec: jobId },
     include: { nhaTuyenDung: true },
@@ -42,14 +41,18 @@ export async function requireOwnedEmployerJob(
     );
   }
 
-  if (
-    job.nhaTuyenDung.maCongTy !== nhaTuyenDung.maCongTy &&
-    job.maNTD !== nhaTuyenDung.maNTD
-  ) {
-    throw new ForbiddenException(forbiddenMessage);
-  }
+  assertCanAccessEmployerJob(
+    ctx,
+    {
+      maNTD: job.maNTD,
+      maCongTy: job.nhaTuyenDung.maCongTy,
+      ownerHrName: job.nhaTuyenDung.hoTen,
+    },
+    'WRITE',
+    forbiddenMessage,
+  );
 
-  return { nhaTuyenDung, job };
+  return { nhaTuyenDung: ctx, job };
 }
 
 function buildEmployerStatusCounts(
@@ -98,18 +101,21 @@ export async function getEmployerJobsList(
   const limitNum = Math.max(1, Math.min(100, Number(query.limit) || 10));
   const skip = (pageNum - 1) * limitNum;
 
-  const nhaTuyenDung = await requireEmployerByUserId(prisma, userId);
+  const ctx = await getEmployerContext(prisma, userId);
+  const scope = resolveEffectiveEmployerScope(ctx, query.scope);
   const now = new Date();
+  const baseScopeWhere: Prisma.CongViecWhereInput =
+    scope === 'company'
+      ? { nhaTuyenDung: { maCongTy: ctx.maCongTy } }
+      : { maNTD: ctx.maNTD };
 
-  const allCompanyJobs = await prisma.congViec.findMany({
-    where: { nhaTuyenDung: { maCongTy: nhaTuyenDung.maCongTy } },
+  const allScopedJobs = await prisma.congViec.findMany({
+    where: baseScopeWhere,
     select: { maCongViec: true, trangThai: true, ngayHetHan: true },
   });
 
-  const countsByStatus = buildEmployerStatusCounts(allCompanyJobs, now);
-  const whereCondition: Prisma.CongViecWhereInput = {
-    nhaTuyenDung: { maCongTy: nhaTuyenDung.maCongTy },
-  };
+  const countsByStatus = buildEmployerStatusCounts(allScopedJobs, now);
+  const whereCondition: Prisma.CongViecWhereInput = { ...baseScopeWhere };
 
   if (search?.trim()) {
     const term = search.trim();
@@ -158,6 +164,13 @@ export async function getEmployerJobsList(
       take: limitNum,
       orderBy,
       include: {
+        nhaTuyenDung: {
+          select: {
+            maNTD: true,
+            hoTen: true,
+            taiKhoan: { select: { email: true } },
+          },
+        },
         chiNhanh: true,
         congViecKyNangs: { include: { kyNang: true } },
         _count: { select: { donXinViecs: true } },
@@ -166,7 +179,7 @@ export async function getEmployerJobsList(
   ]);
 
   const formattedJobs: EmployerJobListItem[] = jobs.map((job) =>
-    formatEmployerJobListItem(job, now),
+    formatEmployerJobListItem(job, now, ctx.maNTD),
   );
 
   return {
@@ -178,6 +191,8 @@ export async function getEmployerJobsList(
       totalPages: Math.ceil(total / limitNum) || 1,
     },
     countsByStatus,
+    companyRole: ctx.vaiTroTrongCongTy,
+    scope,
   };
 }
 
@@ -186,12 +201,14 @@ export async function getEmployerJobDetail(
   userId: string,
   jobId: string,
 ): Promise<EmployerJobDetailResponse> {
-  const nhaTuyenDung = await requireEmployerByUserId(prisma, userId);
+  const ctx = await getEmployerContext(prisma, userId);
 
   const job = await prisma.congViec.findUnique({
     where: { maCongViec: jobId },
     include: {
-      nhaTuyenDung: true,
+      nhaTuyenDung: {
+        include: { taiKhoan: { select: { email: true } } },
+      },
       chiNhanh: true,
       congViecKyNangs: { include: { kyNang: true } },
       _count: { select: { donXinViecs: true } },
@@ -204,14 +221,16 @@ export async function getEmployerJobDetail(
     );
   }
 
-  if (
-    job.nhaTuyenDung.maCongTy !== nhaTuyenDung.maCongTy &&
-    job.maNTD !== nhaTuyenDung.maNTD
-  ) {
-    throw new ForbiddenException(
-      'Bạn không có quyền truy cập tin tuyển dụng này.',
-    );
-  }
+  assertCanAccessEmployerJob(
+    ctx,
+    {
+      maNTD: job.maNTD,
+      maCongTy: job.nhaTuyenDung.maCongTy,
+      ownerHrName: job.nhaTuyenDung.hoTen,
+    },
+    'READ',
+    'Bạn không có quyền truy cập tin tuyển dụng này.',
+  );
 
-  return formatEmployerJobDetail(job);
+  return formatEmployerJobDetail(job, ctx.maNTD);
 }

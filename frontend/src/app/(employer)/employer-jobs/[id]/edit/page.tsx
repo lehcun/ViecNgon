@@ -17,13 +17,17 @@ import {
   Info,
   RotateCcw,
   AlertTriangle,
+  ArrowRightLeft,
+  Lock,
 } from "lucide-react";
 import {
   useEmployerJobDetail,
   useUpdateEmployerJob,
 } from "@/hooks/recruiter/useEditJob";
 import { useEmployerProfile } from "@/hooks/recruiter/useEmployerProfile";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import { useAllSkill } from "@/hooks/useGetAllSkill";
+import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import RichTextEditor from "@/components/common/RichTextEditor";
 import JobTemplateSelector from "@/components/common/JobTemplateSelector";
 import {
@@ -94,8 +98,10 @@ export default function EditJobPage({ params }: EditJobPageProps) {
   // 2. Fetch danh sách chi nhánh và danh sách kỹ năng
   const { data: employerProfile, isLoading: isProfileLoading } =
     useEmployerProfile();
+  const { recruiterProfile } = useRecruiterProfile();
   const branches = employerProfile?.branches || [];
   const { allSkill } = useAllSkill();
+  const isOwner = recruiterProfile?.companyRole === "OWNER";
 
   // Render Loading State
   if (isLoadingJob) {
@@ -124,7 +130,7 @@ export default function EditJobPage({ params }: EditJobPageProps) {
             "Tin tuyển dụng không tồn tại hoặc bạn không có quyền chỉnh sửa."}
         </p>
         <Link
-          href="/employer/jobs"
+          href="/employer-jobs"
           className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors shadow-sm"
         >
           <ChevronLeft size={16} /> Quay lại danh sách tin
@@ -139,6 +145,7 @@ export default function EditJobPage({ params }: EditJobPageProps) {
       jobId={jobId}
       jobData={jobData}
       isRepostMode={isRepostMode}
+      isOwner={isOwner}
       branches={branches}
       isProfileLoading={isProfileLoading}
       allSkill={allSkill}
@@ -150,6 +157,7 @@ interface EditJobFormContentProps {
   jobId: string;
   jobData: EmployerJobData;
   isRepostMode: boolean;
+  isOwner: boolean;
   branches: NonNullable<
     ReturnType<typeof useEmployerProfile>["data"]
   >["branches"];
@@ -161,6 +169,7 @@ function EditJobFormContent({
   jobId,
   jobData,
   isRepostMode,
+  isOwner,
   branches,
   isProfileLoading,
   allSkill,
@@ -168,12 +177,14 @@ function EditJobFormContent({
   // 3. Mutation cập nhật
   const { mutate: updateJob, isPending: isUpdating } =
     useUpdateEmployerJob(jobId);
+  const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
 
   // 4. Form State khởi tạo trực tiếp từ jobData (không gọi setState trong useEffect)
   const [formData, setFormData] = useState(() =>
     buildInitialFormData(jobData, isRepostMode),
   );
 
+  const isReadOnly = jobData.isOwnedByCurrentHr === false;
   const isRemote = formData.hinhThucLamViec === "Remote";
   const hasNoBranches = !isProfileLoading && branches.length === 0;
 
@@ -287,7 +298,7 @@ function EditJobFormContent({
       {/* Header */}
       <div className="mb-6">
         <Link
-          href="/employer/jobs"
+          href="/employer-jobs"
           className="text-sm text-slate-500 hover:text-primary flex items-center gap-1 mb-2 transition-colors"
         >
           <ChevronLeft size={16} /> Quay lại Quản lý tin tuyển dụng
@@ -321,6 +332,29 @@ function EditJobFormContent({
           </div>
         </div>
       </div>
+
+      {/* Chế độ Chỉ đọc khi Owner xem tin của HR khác */}
+      {isReadOnly && (
+        <div className="mb-6 p-4 rounded-xl bg-warning-soft border border-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Lock size={18} className="text-warning-text shrink-0 mt-0.5" />
+            <div className="text-xs text-warning-text leading-relaxed">
+              <strong>Chế độ Chỉ đọc:</strong> Tin tuyển dụng này đang do{" "}
+              <strong>{jobData.ownerHrName || "HR khác"}</strong> phụ trách. Bạn không thể lưu chỉnh sửa trực tiếp để tránh xung đột dữ liệu.
+            </div>
+          </div>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setIsReassignModalOpen(true)}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <ArrowRightLeft size={14} />
+              <span>Bàn giao người phụ trách</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Thông báo nếu sửa thông tin tin đã duyệt */}
       {!isRepostMode && jobData?.trangThai === "DA_DUYET" && (
@@ -792,14 +826,14 @@ function EditJobFormContent({
         {/* Buttons */}
         <div className="flex items-center justify-end gap-3 pt-4">
           <Link
-            href="/employer/jobs"
+            href="/employer-jobs"
             className="px-6 py-3 font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors text-sm"
           >
             Hủy thay đổi
           </Link>
           <button
             type="submit"
-            disabled={isUpdating}
+            disabled={isUpdating || isReadOnly}
             className="px-8 py-3 font-bold text-white bg-primary hover:bg-primary-hover shadow-lg shadow-primary/30 rounded-lg transition-all flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer text-sm"
           >
             {isUpdating ? (
@@ -817,6 +851,16 @@ function EditJobFormContent({
           </button>
         </div>
       </form>
+
+      <ReassignJobModal
+        key={isReassignModalOpen ? jobId : "edit-reassign-closed"}
+        isOpen={isReassignModalOpen}
+        jobId={jobId}
+        jobTitle={jobData.tenCongViec}
+        currentOwnerHrId={jobData.ownerHrId}
+        currentOwnerHrName={jobData.ownerHrName}
+        onClose={() => setIsReassignModalOpen(false)}
+      />
     </div>
   );
 }

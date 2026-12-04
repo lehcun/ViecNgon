@@ -20,6 +20,7 @@ import { formatDateTimeVN } from "@/lib/formatters";
 
 interface AiCandidateScreeningCardProps {
   applicationId: string;
+  readOnly?: boolean;
 }
 
 const SCORE_TONE_BAR: Record<string, string> = {
@@ -30,6 +31,7 @@ const SCORE_TONE_BAR: Record<string, string> = {
 
 export default function AiCandidateScreeningCard({
   applicationId,
+  readOnly = false,
 }: AiCandidateScreeningCardProps) {
   const { data, isLoading, isError, error, refetch } = useApplicationAiAnalysis(
     applicationId,
@@ -118,16 +120,18 @@ export default function AiCandidateScreeningCard({
           </div>
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => rescan()}
-          isLoading={isRescanning}
-          loadingText="Đang quét lại..."
-        >
-          <RefreshCw size={14} />
-          Quét lại AI
-        </Button>
+        {!readOnly && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => rescan()}
+            isLoading={isRescanning}
+            loadingText="Đang quét lại..."
+          >
+            <RefreshCw size={14} />
+            Quét lại AI
+          </Button>
+        )}
       </div>
 
       {/* Score & Breakdown */}

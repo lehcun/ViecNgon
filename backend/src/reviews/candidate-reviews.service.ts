@@ -20,10 +20,16 @@ export class CandidateReviewsService {
   private async verifyApplicationOwnership(
     maDon: string,
     recruiterUserId: string,
+    mode: 'READ' | 'WRITE' = 'READ',
   ) {
     const recruiter = await this.prisma.nhaTuyenDung.findUnique({
       where: { maTaiKhoan: recruiterUserId },
-      select: { maCongTy: true, congTy: { select: { tenCongTy: true } } },
+      select: {
+        maNTD: true,
+        maCongTy: true,
+        vaiTroTrongCongTy: true,
+        congTy: { select: { tenCongTy: true } },
+      },
     });
     if (!recruiter?.maCongTy) {
       throw new ForbiddenException(
@@ -39,6 +45,7 @@ export class CandidateReviewsService {
         maUngVien: true,
         congViec: {
           select: {
+            maNTD: true,
             tenCongViec: true,
             nhaTuyenDung: {
               select: { maCongTy: true },
@@ -61,6 +68,22 @@ export class CandidateReviewsService {
       );
     }
 
+    const isOwner =
+      (recruiter.vaiTroTrongCongTy ?? '').trim().toUpperCase() === 'OWNER';
+    if (recruiter.maNTD && application.congViec.maNTD) {
+      const isAssignedHr = application.congViec.maNTD === recruiter.maNTD;
+      if (mode === 'WRITE' && !isAssignedHr) {
+        throw new ForbiddenException(
+          'Chỉ nhân sự HR phụ trách tin tuyển dụng này mới được tạo nhận xét đánh giá ứng viên.',
+        );
+      }
+      if (mode === 'READ' && !isAssignedHr && !isOwner) {
+        throw new ForbiddenException(
+          'Bạn không có quyền xem nhận xét của hồ sơ thuộc HR khác.',
+        );
+      }
+    }
+
     return {
       application,
       companyName: recruiter.congTy?.tenCongTy || 'Nhà tuyển dụng',
@@ -71,7 +94,7 @@ export class CandidateReviewsService {
     maDon: string,
     recruiterUserId: string,
   ): Promise<CandidateEvaluationItemDto[]> {
-    await this.verifyApplicationOwnership(maDon, recruiterUserId);
+    await this.verifyApplicationOwnership(maDon, recruiterUserId, 'READ');
 
     const rows = await this.prisma.danhGia.findMany({
       where: {
@@ -135,6 +158,7 @@ export class CandidateReviewsService {
     const { application, companyName } = await this.verifyApplicationOwnership(
       maDon,
       recruiterUserId,
+      'WRITE',
     );
 
     if (!EVALUABLE_STATUSES.has(application.trangThai)) {

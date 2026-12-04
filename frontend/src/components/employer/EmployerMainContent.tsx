@@ -13,6 +13,7 @@ import {
   Clock,
   Hourglass,
   BadgeCheck,
+  ShieldCheck,
 } from "lucide-react";
 import { useJobMetrics } from "@/hooks/recruiter/useJobMetrics";
 import { formatRelativeTimeVN } from "@/lib/formatters";
@@ -62,6 +63,7 @@ const EmployerMainContent = () => {
   }
 
   const companyName = recruiter?.company?.name || "Quý doanh nghiệp";
+  const isOwner = recruiter?.companyRole === "OWNER";
   const totalJobs =
     metrics?.totalJobs?.count ?? recruiter?.statistics?.totalJobs ?? 0;
   const jobsThisMonth =
@@ -79,6 +81,24 @@ const EmployerMainContent = () => {
     <div className="flex flex-col gap-6">
       <div className="bg-primary-dark rounded-2xl p-6 md:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
         <div>
+          <div className="flex flex-wrap items-center gap-2.5 mb-2">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                isOwner
+                  ? "bg-primary/20 text-white border-primary/40"
+                  : "bg-white/10 text-slate-200 border-white/20"
+              }`}
+            >
+              <ShieldCheck size={13} />
+              {isOwner ? "Quản trị viên công ty" : "HR tuyển dụng"}
+            </span>
+            <Link
+              href="/employer-permissions"
+              className="text-xs font-medium text-slate-300 hover:text-white underline underline-offset-2 transition-colors"
+            >
+              Xem bảng phân quyền HR
+            </Link>
+          </div>
           <h1 className="text-xl sm:text-2xl font-bold text-white mb-1.5">
             Xin chào, {companyName}
           </h1>

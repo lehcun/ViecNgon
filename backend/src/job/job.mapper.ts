@@ -19,7 +19,13 @@ export type EmployerJobListPayload = Prisma.CongViecGetPayload<{
     congViecKyNangs: { include: { kyNang: true } };
     _count: { select: { donXinViecs: true } };
   };
-}>;
+}> & {
+  nhaTuyenDung?: {
+    maNTD: string;
+    hoTen: string | null;
+    taiKhoan?: { email: string } | null;
+  };
+};
 
 export function buildUniqueJobSlug(title: string): string {
   const baseSlug = slugify(title.trim(), { lower: true, locale: 'vi' });
@@ -98,6 +104,7 @@ export function formatJobData(
 export function formatEmployerJobListItem(
   job: EmployerJobListPayload,
   now: Date,
+  currentMaNTD?: string,
 ): EmployerJobListItem {
   const isExpired = job.ngayHetHan ? new Date(job.ngayHetHan) < now : false;
   const min = job.mucLuongToiThieu ? Number(job.mucLuongToiThieu) : null;
@@ -147,11 +154,18 @@ export function formatEmployerJobListItem(
         }
       : null,
     isExpired,
+    ownerHrId: job.maNTD,
+    ownerHrName:
+      job.nhaTuyenDung?.hoTen?.trim() ||
+      job.nhaTuyenDung?.taiKhoan?.email ||
+      undefined,
+    isOwnedByCurrentHr: currentMaNTD ? job.maNTD === currentMaNTD : undefined,
   };
 }
 
 export function formatEmployerJobDetail(
   job: EmployerJobListPayload,
+  currentMaNTD?: string,
 ): EmployerJobDetailResponse {
   const isExpired = job.ngayHetHan
     ? new Date(job.ngayHetHan) < new Date()
@@ -193,5 +207,11 @@ export function formatEmployerJobDetail(
       : null,
     applicationsCount: job._count.donXinViecs,
     isExpired,
+    ownerHrId: job.maNTD,
+    ownerHrName:
+      job.nhaTuyenDung?.hoTen?.trim() ||
+      job.nhaTuyenDung?.taiKhoan?.email ||
+      undefined,
+    isOwnedByCurrentHr: currentMaNTD ? job.maNTD === currentMaNTD : undefined,
   };
 }

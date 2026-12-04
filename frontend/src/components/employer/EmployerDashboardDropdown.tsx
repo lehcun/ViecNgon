@@ -224,6 +224,14 @@ export default function EmployerDashboardDropdown() {
                 <Settings size={18} className="text-slate-400" />
                 Cài đặt bảo mật & Mật khẩu
               </Link>
+              <Link
+                href="/employer-permissions"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
+              >
+                <ShieldCheck size={18} className="text-slate-400" />
+                Phân quyền & Hướng dẫn HR
+              </Link>
             </div>
 
             <div className="h-px bg-slate-100 mx-4 my-1"></div>

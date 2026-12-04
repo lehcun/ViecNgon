@@ -13,6 +13,10 @@ import type {
   UpsertCompanyBranchPayload,
 } from '@viecngon/types';
 import {
+  assertEmployerOwner,
+  getEmployerContext,
+} from '../common/utils/employer-scope.helper';
+import {
   sanitizePlainText,
   stripHtml,
 } from '../common/utils/sanitize-html.util';
@@ -70,15 +74,8 @@ export class CompanyProfileService {
     userId: string,
     dto: CreateCompanyPostDto,
   ): Promise<CompanyProfilePostItem> {
-    const recruiter = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: userId },
-      select: { maCongTy: true },
-    });
-    if (!recruiter) {
-      throw new NotFoundException(
-        'Không tìm thấy tài khoản nhà tuyển dụng trong hệ thống.',
-      );
-    }
+    const recruiter = await getEmployerContext(this.prisma, userId);
+    assertEmployerOwner(recruiter, 'tạo bài viết giới thiệu công ty');
 
     const tieuDe = truncateProfileText(stripHtml(dto.tieuDe), 255);
     const noiDung = sanitizePlainText(dto.noiDung);
@@ -111,15 +108,8 @@ export class CompanyProfileService {
     postId: string,
     dto: UpdateCompanyPostDto,
   ): Promise<CompanyProfilePostItem> {
-    const recruiter = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: userId },
-      select: { maCongTy: true },
-    });
-    if (!recruiter) {
-      throw new NotFoundException(
-        'Không tìm thấy tài khoản nhà tuyển dụng trong hệ thống.',
-      );
-    }
+    const recruiter = await getEmployerContext(this.prisma, userId);
+    assertEmployerOwner(recruiter, 'chỉnh sửa bài viết giới thiệu công ty');
 
     const existing = await this.prisma.baiViet.findFirst({
       where: { maBaiViet: postId, maCongTy: recruiter.maCongTy },
@@ -174,15 +164,8 @@ export class CompanyProfileService {
     userId: string,
     postId: string,
   ): Promise<{ message: string; deletedId: string }> {
-    const recruiter = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: userId },
-      select: { maCongTy: true },
-    });
-    if (!recruiter) {
-      throw new NotFoundException(
-        'Không tìm thấy tài khoản nhà tuyển dụng trong hệ thống.',
-      );
-    }
+    const recruiter = await getEmployerContext(this.prisma, userId);
+    assertEmployerOwner(recruiter, 'xóa bài viết giới thiệu công ty');
 
     const existing = await this.prisma.baiViet.findFirst({
       where: { maBaiViet: postId, maCongTy: recruiter.maCongTy },
@@ -202,15 +185,7 @@ export class CompanyProfileService {
     userId: string,
     dto: UpdateCompanyProfileDto,
   ): Promise<UpdateCompanyProfileResponse> {
-    const recruiter = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: userId },
-      select: { maNTD: true, maCongTy: true },
-    });
-    if (!recruiter) {
-      throw new NotFoundException(
-        'Không tìm thấy tài khoản nhà tuyển dụng trong hệ thống.',
-      );
-    }
+    const recruiter = await getEmployerContext(this.prisma, userId);
 
     const companyUpdateData = dto.company
       ? buildCompanyUpdatePayload(dto.company)
@@ -225,6 +200,13 @@ export class CompanyProfileService {
     if (!hasCompanyUpdates && !hasHrUpdates && !hasBranchUpdates) {
       throw new BadRequestException(
         'Không có dữ liệu hợp lệ nào được gửi lên để cập nhật.',
+      );
+    }
+
+    if (hasCompanyUpdates || hasBranchUpdates) {
+      assertEmployerOwner(
+        recruiter,
+        'cập nhật thông tin hồ sơ doanh nghiệp và chi nhánh',
       );
     }
 

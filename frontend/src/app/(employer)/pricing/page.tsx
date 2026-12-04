@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
-import { Zap, ShoppingBag } from "lucide-react";
+import { Zap, ShoppingBag, Lock } from "lucide-react";
 import { usePackages } from "@/hooks/recruiter/usePackages";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import { PackageResponse } from "@viecngon/types";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import PricingPackageCard from "@/components/pricing/PricingPackageCard";
@@ -16,6 +18,8 @@ export default function EmployerPricingPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { packages, isLoading, isError, refetch } = usePackages();
+  const { recruiterProfile } = useRecruiterProfile();
+  const isRecruiterOnly = recruiterProfile?.companyRole === "RECRUITER";
 
   const [loadingPackageId, setLoadingPackageId] = useState<string | null>(null);
 
@@ -101,6 +105,23 @@ export default function EmployerPricingPage() {
         </p>
       </div>
 
+      {isRecruiterOnly && (
+        <div className="max-w-7xl mx-auto mb-6 p-4 rounded-xl bg-warning-soft border border-warning-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Lock size={18} className="text-warning-text shrink-0 mt-0.5" />
+            <p className="text-xs sm:text-sm text-warning-text leading-relaxed">
+              <strong>Chỉ Quản trị viên công ty (Owner)</strong> mới có quyền thanh toán và mua gói dịch vụ mới. Bạn vẫn có thể sử dụng chung lượt đăng tin từ các gói đang hoạt động của công ty.
+            </p>
+          </div>
+          <Link
+            href="/employer-permissions"
+            className="shrink-0 text-xs font-semibold text-primary hover:underline"
+          >
+            Xem phân quyền HR →
+          </Link>
+        </div>
+      )}
+
       {isError ? (
         <div className="max-w-xl mx-auto bg-surface-card border border-border-default rounded-xl p-6">
           <ErrorState
@@ -124,7 +145,7 @@ export default function EmployerPricingPage() {
               key={pkg.maGoi}
               pkg={pkg}
               isPurchasing={loadingPackageId === pkg.maGoi}
-              disabled={!!loadingPackageId}
+              disabled={!!loadingPackageId || isRecruiterOnly}
               onPurchase={handlePurchase}
             />
           ))}

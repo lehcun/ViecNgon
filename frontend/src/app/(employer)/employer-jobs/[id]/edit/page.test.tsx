@@ -6,6 +6,7 @@ import EditJobPage from "./page";
 const useEmployerJobDetailMock = vi.fn();
 const updateJobMutateMock = vi.fn();
 const useEmployerProfileMock = vi.fn();
+const useRecruiterProfileMock = vi.fn();
 const useAllSkillMock = vi.fn();
 const toastErrorMock = vi.fn();
 let repostParam: string | null = null;
@@ -26,6 +27,14 @@ vi.mock("@/hooks/recruiter/useEditJob", () => ({
 
 vi.mock("@/hooks/recruiter/useEmployerProfile", () => ({
   useEmployerProfile: () => useEmployerProfileMock(),
+}));
+
+vi.mock("@/hooks/recruiter/useRecruiterProfile", () => ({
+  useRecruiterProfile: () => useRecruiterProfileMock(),
+}));
+
+vi.mock("@/components/employer/jobs/ReassignJobModal", () => ({
+  default: () => null,
 }));
 
 vi.mock("@/hooks/useGetAllSkill", () => ({
@@ -112,6 +121,11 @@ describe("EditJobPage", () => {
         ],
       },
       isLoading: false,
+    });
+    useRecruiterProfileMock.mockReturnValue({
+      recruiterProfile: { companyRole: "OWNER" },
+      isLoading: false,
+      isError: false,
     });
     useAllSkillMock.mockReturnValue({
       allSkill: [

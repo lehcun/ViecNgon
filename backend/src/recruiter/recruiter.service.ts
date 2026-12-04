@@ -5,6 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  assertEmployerOwner,
+  getEmployerContext,
+} from '../common/utils/employer-scope.helper';
 import { stripHtmlTags } from '../common/utils/html.util';
 import { UpdateRecruiterDto } from './dto/update-recruiter.dto';
 import { UpdateSpotlightBannerDto } from './dto/update-spotlight-banner.dto';
@@ -117,6 +121,10 @@ export class RecruiterService {
       recruiterId: recruiter.maNTD,
       accountId: recruiter.maTaiKhoan,
       companyId: recruiter.maCongTy,
+      companyRole:
+        (recruiter.vaiTroTrongCongTy ?? '').trim().toUpperCase() === 'OWNER'
+          ? ('OWNER' as const)
+          : ('RECRUITER' as const),
       account: {
         email: recruiter.taiKhoan.email,
         userName: recruiter.taiKhoan.tenNguoiDung,
@@ -170,6 +178,21 @@ export class RecruiterService {
 
     if (!recruiter) throw new NotFoundException('Recruiter not found');
 
+    const hasCompanyFields =
+      data.companyName !== undefined ||
+      data.description !== undefined ||
+      data.website !== undefined ||
+      data.address !== undefined ||
+      data.city !== undefined ||
+      data.logoUrl !== undefined;
+
+    if (hasCompanyFields) {
+      assertEmployerOwner(
+        await getEmployerContext(this.prisma, userId),
+        'cập nhật thông tin công ty',
+      );
+    }
+
     return await this.prisma.$transaction(async (tx) => {
       // Cập nhật bảng TaiKhoan
       if (data.userName || data.phoneNumber) {
@@ -183,17 +206,19 @@ export class RecruiterService {
       }
 
       // Cập nhật bảng CongTy
-      await tx.congTy.update({
-        where: { maCongTy: recruiter.maCongTy },
-        data: {
-          tenCongTy: data.companyName,
-          moTa: data.description,
-          website: data.website,
-          diaChi: data.address,
-          thanhPho: data.city,
-          logoUrl: data.logoUrl,
-        },
-      });
+      if (hasCompanyFields) {
+        await tx.congTy.update({
+          where: { maCongTy: recruiter.maCongTy },
+          data: {
+            tenCongTy: data.companyName,
+            moTa: data.description,
+            website: data.website,
+            diaChi: data.address,
+            thanhPho: data.city,
+            logoUrl: data.logoUrl,
+          },
+        });
+      }
 
       return { message: 'Recruiter profile updated successfully' };
     });
@@ -448,6 +473,10 @@ export class RecruiterService {
     userId: string,
     dto: UpdateSpotlightBannerDto,
   ): Promise<SpotlightBannerConfigResponse> {
+    assertEmployerOwner(
+      await getEmployerContext(this.prisma, userId),
+      'cấu hình Banner Nhà Tuyển Dụng Nổi Bật',
+    );
     const { company, hasDiamondAccess } =
       await this.getRecruiterCompanyAndDiamondAccess(userId);
 
@@ -527,6 +556,10 @@ export class RecruiterService {
   }
 
   async uploadSpotlightBannerCover(userId: string, file: UploadedBinaryFile) {
+    assertEmployerOwner(
+      await getEmployerContext(this.prisma, userId),
+      'cấu hình Banner Nhà Tuyển Dụng Nổi Bật',
+    );
     const { hasDiamondAccess } =
       await this.getRecruiterCompanyAndDiamondAccess(userId);
 

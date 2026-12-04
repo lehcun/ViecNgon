@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { JobService } from './job.service';
 import { GetEmployerJobsQueryDto } from './dto/get-employer-jobs-query.dto';
+import { ReassignJobDto } from './dto/reassign-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
 import { RepostJobDto } from './dto/repost-job.dto';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -37,6 +38,15 @@ export class EmployerJobController {
     @Query() query: GetEmployerJobsQueryDto,
   ) {
     return this.jobService.getEmployerJobs(userId, query);
+  }
+
+  /**
+   * GET /employer/jobs/company-hrs
+   * Lấy danh sách nhân sự HR hoạt động trong công ty (chỉ Owner) để bàn giao tin
+   */
+  @Get('company-hrs')
+  async getCompanyHrMembers(@CurrentUser('userId') userId: string) {
+    return this.jobService.getCompanyHrMembers(userId);
   }
 
   /**
@@ -101,6 +111,19 @@ export class EmployerJobController {
     @Param('id') id: string,
   ) {
     return this.jobService.toggleJobVisibility(userId, id);
+  }
+
+  /**
+   * PATCH /employer/jobs/:id/reassign
+   * Chuyển người phụ trách tin tuyển dụng sang HR khác cùng công ty (chỉ Owner)
+   */
+  @Patch(':id/reassign')
+  async reassignEmployerJob(
+    @CurrentUser('userId') userId: string,
+    @Param('id') id: string,
+    @Body() dto: ReassignJobDto,
+  ) {
+    return this.jobService.reassignEmployerJob(userId, id, dto);
   }
 
   /**

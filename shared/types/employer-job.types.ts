@@ -11,6 +11,8 @@
  * =====================================================================
  */
 
+import type { EmployerCompanyRole } from "./admin-users.types";
+
 export type EmployerJobStatus =
   | "ALL"
   | "CHO_DUYET"
@@ -19,6 +21,28 @@ export type EmployerJobStatus =
   | "NHAP"
   | "HET_HAN"
   | "DA_AN";
+
+export type EmployerScope = "mine" | "company";
+
+export interface CompanyHrMemberItem {
+  maNTD: string;
+  maTaiKhoan: string;
+  hoTen: string;
+  email: string;
+  chucVu: string | null;
+  vaiTroTrongCongTy: EmployerCompanyRole;
+}
+
+export interface ReassignEmployerJobPayload {
+  targetMaNTD: string;
+}
+
+export interface ReassignEmployerJobResponse {
+  message: string;
+  jobId: string;
+  ownerHrId: string;
+  ownerHrName: string;
+}
 
 export interface EmployerJobBranchInfo {
   id: string;
@@ -54,6 +78,9 @@ export interface EmployerJobListItem {
   skills: EmployerJobSkillInfo[];
   branch: EmployerJobBranchInfo | null;
   isExpired: boolean;
+  ownerHrId?: string;
+  ownerHrName?: string;
+  isOwnedByCurrentHr?: boolean;
 }
 
 /** Bộ đếm số lượng tin theo từng trạng thái (dùng hiển thị Badge trên Tabs) */
@@ -77,6 +104,8 @@ export interface EmployerJobsResponse {
     totalPages: number;
   };
   countsByStatus: EmployerJobStatusCounts;
+  companyRole?: EmployerCompanyRole;
+  scope?: EmployerScope;
 }
 
 /** Chi tiết tin tuyển dụng phục vụ hiển thị & điền form sửa (GET /employer/jobs/:id) */
@@ -105,6 +134,9 @@ export interface EmployerJobDetailResponse {
   branch: EmployerJobBranchInfo | null;
   applicationsCount: number;
   isExpired: boolean;
+  ownerHrId?: string;
+  ownerHrName?: string;
+  isOwnedByCurrentHr?: boolean;
 }
 
 /** Payload cập nhật tin tuyển dụng (PUT/PATCH /employer/jobs/:id) */
@@ -139,6 +171,7 @@ export interface EmployerJobsQueryParams {
   search?: string;
   status?: EmployerJobStatus | string;
   sortBy?: "newest" | "expiring_soon" | "most_viewed" | string;
+  scope?: EmployerScope;
 }
 
 

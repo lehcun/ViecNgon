@@ -140,7 +140,7 @@ export class AiMatchService {
     const [employer, application] = await Promise.all([
       this.prisma.nhaTuyenDung.findUnique({
         where: { maTaiKhoan: userId },
-        select: { maCongTy: true },
+        select: { maNTD: true, maCongTy: true, vaiTroTrongCongTy: true },
       }),
       this.prisma.donXinViec.findUnique({
         where: { maDon: applicationId },
@@ -156,7 +156,7 @@ export class AiMatchService {
           congViec: {
             include: {
               congViecKyNangs: { include: { kyNang: true } },
-              nhaTuyenDung: { select: { maCongTy: true } },
+              nhaTuyenDung: { select: { maCongTy: true, hoTen: true } },
             },
           },
         },
@@ -174,6 +174,22 @@ export class AiMatchService {
       throw new ForbiddenException(
         'Bạn không có quyền xem phân tích AI cho đơn ứng tuyển này.',
       );
+    }
+
+    const isOwner =
+      (employer.vaiTroTrongCongTy ?? '').trim().toUpperCase() === 'OWNER';
+    if (employer.maNTD && application.congViec.maNTD) {
+      const isAssignedHr = application.congViec.maNTD === employer.maNTD;
+      if (forceRefresh && !isAssignedHr) {
+        throw new ForbiddenException(
+          'Chỉ nhân sự HR đang phụ trách tin tuyển dụng này mới được chạy lại phân tích AI.',
+        );
+      }
+      if (!forceRefresh && !isAssignedHr && !isOwner) {
+        throw new ForbiddenException(
+          'Bạn không có quyền xem phân tích AI cho đơn ứng tuyển của HR khác.',
+        );
+      }
     }
 
     if (!forceRefresh && application.aiAnalysisJson) {

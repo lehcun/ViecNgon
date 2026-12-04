@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class GetEmployerJobsQueryDto {
   @IsOptional()
@@ -26,5 +26,8 @@ export class GetEmployerJobsQueryDto {
   @IsOptional()
   @IsString()
   sortBy?: string = 'newest';
-}
 
+  @IsOptional()
+  @IsIn(['mine', 'company'])
+  scope?: 'mine' | 'company';
+}

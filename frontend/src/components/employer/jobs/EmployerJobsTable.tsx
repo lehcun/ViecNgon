@@ -3,16 +3,19 @@
 import React from "react";
 import Link from "next/link";
 import {
+  ArrowRightLeft,
   Calendar,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Eye,
   EyeOff,
+  Lock,
   MapPin,
   Pencil,
   RotateCcw,
   Trash2,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { formatDateVN } from "@/lib/formatters";
@@ -24,10 +27,13 @@ interface EmployerJobsTableProps {
   currentPage: number;
   totalPages: number;
   totalCount: number;
+  isOwner?: boolean;
+  showOwnerBadge?: boolean;
   onPageChange: (page: number) => void;
   onToggleVisibility: (jobId: string) => void;
   onOpenRepostModal: (job: EmployerJobListItem) => void;
   onOpenDeleteModal: (job: EmployerJobListItem) => void;
+  onOpenReassignModal?: (job: EmployerJobListItem) => void;
 }
 
 export default function EmployerJobsTable({
@@ -35,10 +41,13 @@ export default function EmployerJobsTable({
   currentPage,
   totalPages,
   totalCount,
+  isOwner = false,
+  showOwnerBadge = false,
   onPageChange,
   onToggleVisibility,
   onOpenRepostModal,
   onOpenDeleteModal,
+  onOpenReassignModal,
 }: EmployerJobsTableProps) {
   return (
     <>
@@ -62,6 +71,7 @@ export default function EmployerJobsTable({
               const isExpired = job.isExpired || job.status === "HET_HAN";
               const isHidden =
                 job.status === "DA_AN" || job.status === "Đã ẩn";
+              const isReadOnly = job.isOwnedByCurrentHr === false;
 
               return (
                 <tr
@@ -94,6 +104,22 @@ export default function EmployerJobsTable({
                         <span>•</span>
                         <span>{job.jobType}</span>
                       </div>
+
+                      {showOwnerBadge && job.ownerHrName && (
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              isReadOnly
+                                ? "bg-info-light text-info-text"
+                                : "bg-primary-light text-primary"
+                            }`}
+                          >
+                            <UserCheck size={11} />
+                            Phụ trách:{" "}
+                            {isReadOnly ? job.ownerHrName : "Tôi"}
+                          </span>
+                        </div>
+                      )}
 
                       {job.skills && job.skills.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-0.5">
@@ -168,47 +194,81 @@ export default function EmployerJobsTable({
                   </td>
 
                   <td className="py-4 px-5 align-top text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {(isExpired || isHidden) && (
+                    {isReadOnly ? (
+                      <div className="flex items-center justify-end gap-2">
+                        <span
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-subtle text-text-muted text-[11px] font-semibold border border-border-default"
+                          title={`Tin này đang do ${job.ownerHrName || "HR khác"} phụ trách`}
+                        >
+                          <Lock size={12} />
+                          Chỉ đọc
+                        </span>
+                        {isOwner && onOpenReassignModal && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenReassignModal(job)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-light hover:bg-primary/15 text-primary text-[11px] font-semibold transition-colors cursor-pointer"
+                            title="Chuyển người phụ trách tin này"
+                          >
+                            <ArrowRightLeft size={13} />
+                            <span>Bàn giao</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-end gap-1.5">
+                        {(isExpired || isHidden) && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenRepostModal(job)}
+                            className="px-2.5 py-1.5 rounded-lg bg-success hover:bg-success/90 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Gia hạn hoặc đăng lại tin này"
+                          >
+                            <RotateCcw size={13} />
+                            <span>Đăng lại</span>
+                          </button>
+                        )}
+
+                        {isOwner && onOpenReassignModal && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenReassignModal(job)}
+                            className="p-1.5 text-text-muted hover:text-primary hover:bg-primary-light rounded-lg transition-colors cursor-pointer"
+                            title="Chuyển người phụ trách"
+                          >
+                            <ArrowRightLeft size={15} />
+                          </button>
+                        )}
+
+                        <Link
+                          href={`/employer-jobs/${job.id}/edit`}
+                          className="p-1.5 text-text-muted hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
+                          title="Chỉnh sửa tin tuyển dụng"
+                        >
+                          <Pencil size={15} />
+                        </Link>
+
                         <button
                           type="button"
-                          onClick={() => onOpenRepostModal(job)}
-                          className="px-2.5 py-1.5 rounded-lg bg-success hover:bg-success/90 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                          title="Gia hạn hoặc đăng lại tin này"
+                          onClick={() => onToggleVisibility(job.id)}
+                          className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-subtle rounded-lg transition-colors cursor-pointer"
+                          title={
+                            isHidden ? "Hiện lại tin" : "Tạm dừng hiển thị"
+                          }
                         >
-                          <RotateCcw size={13} />
-                          <span>Đăng lại</span>
+                          <EyeOff size={15} />
                         </button>
-                      )}
 
-                      <Link
-                        href={`/employer-jobs/${job.id}/edit`}
-                        className="p-1.5 text-text-muted hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
-                        title="Chỉnh sửa tin tuyển dụng"
-                      >
-                        <Pencil size={15} />
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => onToggleVisibility(job.id)}
-                        className="p-1.5 text-text-muted hover:text-text-main hover:bg-surface-subtle rounded-lg transition-colors cursor-pointer"
-                        title={
-                          isHidden ? "Hiện lại tin" : "Tạm dừng hiển thị"
-                        }
-                      >
-                        <EyeOff size={15} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenDeleteModal(job)}
-                        className="p-1.5 text-text-subtle hover:text-danger-text hover:bg-danger-soft rounded-lg transition-colors cursor-pointer"
-                        title="Xóa tin tuyển dụng"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenDeleteModal(job)}
+                          className="p-1.5 text-text-subtle hover:text-danger-text hover:bg-danger-soft rounded-lg transition-colors cursor-pointer"
+                          title="Xóa tin tuyển dụng"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               );

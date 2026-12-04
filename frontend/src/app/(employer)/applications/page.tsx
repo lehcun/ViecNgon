@@ -1,16 +1,87 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Users, Filter, ChevronLeft } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Search,
+  Users,
+  Filter,
+  ChevronLeft,
+  Info,
+  UserCheck,
+} from "lucide-react";
+import type { ApplicationItem, EmployerScope } from "@viecngon/types";
 import { useEmployerApplication } from "@/hooks/recruiter/useEmployerCandidates";
+import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
 import CandidateApplicationCard from "@/components/employer/CandidateApplicationCard";
+import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 
-export default function EmployerApplicationsPage() {
-  const { applications, isLoading, isError, error } = useEmployerApplication();
+function ApplicationsListSkeleton() {
+  return (
+    <div className="max-w-7xl mx-auto p-6 md:p-8 space-y-6 pb-10">
+      <div className="space-y-2 animate-pulse">
+        <div className="h-4 w-36 bg-surface-subtle rounded" />
+        <div className="h-8 w-64 bg-surface-subtle rounded-lg" />
+        <div className="h-4 w-80 bg-surface-muted rounded" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: 5 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="bg-surface-card border border-border-default rounded-xl p-5 animate-pulse flex flex-col md:flex-row md:items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-4 flex-1">
+              <div className="w-12 h-12 rounded-full bg-surface-subtle shrink-0" />
+              <div className="space-y-2 flex-1">
+                <div className="h-4 bg-surface-subtle rounded w-1/3" />
+                <div className="h-3.5 bg-surface-muted rounded w-1/2" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <div className="h-9 w-24 bg-surface-muted rounded-lg" />
+              <div className="h-9 w-28 bg-surface-subtle rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EmployerApplicationsContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const { recruiterProfile } = useRecruiterProfile();
+  const isOwner = recruiterProfile?.companyRole === "OWNER";
+  const currentScope: EmployerScope =
+    isOwner && searchParams.get("scope") === "company" ? "company" : "mine";
+
+  const { applications, isLoading, isError, error } =
+    useEmployerApplication(currentScope);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [reassignModal, setReassignModal] = useState<{
+    isOpen: boolean;
+    jobId: string;
+    jobTitle: string;
+    ownerHrId?: string;
+    ownerHrName?: string;
+  }>({ isOpen: false, jobId: "", jobTitle: "" });
+
+  const handleScopeChange = (nextScope: EmployerScope) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextScope === "mine") {
+      params.delete("scope");
+    } else {
+      params.set("scope", "company");
+    }
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
 
   const filteredApplications = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
@@ -53,7 +124,51 @@ export default function EmployerApplicationsPage() {
             viên.
           </p>
         </div>
+
+        {isOwner && (
+          <div
+            className="inline-flex items-center p-1 rounded-lg bg-surface-subtle border border-border-default self-start sm:self-auto"
+            role="group"
+            aria-label="Phạm vi hồ sơ ứng viên"
+          >
+            <button
+              type="button"
+              onClick={() => handleScopeChange("mine")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                currentScope === "mine"
+                  ? "bg-surface-card text-text-primary shadow-xs"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <UserCheck size={14} />
+              <span>Ứng viên của tôi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleScopeChange("company")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                currentScope === "company"
+                  ? "bg-surface-card text-primary shadow-xs"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Users size={14} />
+              <span>Toàn công ty</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {isOwner && currentScope === "company" && (
+        <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-info-soft border border-info-border text-xs text-info-text">
+          <Info size={16} className="shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            Bạn đang xem hồ sơ ứng tuyển toàn công ty. Các hồ sơ thuộc tin do HR khác phụ trách đang ở{" "}
+            <strong>chế độ Chỉ đọc</strong> để tránh thao tác chồng chéo. Nhấn{" "}
+            <strong>Bàn giao tin</strong> nếu cần chuyển quyền phụ trách trước khi xử lý.
+          </p>
+        </div>
+      )}
 
       {/* Bộ lọc & Tìm kiếm */}
       <div className="bg-surface-card border border-border-default rounded-xl p-4 shadow-xs flex flex-col sm:flex-row gap-3">
@@ -136,7 +251,7 @@ export default function EmployerApplicationsPage() {
             }
             description={
               applications.length === 0
-                ? "Khi ứng viên nộp CV vào các tin tuyển dụng của công ty, danh sách hồ sơ sẽ hiển thị tại đây."
+                ? "Khi ứng viên nộp CV vào các tin tuyển dụng bạn phụ trách, danh sách hồ sơ sẽ hiển thị tại đây."
                 : "Hãy thử thay đổi từ khóa tìm kiếm hoặc trạng thái lọc."
             }
             actionLabel={
@@ -151,10 +266,41 @@ export default function EmployerApplicationsPage() {
             <CandidateApplicationCard
               key={app.applicationId}
               application={app}
+              isOwner={isOwner}
+              showOwnerBadge={isOwner && currentScope === "company"}
+              onOpenReassignModal={(selectedApp: ApplicationItem) =>
+                setReassignModal({
+                  isOpen: true,
+                  jobId: selectedApp.jobId,
+                  jobTitle: selectedApp.jobTitle,
+                  ownerHrId: selectedApp.ownerHrId,
+                  ownerHrName: selectedApp.ownerHrName,
+                })
+              }
             />
           ))}
         </div>
       )}
+
+      <ReassignJobModal
+        key={reassignModal.jobId || "reassign-app-closed"}
+        isOpen={reassignModal.isOpen}
+        jobId={reassignModal.jobId}
+        jobTitle={reassignModal.jobTitle}
+        currentOwnerHrId={reassignModal.ownerHrId}
+        currentOwnerHrName={reassignModal.ownerHrName}
+        onClose={() =>
+          setReassignModal({ isOpen: false, jobId: "", jobTitle: "" })
+        }
+      />
     </div>
+  );
+}
+
+export default function EmployerApplicationsPage() {
+  return (
+    <Suspense fallback={<ApplicationsListSkeleton />}>
+      <EmployerApplicationsContent />
+    </Suspense>
   );
 }

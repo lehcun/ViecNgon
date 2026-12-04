@@ -276,4 +276,101 @@ describe('ApplicationsService', () => {
       expect(res.emailWarning).toBeTruthy();
     });
   });
+
+  describe('multi-HR scope isolation', () => {
+    it('getCandidatesForEmployer ép RECRUITER chỉ lọc theo maNTD dù truyền scope=company, còn OWNER xem được toàn công ty', async () => {
+      prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+        maNTD: 'hr-1',
+        maTaiKhoan: 'tk-1',
+        maCongTy: 'ct-1',
+        hoTen: 'HR Một',
+        vaiTroTrongCongTy: 'RECRUITER',
+      });
+      prisma.donXinViec.findMany.mockResolvedValue([]);
+
+      await service.getCandidatesForEmployer('tk-1', 'company');
+
+      expect(prisma.donXinViec.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { congViec: { maNTD: 'hr-1' } },
+        }),
+      );
+
+      prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+        maNTD: 'hr-owner',
+        maTaiKhoan: 'tk-owner',
+        maCongTy: 'ct-1',
+        hoTen: 'HR Owner',
+        vaiTroTrongCongTy: 'OWNER',
+      });
+
+      await service.getCandidatesForEmployer('tk-owner', 'company');
+
+      expect(prisma.donXinViec.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { congViec: { nhaTuyenDung: { maCongTy: 'ct-1' } } },
+        }),
+      );
+    });
+
+    it('getApplicationDetail chặn RECRUITER xem hồ sơ của HR khác cùng công ty nhưng cho phép OWNER xem chế độ chỉ đọc', async () => {
+      const memberApp = {
+        maDon: 'don-2',
+        ngayNop: new Date('2026-12-01T00:00:00Z'),
+        trangThai: 'CHO_DUYET',
+        chiTiet: 'Cover letter',
+        fileCvUrl: 'https://cdn/cv.pdf',
+        congViec: {
+          maCongViec: 'job-2',
+          tenCongViec: 'Backend NestJS',
+          maNTD: 'hr-2',
+          nhaTuyenDung: {
+            maCongTy: 'ct-1',
+            hoTen: 'HR Hai',
+            taiKhoan: { email: 'hr2@corp.vn' },
+            congTy: { tenCongTy: 'ViecNgon Corp' },
+          },
+        },
+        ungVien: {
+          maUngVien: 'uv-2',
+          tenUngVien: 'Trần B',
+          avatarUrl: null,
+          chuyenMon: 'Backend',
+          gioiThieuBanThan: null,
+          cvUrl: 'https://cdn/cv.pdf',
+          diaChi: 'HN',
+          taiKhoan: { email: 'b@example.com', sdt: '0900000000' },
+          kyNangs: [],
+          kinhNghiems: [],
+          hocVans: [],
+        },
+      };
+
+      prisma.donXinViec.findUnique.mockResolvedValue(memberApp);
+      prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+        maNTD: 'hr-1',
+        maTaiKhoan: 'tk-1',
+        maCongTy: 'ct-1',
+        hoTen: 'HR Một',
+        vaiTroTrongCongTy: 'RECRUITER',
+      });
+
+      await expect(
+        service.getApplicationDetail('don-2', 'tk-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+        maNTD: 'hr-owner',
+        maTaiKhoan: 'tk-owner',
+        maCongTy: 'ct-1',
+        hoTen: 'HR Owner',
+        vaiTroTrongCongTy: 'OWNER',
+      });
+
+      const detail = await service.getApplicationDetail('don-2', 'tk-owner');
+      expect(detail.ownerHrId).toBe('hr-2');
+      expect(detail.ownerHrName).toBe('HR Hai');
+      expect(detail.isOwnedByCurrentHr).toBe(false);
+    });
+  });
 });

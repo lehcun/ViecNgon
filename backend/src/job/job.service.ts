@@ -3,18 +3,23 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
+  CompanyHrMemberItem,
   EmployerJobDetailResponse,
   JobDetailResponse,
+  ReassignEmployerJobResponse,
   RecommendedJobsResponse,
 } from '@viecngon/types';
+import { AuditLogService } from 'src/audit/audit-log.service';
 import { normalizePromotionBadge } from 'src/common/utils/package-tiers.util';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { GetEmployerJobsQueryDto } from './dto/get-employer-jobs-query.dto';
 import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
+import { ReassignJobDto } from './dto/reassign-job.dto';
 import { RepostJobDto } from './dto/repost-job.dto';
 import { SearchJobsDto } from './dto/search-jobs.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
@@ -31,6 +36,10 @@ import {
   getEmployerJobsList,
 } from './job-employer-query.helper';
 import {
+  listCompanyHrMembers,
+  reassignEmployerJobRecord,
+} from './job-employer-reassign.helper';
+import {
   getPublicJobDetail,
   getPublicJobs,
   getPublicRelatedJobs,
@@ -40,7 +49,10 @@ import { buildUniqueJobSlug } from './job.mapper';
 
 @Injectable()
 export class JobService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private readonly auditLog?: AuditLogService,
+  ) {}
 
   async create(createJobDto: CreateJobDto) {
     const uniqueSlug = buildUniqueJobSlug(createJobDto.tenCongViec);
@@ -328,6 +340,24 @@ export class JobService {
 
   async removeEmployerJob(userId: string, jobId: string) {
     return removeEmployerJobRecord(this.prisma, userId, jobId);
+  }
+
+  async getCompanyHrMembers(userId: string): Promise<CompanyHrMemberItem[]> {
+    return listCompanyHrMembers(this.prisma, userId);
+  }
+
+  async reassignEmployerJob(
+    userId: string,
+    jobId: string,
+    dto: ReassignJobDto,
+  ): Promise<ReassignEmployerJobResponse> {
+    return reassignEmployerJobRecord(
+      this.prisma,
+      this.auditLog,
+      userId,
+      jobId,
+      dto.targetMaNTD,
+    );
   }
 
   async getRecommendedJobs(
