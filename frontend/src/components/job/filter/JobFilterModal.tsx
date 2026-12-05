@@ -4,10 +4,13 @@ import React from "react";
 import { Check, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  COMPANY_MODELS,
   EXPERIENCES,
   FilterDraftState,
   JOB_TYPES,
   LEVELS,
+  POPULAR_SKILL_FILTERS,
+  POSTED_WITHIN_OPTIONS,
   SALARY_RANGES,
   SALARY_SLIDER_MAX,
   SALARY_SLIDER_MIN,
@@ -19,9 +22,16 @@ interface JobFilterModalProps {
   draft: FilterDraftState;
   onClose: () => void;
   onToggleValue: (
-    field: "capBac" | "hinhThucLamViec" | "loaiHinh" | "yeuCauKinhNghiem",
+    field:
+      | "capBac"
+      | "hinhThucLamViec"
+      | "loaiHinh"
+      | "yeuCauKinhNghiem"
+      | "moHinhCongTy"
+      | "postedWithin",
     value: string,
   ) => void;
+  onToggleSkill: (skill: string) => void;
   onToggleSalaryPreset: (value: string) => void;
   onMinSliderChange: (value: number) => void;
   onMaxSliderChange: (value: number) => void;
@@ -81,6 +91,7 @@ export default function JobFilterModal({
   draft,
   onClose,
   onToggleValue,
+  onToggleSkill,
   onToggleSalaryPreset,
   onMinSliderChange,
   onMaxSliderChange,
@@ -88,6 +99,9 @@ export default function JobFilterModal({
   onReset,
   onApply,
 }: JobFilterModalProps) {
+  const skillOptions = Array.from(
+    new Set([...POPULAR_SKILL_FILTERS, ...draft.skills]),
+  );
   const activeSalaryLabel =
     draft.salaryRange === "NEGOTIABLE"
       ? "Thỏa thuận"
@@ -221,6 +235,49 @@ export default function JobFilterModal({
             selectedValue={draft.loaiHinh}
             onSelect={(val) => onToggleValue("loaiHinh", val)}
           />
+
+          <FilterChipGroup
+            title="Mô hình công ty"
+            options={COMPANY_MODELS}
+            selectedValue={draft.moHinhCongTy}
+            onSelect={(val) => onToggleValue("moHinhCongTy", val)}
+          />
+
+          <FilterChipGroup
+            title="Thời gian đăng"
+            options={POSTED_WITHIN_OPTIONS}
+            selectedValue={draft.postedWithin}
+            onSelect={(val) => onToggleValue("postedWithin", val)}
+          />
+
+          <div>
+            <h4 className="text-sm font-bold text-text-primary mb-3">
+              Kỹ năng chuyên môn
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {skillOptions.map((skill) => {
+                const selected = draft.skills.some(
+                  (s) => s.toLowerCase() === skill.toLowerCase(),
+                );
+                return (
+                  <button
+                    key={skill}
+                    type="button"
+                    onClick={() => onToggleSkill(skill)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-sm font-medium transition-colors",
+                      selected
+                        ? "border-primary bg-primary-light text-primary font-semibold"
+                        : "border-border-default bg-surface-card text-text-secondary hover:border-border-strong",
+                    )}
+                  >
+                    <span>{skill}</span>
+                    {selected ? <Check size={14} /> : <Plus size={14} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <FilterChipGroup
             title="Sắp xếp theo"

@@ -67,13 +67,33 @@ export default function JobFilterPanel({
   }, [isModalOpen]);
 
   const toggleDraftValue = (
-    field: "capBac" | "hinhThucLamViec" | "loaiHinh" | "yeuCauKinhNghiem",
+    field:
+      | "capBac"
+      | "hinhThucLamViec"
+      | "loaiHinh"
+      | "yeuCauKinhNghiem"
+      | "moHinhCongTy"
+      | "postedWithin",
     value: string,
   ) => {
     setDraft((prev) => ({
       ...prev,
       [field]: prev[field] === value ? "" : value,
     }));
+  };
+
+  const toggleDraftSkill = (skill: string) => {
+    setDraft((prev) => {
+      const exists = prev.skills.some(
+        (s) => s.toLowerCase() === skill.toLowerCase(),
+      );
+      return {
+        ...prev,
+        skills: exists
+          ? prev.skills.filter((s) => s.toLowerCase() !== skill.toLowerCase())
+          : [...prev.skills, skill],
+      };
+    });
   };
 
   const toggleDraftSalaryPreset = (value: string) => {
@@ -92,6 +112,9 @@ export default function JobFilterPanel({
       loaiHinh: "",
       yeuCauKinhNghiem: "",
       salaryRange: "",
+      skills: [],
+      moHinhCongTy: "",
+      postedWithin: "",
       minSalaryMil: SALARY_SLIDER_MIN,
       maxSalaryMil: SALARY_SLIDER_MAX,
       sortBy: "NEWEST",
@@ -110,6 +133,9 @@ export default function JobFilterPanel({
       loaiHinh: draft.loaiHinh || undefined,
       yeuCauKinhNghiem: draft.yeuCauKinhNghiem || undefined,
       salaryRange: draft.salaryRange || undefined,
+      skills: draft.skills.length > 0 ? draft.skills.join(",") : undefined,
+      moHinhCongTy: draft.moHinhCongTy || undefined,
+      postedWithin: draft.postedWithin || undefined,
       mucLuongMin:
         hasCustomSlider && draft.minSalaryMil > SALARY_SLIDER_MIN
           ? String(draft.minSalaryMil * MILLION)
@@ -322,6 +348,7 @@ export default function JobFilterPanel({
           draft={draft}
           onClose={() => setIsModalOpen(false)}
           onToggleValue={toggleDraftValue}
+          onToggleSkill={toggleDraftSkill}
           onToggleSalaryPreset={toggleDraftSalaryPreset}
           onMinSliderChange={(value) =>
             setDraft((prev) => ({

@@ -32,7 +32,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href="/#top-companies"
+                  href="/companies"
                   className="hover:text-white transition-colors"
                 >
                   Công ty công nghệ hàng đầu
@@ -81,7 +81,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href="/pricing"
+                  href="/employer#packages"
                   className="hover:text-white transition-colors"
                 >
                   Bảng giá gói dịch vụ

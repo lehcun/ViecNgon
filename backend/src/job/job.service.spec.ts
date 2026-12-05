@@ -314,4 +314,52 @@ describe('JobService', () => {
       }),
     );
   });
+
+  it('getJobs lọc theo skills, moHinhCongTy và postedWithin cùng với điều kiện mặc định', async () => {
+    prisma.congViec.findMany.mockResolvedValue([]);
+    prisma.congViec.count.mockResolvedValue(0);
+
+    await service.getJobs({
+      skills: 'React,TypeScript',
+      moHinhCongTy: 'Product',
+      postedWithin: '7d',
+      page: 1,
+      limit: 12,
+    });
+
+    expect(prisma.congViec.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: expect.arrayContaining([
+            {
+              OR: [
+                { congViecKyNangs: { some: { kyNang: { tenKyNang: { contains: 'React' } } } } },
+                { congViecKyNangs: { some: { kyNang: { tenKyNang: { contains: 'TypeScript' } } } } },
+              ],
+            },
+            {
+              nhaTuyenDung: {
+                congTy: { moHinhCongTy: { contains: 'Product' } },
+              },
+            },
+            expect.objectContaining({
+              ngayDang: expect.objectContaining({ gte: expect.any(Date) }),
+            }),
+          ]),
+        },
+      }),
+    );
+  });
+
+  it('getSitemapSlugs trả về danh sách slug và updatedAt chuẩn ISO cho job đang tuyển', async () => {
+    const updated = new Date('2026-12-01T10:00:00.000Z');
+    prisma.congViec.findMany.mockResolvedValue([
+      { slug: 'senior-react-dev-123', ngayCapNhat: updated, ngayDang: updated },
+    ]);
+
+    const res = await service.getSitemapSlugs();
+    expect(res).toEqual([
+      { slug: 'senior-react-dev-123', updatedAt: '2026-12-01T10:00:00.000Z' },
+    ]);
+  });
 });

@@ -1,6 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { JobDetailResponse, JobWithRelations } from '@viecngon/types';
+import type {
+  JobDetailResponse,
+  JobWithRelations,
+  SitemapSlugItem,
+} from '@viecngon/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { JobSortBy, SearchJobsDto } from './dto/search-jobs.dto';
@@ -149,4 +153,25 @@ export async function getPublicRelatedJobs(
   return relatedJobs.map((j) =>
     formatJobData(j as unknown as JobWithRelations),
   );
+}
+
+export async function getPublicJobSitemapSlugs(
+  prisma: PrismaService,
+): Promise<SitemapSlugItem[]> {
+  const now = new Date();
+  const jobs = await prisma.congViec.findMany({
+    where: {
+      deletedAt: null,
+      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
+    },
+    select: { slug: true, ngayCapNhat: true, ngayDang: true },
+    orderBy: { ngayDang: 'desc' },
+    take: 5000,
+  });
+
+  return jobs.map((job) => ({
+    slug: job.slug,
+    updatedAt: (job.ngayCapNhat ?? job.ngayDang ?? now).toISOString(),
+  }));
 }

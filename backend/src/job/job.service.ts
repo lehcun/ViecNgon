@@ -11,6 +11,7 @@ import type {
   JobDetailResponse,
   ReassignEmployerJobResponse,
   RecommendedJobsResponse,
+  SitemapSlugItem,
 } from '@viecngon/types';
 import { AuditLogService } from 'src/audit/audit-log.service';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
@@ -41,6 +42,7 @@ import {
 import {
   getPublicJobDetail,
   getPublicJobs,
+  getPublicJobSitemapSlugs,
   getPublicRelatedJobs,
 } from './job-public-query.helper';
 import {
@@ -296,6 +298,10 @@ export class JobService {
 
   async getRelatedJobs(slugOrId: string): Promise<JobDetailResponse[]> {
     return getPublicRelatedJobs(this.prisma, slugOrId);
+  }
+
+  async getSitemapSlugs(): Promise<SitemapSlugItem[]> {
+    return getPublicJobSitemapSlugs(this.prisma);
   }
 
   async getEmployerJobs(userId: string, query: GetEmployerJobsQueryDto) {

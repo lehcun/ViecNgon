@@ -302,4 +302,88 @@ describe('CompanyService', () => {
       },
     ]);
   });
+
+  it('getCompaniesDirectory lọc theo keyword, city, model, hasActiveJobs và trả về rating trung thực (null nếu 0 review)', async () => {
+    prisma.congTy.count.mockResolvedValue(2);
+    prisma.congTy.findMany.mockResolvedValue([
+      {
+        maCongTy: 'ct-1',
+        tenCongTy: 'KMS Technology',
+        slug: 'kms-technology',
+        logoUrl: 'https://img.example/kms.png',
+        thanhPho: 'Ho Chi Minh',
+        quocGia: 'Việt Nam',
+        moHinhCongTy: 'Outsource',
+        quyMo: '1000+',
+        chuyenMon: 'Java, React',
+        linhVuc: 'Software',
+        trangThaiXacThuc: 'DA_XAC_THUC',
+        nhaTuyenDungs: [{ _count: { congViecs: 3 } }],
+      },
+      {
+        maCongTy: 'ct-2',
+        tenCongTy: 'Momo Tech',
+        slug: 'momo-tech',
+        logoUrl: null,
+        thanhPho: 'TP.HCM',
+        quocGia: 'Việt Nam',
+        moHinhCongTy: 'Product',
+        quyMo: '500+',
+        chuyenMon: 'Node.js, Go',
+        linhVuc: 'Fintech',
+        trangThaiXacThuc: 'CHUA_XAC_THUC',
+        nhaTuyenDungs: [{ _count: { congViecs: 0 } }],
+      },
+    ]);
+    prisma.danhGia.groupBy.mockResolvedValue([
+      {
+        maDoiTuongDuocDanhGia: 'ct-1',
+        _avg: { rating: 4.55 },
+        _count: { _all: 2 },
+      },
+    ]);
+
+    const res = await service.getCompaniesDirectory({
+      q: 'Tech',
+      thanhPho: 'TP.HCM',
+      moHinhCongTy: 'Product',
+      hasActiveJobs: true,
+      page: 1,
+      limit: 12,
+    });
+
+    expect(res.meta).toEqual({
+      total: 2,
+      page: 1,
+      limit: 12,
+      totalPages: 1,
+    });
+    expect(res.data[0]).toMatchObject({
+      maCongTy: 'ct-1',
+      thanhPho: 'TP.HCM',
+      jobCount: 3,
+      rating: 4.6,
+      reviewCount: 2,
+      verified: true,
+    });
+    expect(res.data[1]).toMatchObject({
+      maCongTy: 'ct-2',
+      jobCount: 0,
+      rating: null,
+      reviewCount: 0,
+      verified: false,
+    });
+  });
+
+  it('getSitemapSlugs trả về slug và updatedAt chuẩn ISO cho công ty public', async () => {
+    const updated = new Date('2026-12-02T08:30:00.000Z');
+    prisma.congTy.findMany.mockResolvedValue([
+      { slug: 'viecngon-corp', ngayCapNhat: updated, ngayTao: updated },
+    ]);
+
+    const res = await service.getSitemapSlugs();
+    expect(res).toEqual([
+      { slug: 'viecngon-corp', updatedAt: '2026-12-02T08:30:00.000Z' },
+    ]);
+  });
 });

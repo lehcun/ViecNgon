@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  let siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://viecngon.vn";
+  let siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://viecngo.id.vn";
   while (siteUrl.endsWith("/")) {
     siteUrl = siteUrl.slice(0, -1);
   }
@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/jobs", "/company"],
+        allow: ["/", "/jobs", "/companies", "/company", "/portfolio"],
         disallow: [
           "/admin",
           "/dashboard",

@@ -29,6 +29,7 @@ export const jobKeys = {
   saved: () => [...jobKeys.all, "saved"],
   applied: () => [...jobKeys.all, "applied"],
   recommended: (limit = 12) => [...jobKeys.all, "recommended", limit] as const,
+  featured: () => [...jobKeys.all, "featured"] as const,
   matchPreview: (jobId: string) => [...jobKeys.all, "match-preview", jobId],
 };
 
@@ -49,6 +50,8 @@ export const companyKeys = {
   // Danh sách công ty (Top IT companies...)
   lists: () => [...companyKeys.all, "list"],
   list: (filters: JobFilterParams) => [...companyKeys.lists(), { filters }],
+  directory: (filters: Record<string, unknown>) =>
+    [...companyKeys.all, "directory", filters] as const,
   featuredBanners: () => [...companyKeys.all, "featured-banners"] as const,
   employerLanding: () => [...companyKeys.all, "employer-landing"] as const,
 

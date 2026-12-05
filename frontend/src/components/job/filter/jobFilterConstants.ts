@@ -44,6 +44,40 @@ export const SORT_OPTIONS = [
   { label: "Xem nhiều nhất", value: "MOST_VIEWED" },
 ];
 
+export const COMPANY_MODELS = [
+  { label: "Product", value: "Product" },
+  { label: "Outsource", value: "Outsource" },
+];
+
+export const POSTED_WITHIN_OPTIONS = [
+  { label: "24 giờ qua", value: "24h" },
+  { label: "7 ngày qua", value: "7d" },
+  { label: "30 ngày qua", value: "30d" },
+];
+
+export const POPULAR_SKILL_FILTERS = [
+  "ReactJS",
+  "Next.js",
+  "TypeScript",
+  "Node.js",
+  "NestJS",
+  "Java",
+  "Spring Boot",
+  "Python",
+  "AWS",
+  "Docker",
+];
+
+export const CITY_FILTER_OPTIONS = [
+  { label: "TP.HCM", value: "TP.HCM" },
+  { label: "Hà Nội", value: "Hà Nội" },
+  { label: "Đà Nẵng", value: "Đà Nẵng" },
+  { label: "Cần Thơ", value: "Cần Thơ" },
+  { label: "Hải Phòng", value: "Hải Phòng" },
+  { label: "Bình Dương", value: "Bình Dương" },
+  { label: "Khác", value: "Khác" },
+];
+
 export const SALARY_SLIDER_MIN = 0;
 export const SALARY_SLIDER_MAX = 100; // triệu VNĐ
 export const MILLION = 1_000_000;
@@ -54,6 +88,9 @@ export interface FilterDraftState {
   loaiHinh: string;
   yeuCauKinhNghiem: string;
   salaryRange: string;
+  skills: string[];
+  moHinhCongTy: string;
+  postedWithin: string;
   minSalaryMil: number;
   maxSalaryMil: number;
   sortBy: string;
@@ -82,6 +119,13 @@ export function createDraftFromFilters(
       )
     : SALARY_SLIDER_MAX;
 
+  const parsedSkills = filters.skills
+    ? filters.skills
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
   return {
     capBac: filters.capBac || "",
     hinhThucLamViec: filters.hinhThucLamViec || "",
@@ -91,6 +135,9 @@ export function createDraftFromFilters(
         ? String(filters.yeuCauKinhNghiem)
         : "",
     salaryRange: filters.salaryRange || "",
+    skills: parsedSkills,
+    moHinhCongTy: filters.moHinhCongTy || "",
+    postedWithin: filters.postedWithin ? String(filters.postedWithin) : "",
     minSalaryMil: minFromQuery,
     maxSalaryMil: Math.max(minFromQuery, maxFromQuery),
     sortBy: filters.sortBy || "NEWEST",

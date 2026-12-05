@@ -236,12 +236,17 @@ export default function JobCard({
         {job.skills && job.skills.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {job.skills.slice(0, 4).map((skill) => (
-              <span
+              <button
                 key={skill}
-                className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-card text-text-secondary border border-border-default"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/jobs?skills=${encodeURIComponent(skill)}`);
+                }}
+                className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-card text-text-secondary border border-border-default hover:border-primary hover:text-primary transition-colors cursor-pointer"
               >
                 {skill}
-              </span>
+              </button>
             ))}
             {job.skills.length > 4 && (
               <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-surface-muted text-text-muted border border-border-default">

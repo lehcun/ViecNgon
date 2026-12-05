@@ -8,7 +8,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useUser } from "@/hooks/auth/useUser";
 import { useLogout } from "@/hooks/auth/useLogout";
 import NotificationDropdown from "./NotificationDropdown";
-import { Clock, Headphones, LogOut } from "lucide-react";
+import { Clock, Headphones, LogOut, Menu, X } from "lucide-react";
 import LogoViecNgon from "./LogoViecNgon";
 import PublicEmployerDropdown from "./employer/PublicEmployerDropdown";
 import PublicAdminDropdown from "./admin/PublicAdminDropdown";
@@ -20,13 +20,15 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { label: "Việc làm IT", href: "/jobs" },
-  { label: "Công ty IT", href: "/#top-companies" },
+  { label: "Công ty IT", href: "/companies" },
+  { label: "Bảng giá", href: "/employer#packages" },
   { label: "Mẫu CV & Portfolio", href: "/portfolio" },
 ];
 
 export default function Navbar({ variant = "public" }: NavbarProps) {
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { isAuthenticated, user } = useAuthStore();
   const { isCheckingAuth } = useUser();
   const { mutate: logout, isPending: isLoggingOut } = useLogout();
@@ -41,6 +43,15 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileMenuOpen]);
 
   const isLightHeader = variant === "app" || (variant === "public" && isScrolled);
   const textColor = isLightHeader ? "text-text-secondary" : "text-slate-200";
@@ -92,9 +103,8 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
             {NAV_LINKS.map((item) => {
               const active =
-                item.href !== "/#top-companies" &&
-                (pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`));
+                pathname === item.href ||
+                pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -183,8 +193,70 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
               </Link>
             </div>
           )}
+
+          {/* Nút mở Mobile Navigation Drawer (< md) */}
+          <button
+            type="button"
+            aria-label={isMobileMenuOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={isMobileMenuOpen}
+            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+            className={cn(
+              "md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors",
+              isLightHeader
+                ? "border-border-default text-text-primary hover:bg-surface-muted"
+                : "border-white/25 text-white hover:bg-white/10",
+            )}
+          >
+            {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {isMobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 top-16 z-40">
+          <div
+            className="fixed inset-0 top-16 bg-slate-900/50 backdrop-blur-xs"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <nav
+            aria-label="Menu điều hướng di động"
+            className="relative bg-surface-card border-b border-border-default shadow-xl p-4 space-y-1.5"
+          >
+            {NAV_LINKS.map((item) => {
+              const active =
+                pathname === item.href ||
+                pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={cn(
+                    "block px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary-light text-primary font-semibold"
+                      : "text-text-secondary hover:bg-surface-muted hover:text-text-primary",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+            {!isCheckingAuth && !isAuthenticated && (
+              <div className="pt-2 mt-2 border-t border-border-default flex flex-col gap-2">
+                <Link
+                  href="/employer"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="block px-3.5 py-2.5 rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-muted"
+                >
+                  Dành cho Nhà tuyển dụng
+                </Link>
+              </div>
+            )}
+          </nav>
+        </div>
+      )}
 
       {/* Thanh thông báo trạng thái chờ Admin kích hoạt + Hỗ trợ dành riêng cho NTD chưa kích hoạt */}
       {isPendingEmployer && (

@@ -228,7 +228,7 @@ const CandidatePersonCVContent = () => {
                     CV của bạn được đánh dấu là Chưa tốt nghiệp. Bạn có thể ứng
                     tuyển vào các công việc có gắn nhãn{" "}
                     <Link
-                      href="/job-it?keyword=Intern"
+                      href="/jobs?keyword=Intern"
                       className="text-primary font-medium hover:underline"
                     >
                       Chấp nhận Internship

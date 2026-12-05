@@ -22,7 +22,7 @@ export default function JobDetailRelatedSection({
           Việc làm tương tự dành cho bạn
         </h2>
         <Link
-          href="/job-it"
+          href="/jobs"
           className="text-xs sm:text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1"
         >
           <span>Xem tất cả</span>

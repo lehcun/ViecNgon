@@ -120,12 +120,13 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {job.skills.map((s) => (
-              <span
+              <Link
                 key={s}
-                className="px-2.5 py-1 text-xs font-medium rounded-md bg-primary-light text-primary border border-primary-subtle"
+                href={`/jobs?skills=${encodeURIComponent(s)}`}
+                className="px-2.5 py-1 text-xs font-medium rounded-md bg-primary-light text-primary border border-primary-subtle hover:border-primary transition-colors"
               >
                 {s}
-              </span>
+              </Link>
             ))}
           </div>
         </div>

@@ -131,6 +131,9 @@ export function buildPublicJobsWhere(
     hinhThucLamViec,
     capBac,
     yeuCauKinhNghiem,
+    skills,
+    moHinhCongTy,
+    postedWithin,
   } = filters as SearchJobsDto;
 
   const andConditions: Prisma.CongViecWhereInput[] = [
@@ -208,6 +211,37 @@ export function buildPublicJobsWhere(
           : { yeuCauKinhNghiem: { gte: expNum } },
       );
     }
+  }
+
+  if (skills?.trim()) {
+    const parsedSkills = skills
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+    if (parsedSkills.length > 0) {
+      andConditions.push({
+        OR: parsedSkills.map((skillName) => ({
+          congViecKyNangs: {
+            some: { kyNang: { tenKyNang: { contains: skillName } } },
+          },
+        })),
+      });
+    }
+  }
+
+  if (moHinhCongTy?.trim()) {
+    andConditions.push({
+      nhaTuyenDung: {
+        congTy: { moHinhCongTy: { contains: moHinhCongTy.trim() } },
+      },
+    });
+  }
+
+  if (postedWithin === '24h' || postedWithin === '7d' || postedWithin === '30d') {
+    const days = postedWithin === '24h' ? 1 : postedWithin === '7d' ? 7 : 30;
+    const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    andConditions.push({ ngayDang: { gte: cutoff } });
   }
 
   appendSalaryFilter(andConditions, filters);

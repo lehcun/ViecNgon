@@ -26,6 +26,9 @@ export const useJobSearch = () => {
     mucLuongMax: searchParams.get("mucLuongMax") || undefined,
     salaryRange: searchParams.get("salaryRange") || undefined,
     negotiable: searchParams.get("negotiable") || undefined,
+    skills: searchParams.get("skills") || undefined,
+    moHinhCongTy: searchParams.get("moHinhCongTy") || undefined,
+    postedWithin: searchParams.get("postedWithin") || undefined,
     sortBy: searchParams.get("sortBy") || "NEWEST",
     page: searchParams.get("page") || "1",
     limit: searchParams.get("limit") || "10",
@@ -53,6 +56,11 @@ export const useJobSearch = () => {
         params.set("salaryRange", currentFilters.salaryRange);
       if (currentFilters.negotiable)
         params.set("negotiable", String(currentFilters.negotiable));
+      if (currentFilters.skills) params.set("skills", currentFilters.skills);
+      if (currentFilters.moHinhCongTy)
+        params.set("moHinhCongTy", currentFilters.moHinhCongTy);
+      if (currentFilters.postedWithin)
+        params.set("postedWithin", String(currentFilters.postedWithin));
       if (currentFilters.sortBy) params.set("sortBy", currentFilters.sortBy);
       if (currentFilters.page) params.set("page", String(currentFilters.page));
       if (currentFilters.limit) params.set("limit", String(currentFilters.limit));

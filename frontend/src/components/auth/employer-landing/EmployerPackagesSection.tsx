@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import { Check, Minus, RefreshCw, ArrowRight } from "lucide-react";
+import { Check, Crown, Flame, Minus, RefreshCw, ArrowRight, Star } from "lucide-react";
 import type { EmployerLandingPackageItem } from "@viecngon/types";
+import { cn } from "@/lib/utils";
 import { Reveal } from "./EmployerMotionPrimitives";
 
 interface EmployerPackagesSectionProps {
@@ -154,117 +155,112 @@ export default function EmployerPackagesSection({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-0 items-stretch pt-8">
               {packages.map((pkg, idx) => {
-                const isPopular = pkg.capDoUuTien === 3;
-                const isDiamond = pkg.capDoUuTien >= 4;
+                const level = pkg.capDoUuTien ?? 1;
+                const isPopular = level === 2;
+                const isVip = level === 3;
+                const isDiamond = level >= 4;
+                const isHighlighted = isPopular || isDiamond;
+                const isFirst = idx === 0;
+                const isLast = idx === packages.length - 1;
+                const isOddSurface = !isHighlighted && idx % 2 === 0;
+
+                const tabConfig = isPopular
+                  ? { label: "Phổ biến nhất", bgClass: "bg-vip", kind: "popular" as const }
+                  : isVip
+                    ? { label: "VIP Đẩy Tin", bgClass: "bg-danger", kind: "vip" as const }
+                    : isDiamond
+                      ? { label: "Doanh nghiệp", bgClass: "bg-primary", kind: "diamond" as const }
+                      : null;
+
                 return (
-                  <Reveal key={pkg.maGoi} index={idx} className="h-full">
+                  <Reveal key={pkg.maGoi} index={idx} className="h-full flex flex-col">
                     <div
-                      className={`relative h-full flex flex-col justify-between p-6 rounded-2xl border transition-all duration-200 hover:-translate-y-0.5 ${
-                        isDiamond
-                          ? "bg-primary-dark text-white border-primary-dark shadow-md hover:shadow-lg"
-                          : isPopular
-                            ? "bg-surface-card border-primary shadow-sm ring-1 ring-primary/20 hover:shadow-md"
-                            : "bg-surface-card border-border-default shadow-2xs hover:shadow-md hover:border-primary/35"
-                      }`}
+                      className={cn(
+                        "relative flex-1 flex flex-col justify-between p-6 border transition-colors duration-200",
+                        isHighlighted
+                          ? "bg-surface-card border-border-strong z-10"
+                          : isOddSurface
+                            ? "bg-surface-muted/70 border-border-default hover:bg-surface-card"
+                            : "bg-surface-card border-border-default",
+                        tabConfig
+                          ? "rounded-b-2xl rounded-t-none lg:rounded-none mt-7 lg:mt-0"
+                          : "rounded-2xl lg:rounded-none",
+                        !tabConfig && isFirst && "lg:rounded-tl-2xl lg:rounded-bl-2xl",
+                        !tabConfig && isLast && "lg:rounded-tr-2xl lg:rounded-br-2xl",
+                        tabConfig && isFirst && "lg:rounded-bl-2xl",
+                        tabConfig && isLast && "lg:rounded-br-2xl",
+                        idx > 0 && "lg:-ml-px",
+                      )}
                     >
-                    {(isPopular || isDiamond) && (
-                      <span
-                        className={`self-start mb-3 inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                          isDiamond
-                            ? "bg-white/15 text-white border border-white/20"
-                            : "bg-vip-light text-vip border border-vip-border"
-                        }`}
-                      >
-                        {isDiamond ? "Cao cấp nhất" : "Phổ biến nhất"}
-                      </span>
-                    )}
+                      {tabConfig && (
+                        <div
+                          className={cn(
+                            "absolute -top-7.5 -left-px -right-px h-7.5 rounded-t-xl text-white text-[11px] font-bold px-3 flex items-center justify-center gap-1.5 uppercase tracking-wider whitespace-nowrap shadow-xs",
+                            tabConfig.bgClass,
+                          )}
+                        >
+                          {tabConfig.kind === "popular" && (
+                            <Star size={12} className="fill-white shrink-0" />
+                          )}
+                          {tabConfig.kind === "vip" && (
+                            <Flame size={12} className="fill-white shrink-0" />
+                          )}
+                          {tabConfig.kind === "diamond" && (
+                            <Crown size={12} className="shrink-0" />
+                          )}
+                          <span>{tabConfig.label}</span>
+                        </div>
+                      )}
 
-                    <div className="space-y-4 flex-1">
-                      <div>
-                        <h3
-                          className={`text-base font-bold ${
-                            isDiamond ? "text-white" : "text-text-primary"
-                          }`}
-                        >
-                          {pkg.tieuDe}
-                        </h3>
-                        <p
-                          className={`text-xs mt-1 min-h-8 leading-relaxed ${
-                            isDiamond ? "text-white/75" : "text-text-muted"
-                          }`}
-                        >
-                          {pkg.moTaNgan ||
-                            `Hiệu lực ${pkg.thoiGianHieuLuc} ngày · ${pkg.soLuotDangTin} lượt đăng tin`}
-                        </p>
+                      <div className="space-y-4 flex-1">
+                        <div>
+                          <h3 className="text-base font-bold text-text-primary">
+                            {pkg.tieuDe}
+                          </h3>
+                          <p className="text-xs mt-1 min-h-10 leading-relaxed text-text-muted">
+                            {pkg.moTaNgan ||
+                              `Hiệu lực ${pkg.thoiGianHieuLuc} ngày · ${pkg.soLuotDangTin} lượt đăng tin`}
+                          </p>
+                        </div>
+
+                        <div className="pb-4 border-b border-border-default">
+                          <p className="text-2xl font-extrabold tabular-nums text-primary">
+                            {formatVnd(pkg.gia)}
+                          </p>
+                          <p className="text-xs mt-0.5 text-text-muted">
+                            {pkg.soLuotDangTin} lượt đăng · {pkg.thoiGianHieuLuc} ngày
+                          </p>
+                        </div>
+
+                        <ul className="space-y-2.5 text-xs text-text-secondary">
+                          {(pkg.quyenLois.length > 0
+                            ? pkg.quyenLois.slice(0, 5)
+                            : [
+                                `Hiệu lực hiển thị ${pkg.thoiGianHieuLuc} ngày`,
+                                `${pkg.soLuotDangTin} lượt đăng tin tuyển dụng`,
+                                "Hỗ trợ AI Match Score chấm điểm hồ sơ",
+                              ]
+                          ).map((benefit) => (
+                            <li key={benefit} className="flex items-start gap-2">
+                              <Check
+                                size={14}
+                                className="shrink-0 mt-0.5 text-success-text"
+                              />
+                              <span>{benefit}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
 
-                      <div
-                        className={`pb-4 border-b ${
-                          isDiamond
-                            ? "border-white/15"
-                            : "border-border-default"
-                        }`}
+                      <a
+                        href="#register-form"
+                        className="mt-6 w-full h-10 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] bg-primary hover:bg-primary-hover text-white shadow-xs"
                       >
-                        <p
-                          className={`text-2xl font-extrabold tabular-nums ${
-                            isDiamond ? "text-white" : "text-primary"
-                          }`}
-                        >
-                          {formatVnd(pkg.gia)}
-                        </p>
-                        <p
-                          className={`text-xs mt-0.5 ${
-                            isDiamond ? "text-white/70" : "text-text-muted"
-                          }`}
-                        >
-                          {pkg.soLuotDangTin} lượt đăng · {pkg.thoiGianHieuLuc}{" "}
-                          ngày
-                        </p>
-                      </div>
-
-                      <ul
-                        className={`space-y-2.5 text-xs ${
-                          isDiamond ? "text-white/85" : "text-text-secondary"
-                        }`}
-                      >
-                        {(pkg.quyenLois.length > 0
-                          ? pkg.quyenLois.slice(0, 5)
-                          : [
-                              `Hiệu lực hiển thị ${pkg.thoiGianHieuLuc} ngày`,
-                              `${pkg.soLuotDangTin} lượt đăng tin tuyển dụng`,
-                              "Hỗ trợ AI Match Score chấm điểm hồ sơ",
-                            ]
-                        ).map((benefit) => (
-                          <li key={benefit} className="flex items-start gap-2">
-                            <Check
-                              size={14}
-                              className={`shrink-0 mt-0.5 ${
-                                isDiamond
-                                  ? "text-primary-disabled"
-                                  : "text-success-text"
-                              }`}
-                            />
-                            <span>{benefit}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <a
-                      href="#register-form"
-                      className={`mt-6 w-full h-10 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
-                        isDiamond
-                          ? "bg-surface-card hover:bg-surface-muted text-primary-dark"
-                          : isPopular
-                            ? "bg-primary hover:bg-primary-hover text-white"
-                            : "bg-surface-page hover:bg-surface-muted border border-border-default text-text-primary"
-                      }`}
-                    >
-                      <span>Đăng ký sử dụng gói</span>
-                      <ArrowRight size={13} />
-                    </a>
+                        <span>Đăng ký sử dụng gói</span>
+                        <ArrowRight size={13} />
+                      </a>
                     </div>
                   </Reveal>
                 );

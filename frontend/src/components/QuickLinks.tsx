@@ -25,7 +25,7 @@ const QUICK_LINKS = [
   },
   {
     label: "Công ty hàng đầu",
-    href: "/#top-companies",
+    href: "/companies",
     icon: <Building2 size={18} />,
   },
 ];

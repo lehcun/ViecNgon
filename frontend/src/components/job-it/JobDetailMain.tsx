@@ -280,12 +280,13 @@ export default function JobDetailMain({
                   Kỹ năng:
                 </span>
                 {job.skills.map((skill) => (
-                  <span
+                  <Link
                     key={skill}
-                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/60 hover:border-primary hover:text-primary transition-colors cursor-default"
+                    href={`/jobs?skills=${encodeURIComponent(skill)}`}
+                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/60 hover:border-primary hover:text-primary transition-colors cursor-pointer"
                   >
                     {skill}
-                  </span>
+                  </Link>
                 ))}
               </div>
             </div>

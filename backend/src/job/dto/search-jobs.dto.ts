@@ -60,6 +60,18 @@ export class SearchJobsDto {
   negotiable?: boolean;
 
   @IsOptional()
+  @IsString()
+  skills?: string; // Comma-separated skill names, e.g. 'React,TypeScript'
+
+  @IsOptional()
+  @IsString()
+  moHinhCongTy?: string; // 'Product' | 'Outsource'
+
+  @IsOptional()
+  @IsString()
+  postedWithin?: string; // '24h' | '7d' | '30d'
+
+  @IsOptional()
   @IsEnum(JobSortBy)
   sortBy?: JobSortBy = JobSortBy.NEWEST;
 

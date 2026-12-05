@@ -92,6 +92,15 @@ export class JobController {
   }
 
   /**
+   * Public API: Lấy danh sách slug việc làm đang tuyển cho Sitemap
+   * Endpoint: GET /jobs/sitemap-slugs
+   */
+  @Get('sitemap-slugs')
+  async getSitemapSlugs() {
+    return this.jobService.getSitemapSlugs();
+  }
+
+  /**
    * Public API 2: Lấy danh sách 4-5 công việc tương tự theo slug
    */
   @Get('by-slug/:slug/related')

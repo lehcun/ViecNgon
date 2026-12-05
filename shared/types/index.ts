@@ -333,6 +333,44 @@ export interface JobResponse {
   totalPages: number;
 }
 
+export type JobPostedWithin = "24h" | "7d" | "30d";
+
+export interface CompanyDirectoryQuery {
+  q?: string;
+  thanhPho?: string;
+  moHinhCongTy?: string;
+  hasActiveJobs?: boolean | string;
+  page?: number | string;
+  limit?: number | string;
+}
+
+export interface CompanyDirectoryItem {
+  maCongTy: string;
+  tenCongTy: string;
+  slug: string;
+  logoUrl?: string | null;
+  thanhPho?: string | null;
+  quocGia?: string | null;
+  moHinhCongTy?: string | null;
+  quyMo?: string | null;
+  chuyenMon?: string | null;
+  linhVuc?: string | null;
+  jobCount: number;
+  rating: number | null;
+  reviewCount: number;
+  verified?: boolean;
+}
+
+export interface CompanyDirectoryResponse {
+  data: CompanyDirectoryItem[];
+  meta: PaginationMeta;
+}
+
+export interface SitemapSlugItem {
+  slug: string;
+  updatedAt?: string;
+}
+
 export type SearchJobsSortBy =
   | "NEWEST"
   | "SALARY_DESC"
@@ -350,6 +388,9 @@ export interface SearchJobsQuery {
   mucLuongMax?: number | string;
   salaryRange?: string;
   negotiable?: boolean | string;
+  skills?: string;
+  moHinhCongTy?: string;
+  postedWithin?: JobPostedWithin | string;
   sortBy?: SearchJobsSortBy;
   page?: number | string;
   limit?: number | string;

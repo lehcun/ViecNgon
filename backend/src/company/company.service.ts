@@ -1,14 +1,21 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CompanyDetailResponse,
+  CompanyDirectoryResponse,
   CompanyFollowResponse,
   EmployerLandingDataResponse,
   FeaturedEmployerBannerItem,
   FormattedTopCompany,
+  SitemapSlugItem,
 } from '@viecngon/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { getCompanyDetailBySlugHelper } from './company-detail.helper';
+import {
+  getCompanyDirectoryHelper,
+  getCompanySitemapSlugsHelper,
+} from './company-directory.helper';
 import { parsePackageBenefits, stripCompanyHtml } from './company.mapper';
+import type { QueryCompaniesDto } from './dto/query-companies.dto';
 
 @Injectable()
 export class CompanyService {
@@ -436,5 +443,15 @@ export class CompanyService {
         ),
       })),
     };
+  }
+
+  async getCompaniesDirectory(
+    query: QueryCompaniesDto,
+  ): Promise<CompanyDirectoryResponse> {
+    return getCompanyDirectoryHelper(this.prisma, query);
+  }
+
+  async getSitemapSlugs(): Promise<SitemapSlugItem[]> {
+    return getCompanySitemapSlugsHelper(this.prisma);
   }
 }

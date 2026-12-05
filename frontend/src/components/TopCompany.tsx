@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import Marquee from "react-fast-marquee";
 import EmployerCard from "./EmployerCard";
 import { useTopCompanies } from "@/hooks/company/useTopCompanies";
@@ -112,6 +114,16 @@ export default function TopEmployers() {
                   <EmployerCard {...company} />
                 </div>
               ))}
+            </div>
+
+            <div className="mt-10 text-center">
+              <Link
+                href="/companies"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-primary/30 bg-surface-card text-primary hover:bg-primary-light font-semibold text-sm transition-colors shadow-xs"
+              >
+                <span>Xem tất cả công ty IT</span>
+                <ChevronRight size={16} />
+              </Link>
             </div>
           </>
         )}

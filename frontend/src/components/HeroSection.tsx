@@ -20,6 +20,10 @@ const POPULAR_CITIES = [
   { value: "TP.HCM", label: "TP.HCM" },
   { value: "Hà Nội", label: "Hà Nội" },
   { value: "Đà Nẵng", label: "Đà Nẵng" },
+  { value: "Cần Thơ", label: "Cần Thơ" },
+  { value: "Hải Phòng", label: "Hải Phòng" },
+  { value: "Bình Dương", label: "Bình Dương" },
+  { value: "Khác", label: "Khác" },
 ];
 
 export default function HeroSection() {
