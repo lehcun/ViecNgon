@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { CandidateProfileResponse } from '@viecngon/types';
+import { normalizeApplicationStatus } from 'src/applications/application-status.helper';
 import { sanitizeCvFileName } from 'src/cloudinary/cloudinary.service';
 import { formatSalaryDisplay } from 'src/common/utils/format-salary';
 import { calculateCandidateProfileCompletion } from './utils/profile-completion.util';
@@ -121,22 +122,24 @@ export function formatCandidateProfile(
     avatarUrl: profile.avatarUrl,
     profession: profile.chuyenMon ?? '',
     cvUrl: profile.cvUrl,
+    personalLink: profile.personalLink ?? null,
+    openToWork: profile.trangThaiPortfolio === 'ON',
     address: profile.diaChi,
     aboutMe: profile.gioiThieuBanThan,
     defaultCvType: profile.loaiCvMacDinh,
     defaultCvFileId: profile.maFileCvMacDinh,
     defaultCvFile,
     account: {
-      email: profile.taiKhoan.email,
-      userName: profile.taiKhoan.tenNguoiDung,
-      phoneNumber: profile.taiKhoan.sdt,
+      email: profile.taiKhoan?.email ?? '',
+      userName: profile.taiKhoan?.tenNguoiDung ?? profile.tenUngVien,
+      phoneNumber: profile.taiKhoan?.sdt ?? null,
     },
-    skills: profile.kyNangs.map((k) => ({
+    skills: (profile.kyNangs ?? []).map((k) => ({
       skillId: k.maKyNang,
-      skillName: k.kyNang.tenKyNang,
+      skillName: k.kyNang?.tenKyNang ?? '',
       level: k.mucDo,
     })),
-    experiences: profile.kinhNghiems.map((kn) => ({
+    experiences: (profile.kinhNghiems ?? []).map((kn) => ({
       id: kn.maKinhNghiem,
       companyName: kn.tenCongTy,
       position: kn.viTri,
@@ -144,7 +147,7 @@ export function formatCandidateProfile(
       endDate: formatMonthYear(kn.ngayKetThuc),
       description: kn.moTaChiTiet,
     })),
-    educations: profile.hocVans.map((hv) => ({
+    educations: (profile.hocVans ?? []).map((hv) => ({
       id: hv.maHocVan,
       schoolName: hv.tenTruong,
       major: hv.nganhHoc,
@@ -152,23 +155,24 @@ export function formatCandidateProfile(
       endDate: formatMonthYear(hv.ngayTotNghiep),
       gpa: hv.gpa,
     })),
-    certificates: profile.chungChis.map((cc) => ({
+    certificates: (profile.chungChis ?? []).map((cc) => ({
       id: cc.maChungChi,
       name: cc.tenChungChi,
       organization: cc.toChucCap,
       issueDate: formatMonthYear(cc.ngayCap),
       expirationDate: formatMonthYear(cc.ngayHetHan),
     })),
-    languages: profile.ngoaiNgus.map((nn) => ({
+    languages: (profile.ngoaiNgus ?? []).map((nn) => ({
       id: nn.maNgoaiNgu,
       name: nn.tenNgoaiNgu,
       proficiency: nn.trinhDo,
     })),
-    uploadedCvs: profile.danhSachFileCv.map((file) => ({
+    uploadedCvs: (profile.danhSachFileCv ?? []).map((file) => ({
       id: file.maFileCv,
       fileName: sanitizeCvFileName(file.tenFile),
       fileUrl: file.fileUrl,
       uploadedAt: file.ngayTaiLen,
+      source: file.loaiFile || 'UPLOAD',
     })),
     portfolios: (profile.portfolios || []).map((p) => ({
       id: p.maPortfolio,
@@ -186,11 +190,18 @@ export function formatAppliedJobsList(
   return applications.map((app) => {
     const job = app.congViec;
     const company = job.nhaTuyenDung?.congTy;
+    const canonicalStatus =
+      normalizeApplicationStatus(app.trangThai) ?? 'CHO_DUYET';
+    const canWithdraw =
+      canonicalStatus === 'CHO_DUYET' || canonicalStatus === 'DANG_XEM_XET';
     return {
       applicationId: app.maDon,
       appliedDate: app.ngayNop,
       applicationStatus: app.trangThai,
       cvUrl: app.fileCvUrl,
+      withdrawReason: app.lyDoRut ?? null,
+      withdrawnAt: app.ngayRut ? app.ngayRut.toISOString() : null,
+      canWithdraw,
       sharedEvaluations: (app.danhGias ?? []).map((ev) => ({
         id: ev.maDanhGia,
         rating: Number(ev.rating ?? 0),
@@ -211,6 +222,9 @@ export function formatAppliedJobsList(
         meetingLink: iv.linkMeeting ?? null,
         note: iv.ghiChu ?? null,
         status: iv.trangThaiLich,
+        candidateResponse: iv.phanHoiUngVien ?? null,
+        proposedTime: iv.thoiGianDeXuat ?? null,
+        respondedAt: iv.ngayPhanHoi ? iv.ngayPhanHoi.toISOString() : null,
       })),
       job: {
         id: job.maCongViec,

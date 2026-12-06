@@ -23,6 +23,7 @@ const CLOSED_INTERVIEW_STATUSES = new Set([
   'CANCELLED',
   'HOAN_THANH',
   'DA_HOAN_THANH',
+  'TU_CHOI',
 ]);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');

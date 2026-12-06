@@ -20,7 +20,7 @@ const ACTIVE_JOB_STATUS_SET = new Set(ACTIVE_JOB_STATUSES.map((s) => s.toUpperCa
 const PENDING_JOB_STATUSES = ['CHO_DUYET', 'Chờ duyệt'];
 const VIP_AD_LABELS = new Set(['DIAMOND', 'SUPER_HOT', 'HOT']);
 const CLOSED_INTERVIEW_STATUSES = new Set([
-  'HUY', 'DA_HUY', 'CANCELLED', 'HOAN_THANH', 'DA_HOAN_THANH',
+  'HUY', 'DA_HUY', 'CANCELLED', 'HOAN_THANH', 'DA_HOAN_THANH', 'TU_CHOI',
 ]);
 const VN_WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 

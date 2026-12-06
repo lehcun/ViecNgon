@@ -347,4 +347,34 @@ describe('CandidateService', () => {
       data: { avatarUrl: savedRes.url },
     });
   });
+
+  it('updateProfile chặn bật Open-to-Work (trangThaiPortfolio=ON) khi hồ sơ < 70%', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({
+      maUngVien: 'uv-low',
+      tenUngVien: 'Sinh viên',
+      taiKhoan: { tenNguoiDung: 'Sinh viên', sdt: null },
+      kinhNghiems: [],
+      hocVans: [],
+      kyNangs: [],
+      chungChis: [],
+      portfolios: [],
+    });
+
+    await expect(
+      service.updateProfile('tk-low', { trangThaiPortfolio: 'ON' }),
+    ).rejects.toThrow('tối thiểu 70%');
+  });
+
+  it('uploadDirectCvFile chặn tải lên khi thư viện đã đủ 5 bản CV', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({ maUngVien: 'uv-1' });
+    prisma.fileCv.count.mockResolvedValue(5);
+
+    await expect(
+      service.uploadDirectCvFile('tk-1', {
+        originalname: 'cv6.pdf',
+        buffer: Buffer.from('%PDF-1.4'),
+        mimetype: 'application/pdf',
+      }),
+    ).rejects.toThrow('Thư viện CV đã đủ 5 bản');
+  });
 });

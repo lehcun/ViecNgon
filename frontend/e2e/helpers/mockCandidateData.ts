@@ -218,6 +218,30 @@ export async function setupCandidateSessionWithBaseMocks(
     }),
   );
 
+  await page.route("**/candidate/saved-jobs/ids", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    }),
+  );
+
+  await page.route("**/candidate/saved-jobs", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    }),
+  );
+
+  await page.route("**/candidate/followed-companies", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    }),
+  );
+
   await page.route("**/candidate/notifications/unread-count", (route) => {
     const unread = notificationsState.filter(
       (n) => n.status === "CHUA_DOC",

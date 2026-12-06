@@ -174,12 +174,15 @@ export class AdminJobsService {
         select: {
           maCongViec: true,
           tenCongViec: true,
+          slug: true,
           trangThai: true,
           ngayHetHan: true,
           maMua: true,
           nhaTuyenDung: {
             select: {
               maTaiKhoan: true,
+              maCongTy: true,
+              congTy: { select: { tenCongTy: true } },
               taiKhoan: { select: { trangThai: true, deletedAt: true } },
             },
           },
@@ -264,6 +267,39 @@ export class AdminJobsService {
           trangThai: 'CHUA_DOC',
         },
       });
+
+      const wasPublic = ['DA_DUYET', 'Đang tuyển', 'ACTIVE'].includes(
+        target.trangThai,
+      );
+      if (
+        dto.action === 'APPROVE' &&
+        !wasPublic &&
+        target.nhaTuyenDung.maCongTy &&
+        tx.theoDoiCongTy?.findMany
+      ) {
+        const followers = await tx.theoDoiCongTy.findMany({
+          where: { maCongTy: target.nhaTuyenDung.maCongTy },
+          take: 500,
+          select: { ungVien: { select: { maTaiKhoan: true } } },
+        });
+        if (followers.length > 0 && tx.thongBao?.createMany) {
+          const companyName =
+            target.nhaTuyenDung.congTy?.tenCongTy ||
+            'Doanh nghiệp bạn theo dõi';
+          await tx.thongBao.createMany({
+            data: followers.map((f) => ({
+              maTaiKhoan: f.ungVien.maTaiKhoan,
+              tieuDe: truncateAdminJobText(
+                `${companyName} vừa đăng việc làm mới`,
+                255,
+              ),
+              noiDung: `${companyName} vừa mở tuyển vị trí "${target.tenCongViec}". Xem chi tiết và ứng tuyển ngay!`,
+              trangThai: 'CHUA_DOC',
+              duongDan: truncateAdminJobText(`/jobs/${target.slug}`, 255),
+            })),
+          });
+        }
+      }
       return updated;
     });
 

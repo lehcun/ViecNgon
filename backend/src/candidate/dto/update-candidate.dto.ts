@@ -1,4 +1,11 @@
-import { IsString, IsOptional, IsNumber, IsDateString, IsIn } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  IsDateString,
+  IsIn,
+  MaxLength,
+} from 'class-validator';
 
 export class UpdateCandidateDto {
   @IsOptional()
@@ -35,6 +42,11 @@ export class UpdateCandidateDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(255)
+  personalLink?: string;
+
+  @IsOptional()
+  @IsString()
   address?: string;
 
   @IsOptional()
@@ -50,6 +62,6 @@ export class UpdateCandidateDto {
   defaultCvFileId?: string;
 
   @IsOptional()
-  @IsString()
-  trangThaiPortfolio?: string;
+  @IsIn(['ON', 'OFF'])
+  trangThaiPortfolio?: 'ON' | 'OFF';
 }

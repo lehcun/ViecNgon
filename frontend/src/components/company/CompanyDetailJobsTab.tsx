@@ -9,24 +9,20 @@ import {
   CircleDollarSign,
   Crown,
   Flame,
-  Heart,
   MapPin,
 } from "lucide-react";
 import type { CompanyActiveJobItem } from "@viecngon/types";
+import { SaveJobButton } from "@/components/job/SaveJobButton";
 import { EmptyState } from "@/components/ui/StateViews";
 import { formatRelativeTimeVN, stripHtmlTags } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 interface CompanyDetailJobsTabProps {
   activeJobs: CompanyActiveJobItem[];
-  savedJobIds: Set<string>;
-  onToggleSaveJob: (jobId: string) => void;
 }
 
 export function CompanyDetailJobsTab({
   activeJobs,
-  savedJobIds,
-  onToggleSaveJob,
 }: CompanyDetailJobsTabProps) {
   if (activeJobs.length === 0) {
     return (
@@ -66,7 +62,6 @@ export function CompanyDetailJobsTab({
                   .filter(Boolean)
                   .slice(0, 3)
               : [];
-        const isSaved = savedJobIds.has(job.id);
 
         return (
           <article
@@ -199,17 +194,7 @@ export function CompanyDetailJobsTab({
                 <MapPin size={13} className="text-text-placeholder shrink-0" />
                 <span>{job.location || "Việt Nam"}</span>
               </span>
-              <button
-                type="button"
-                onClick={() => onToggleSaveJob(job.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 font-medium transition-colors",
-                  isSaved ? "text-danger" : "text-text-muted hover:text-danger",
-                )}
-              >
-                <span>{isSaved ? "Đã lưu" : "Lưu việc này"}</span>
-                <Heart size={15} fill={isSaved ? "currentColor" : "none"} />
-              </button>
+              <SaveJobButton jobId={job.id} size="sm" />
             </div>
           </article>
         );

@@ -17,6 +17,8 @@ import { ApplicationsService } from './applications.service';
 import { SendEmailDto } from './dto/send-email.dto';
 import { ScheduleInterviewDto } from './dto/schedule-interview.dto';
 import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
+import { WithdrawApplicationDto } from './dto/withdraw-application.dto';
+import { RespondInterviewDto } from './dto/respond-interview.dto';
 
 @Controller(['applications', 'candidate/applications'])
 export class ApplicationsController {
@@ -35,6 +37,38 @@ export class ApplicationsController {
     return this.applicationService.createApplication(
       createDonXinViecDto,
       user.id,
+    );
+  }
+
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('UNGVIEN')
+  @Patch(':maDon/withdraw')
+  async withdrawApplication(
+    @Param('maDon') maDon: string,
+    @Body() dto: WithdrawApplicationDto,
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+  ) {
+    return this.applicationService.withdrawApplication(
+      user.id,
+      maDon,
+      dto.reason,
+    );
+  }
+
+  @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+  @Roles('UNGVIEN')
+  @Patch(':maDon/interviews/:maLich/respond')
+  async respondToInterview(
+    @Param('maDon') maDon: string,
+    @Param('maLich') maLich: string,
+    @Body() dto: RespondInterviewDto,
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+  ) {
+    return this.applicationService.respondToInterview(
+      user.id,
+      maDon,
+      maLich,
+      dto,
     );
   }
 

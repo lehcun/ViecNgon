@@ -22,11 +22,19 @@ import { MailerService } from '@nestjs-modules/mailer';
 import { GoogleCalendarService } from 'src/calender/google-calendar.service';
 import { ScheduleInterviewDto } from './dto/schedule-interview.dto';
 import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
+import { RespondInterviewDto } from './dto/respond-interview.dto';
 import { AiMatchService } from 'src/ai/ai-match.service';
+import type { CandidateProfilePayload } from 'src/candidate/candidate.mapper';
 import {
-  MIN_PROFILE_COMPLETION_FOR_CV,
-  calculateCandidateProfileCompletion,
-} from 'src/candidate/utils/profile-completion.util';
+  assertCanReapply,
+  buildCvSnapshot,
+  type CandidateCvSource,
+  resolveApplicationCv,
+} from './candidate-application.helper';
+import {
+  respondToInterviewHelper,
+  withdrawApplicationHelper,
+} from './candidate-application-actions.helper';
 import {
   buildDecisionEmailHtml,
   buildInterviewFallbackEmailHtml,
@@ -49,19 +57,20 @@ export class ApplicationsService {
   ) {}
 
   async createApplication(dto: CreateDonXinViecDto, userId: string) {
-    const { maCongViec, chiTiet, coverLetter, maCvFile, fileCvUrl } = dto;
+    const { maCongViec, chiTiet, coverLetter } = dto;
 
     // 1. Kiểm tra hồ sơ Ứng viên từ userId (maTaiKhoan)
     const candidate = await this.prisma.ungVien.findUnique({
       where: { maTaiKhoan: userId },
       include: {
-        danhSachFileCv: true,
-        taiKhoan: { select: { tenNguoiDung: true, sdt: true } },
-        kinhNghiems: { select: { maKinhNghiem: true } },
-        hocVans: { select: { maHocVan: true } },
-        kyNangs: { select: { maKyNang: true } },
-        chungChis: { select: { maChungChi: true } },
-        portfolios: { select: { maPortfolio: true } },
+        danhSachFileCv: { orderBy: { ngayTaiLen: 'desc' } },
+        taiKhoan: { select: { email: true, tenNguoiDung: true, sdt: true } },
+        kinhNghiems: { orderBy: { ngayBatDau: 'desc' } },
+        hocVans: { orderBy: { ngayBatDau: 'desc' } },
+        kyNangs: { include: { kyNang: true } },
+        chungChis: { orderBy: { ngayCap: 'desc' } },
+        ngoaiNgus: true,
+        portfolios: true,
       },
     });
 
@@ -100,52 +109,17 @@ export class ApplicationsService {
       );
     }
 
-    // 3. Kiểm tra xem Ứng viên này đã từng nộp đơn cho công việc này chưa
-    const existingApplication = await this.prisma.donXinViec.findFirst({
-      where: {
-        maCongViec,
-        maUngVien: candidate.maUngVien,
-      },
-    });
+    // 3. Kiểm tra lịch sử ứng tuyển (chặn trùng khi đang mở, cho nộp lại sau 30 ngày nếu bị loại/đã rút)
+    await assertCanReapply(this.prisma, candidate.maUngVien, maCongViec);
 
-    if (existingApplication) {
-      throw new BadRequestException('Bạn đã nộp hồ sơ cho công việc này rồi.');
-    }
-
-    // 4. Kiểm tra điều kiện >= 70% nếu dùng CV hệ thống & xác định URL file CV
-    const trimmedFileCvUrl = fileCvUrl?.trim();
-    const matchesSavedCvUrl = Boolean(
-      trimmedFileCvUrl &&
-      (trimmedFileCvUrl === candidate.cvUrl ||
-        candidate.danhSachFileCv?.some((f) => f.fileUrl === trimmedFileCvUrl)),
+    // 4. Xác định CV hợp lệ (miễn >=70% khi nộp bằng file PDF UPLOAD hoặc link ngoài) & chụp snapshot
+    const { finalCvUrl, maFileCv } = resolveApplicationCv(
+      candidate as unknown as CandidateCvSource,
+      dto,
     );
-    const isUsingSystemCv =
-      Boolean(maCvFile) || !trimmedFileCvUrl || matchesSavedCvUrl;
-
-    if (isUsingSystemCv) {
-      const completion = calculateCandidateProfileCompletion(candidate);
-      if (completion < MIN_PROFILE_COMPLETION_FOR_CV) {
-        throw new BadRequestException(
-          `Hồ sơ của bạn hiện đạt ${completion}%. Cần hoàn thiện tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% để ứng tuyển bằng CV hệ thống, hoặc vui lòng nhập liên kết CV ngoài.`,
-        );
-      }
-    }
-
-    let finalCvUrl = trimmedFileCvUrl;
-    if (!finalCvUrl && maCvFile) {
-      const selectedFile = candidate.danhSachFileCv?.find(
-        (f) => f.maFileCv === maCvFile,
-      );
-      if (selectedFile) {
-        finalCvUrl = selectedFile.fileUrl;
-      }
-    }
-    if (!finalCvUrl) {
-      finalCvUrl = candidate.cvUrl || undefined;
-    }
-    if (!finalCvUrl) {
-      throw new BadRequestException('Vui lòng cung cấp CV để ứng tuyển.');
-    }
+    const cvSnapshotJson = buildCvSnapshot(
+      candidate as unknown as CandidateProfilePayload,
+    );
 
     // 5. Tiến hành lưu Đơn xin việc & tạo thông báo cho HR phụ trách trong Transaction
     const candidateDisplayName =
@@ -157,6 +131,8 @@ export class ApplicationsService {
           maUngVien: candidate.maUngVien,
           chiTiet: coverLetter || chiTiet || null,
           fileCvUrl: finalCvUrl,
+          maFileCv,
+          cvSnapshotJson,
           ngayNop: new Date(),
           trangThai: 'Chờ xử lý',
         },
@@ -711,5 +687,18 @@ export class ApplicationsService {
       calendarSynced: googleEvent.calendarSynced,
       ...(googleEvent.warning ? { warning: googleEvent.warning } : {}),
     };
+  }
+
+  async withdrawApplication(userId: string, maDon: string, reason?: string) {
+    return withdrawApplicationHelper(this.prisma, userId, maDon, reason);
+  }
+
+  async respondToInterview(
+    userId: string,
+    maDon: string,
+    maLich: string,
+    dto: RespondInterviewDto,
+  ) {
+    return respondToInterviewHelper(this.prisma, userId, maDon, maLich, dto);
   }
 }

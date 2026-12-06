@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { JobDetailResponse, ApplyJobPayload } from "@viecngon/types";
 import toast from "react-hot-toast";
+import { candidateKeys } from "@/queries/queryKeys";
 
 // 1. Fetch Job Detail
 const fetchJobDetail = async (slugOrId: string): Promise<JobDetailResponse> => {
@@ -109,7 +110,9 @@ export const useApplyJob = (jobSlugOrId?: string) => {
         void queryClient.invalidateQueries({ queryKey: ["jobDetail", jobSlugOrId] });
       }
       void queryClient.invalidateQueries({ queryKey: ["jobDetail"] });
-      void queryClient.invalidateQueries({ queryKey: ["myApplications"] });
+      void queryClient.invalidateQueries({
+        queryKey: candidateKeys.appliedJobs(),
+      });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Lỗi khi nộp đơn ứng tuyển");

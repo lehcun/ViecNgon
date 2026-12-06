@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -19,6 +20,7 @@ import {
   applyParsedCvToCandidate,
   createCandidateCvFile,
   deleteCandidateCvFile,
+  MAX_CANDIDATE_CV_FILES,
 } from './candidate-cv-sync.helper';
 import {
   createCandidateCertificate,
@@ -105,6 +107,21 @@ export class CandidateService {
     const cleanAboutMe =
       data.aboutMe !== undefined ? sanitizeRichText(data.aboutMe) : undefined;
 
+    if (data.trangThaiPortfolio === 'ON') {
+      const { completion } =
+        await this.getCandidateWithCompletionRelations(userId);
+      if (completion < MIN_PROFILE_COMPLETION_FOR_CV) {
+        throw new BadRequestException(
+          'Hồ sơ cần đạt tối thiểu 70% để bật cho phép Nhà tuyển dụng tìm CV.',
+        );
+      }
+    }
+
+    const personalLinkValue =
+      data.personalLink !== undefined
+        ? (truncateText(data.personalLink, 255) ?? null)
+        : undefined;
+
     return this.prisma.$transaction(async (tx) => {
       if (data.userName || data.phoneNumber) {
         await tx.taiKhoan.update({
@@ -123,6 +140,9 @@ export class CandidateService {
           avatarUrl: data.avatarUrl,
           chuyenMon: data.profession,
           cvUrl: data.cvUrl,
+          ...(personalLinkValue !== undefined
+            ? { personalLink: personalLinkValue }
+            : {}),
           diaChi: data.address,
           gioiThieuBanThan: cleanAboutMe,
           loaiCvMacDinh: data.defaultCvType,
@@ -273,20 +293,40 @@ export class CandidateService {
         `Hồ sơ của bạn hiện đạt ${completion}%. Cần hoàn thiện tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% hồ sơ để tạo và lưu CV.`,
       );
     }
-    return this.saveUploadedCvFile(ungVien.maUngVien, file, 'ONLINE');
+    return this.saveUploadedCvFile(
+      ungVien.maUngVien,
+      file,
+      'ONLINE',
+      'GENERATED',
+    );
   }
 
   async uploadDirectCvFile(maTaiKhoan: string, file: MockMulterFile) {
     if (!file) throw new BadRequestException('Không tìm thấy file CV.');
     const candidate = await this.getCandidateByUserId(maTaiKhoan);
-    return this.saveUploadedCvFile(candidate.maUngVien, file, 'PDF');
+    return this.saveUploadedCvFile(
+      candidate.maUngVien,
+      file,
+      'PDF',
+      'UPLOAD',
+    );
   }
 
   private async saveUploadedCvFile(
     maUngVien: string,
     file: MockMulterFile,
     cvType: 'ONLINE' | 'PDF',
+    sourceType: 'UPLOAD' | 'GENERATED' = 'UPLOAD',
   ) {
+    const existingCount = await this.prisma.fileCv.count({
+      where: { maUngVien },
+    });
+    if (existingCount >= MAX_CANDIDATE_CV_FILES) {
+      throw new BadRequestException(
+        'Thư viện CV đã đủ 5 bản. Vui lòng xóa bớt CV cũ trước khi tải lên.',
+      );
+    }
+
     try {
       const uploadedUrl = await this.cloudinaryService.uploadCvPdf(file);
       const safeFileUrl = truncateText(uploadedUrl, 255) || uploadedUrl;
@@ -296,7 +336,12 @@ export class CandidateService {
 
       return await this.prisma.$transaction(async (tx) => {
         const newFileCv = await tx.fileCv.create({
-          data: { tenFile: safeFileName, fileUrl: safeFileUrl, maUngVien },
+          data: {
+            tenFile: safeFileName,
+            fileUrl: safeFileUrl,
+            loaiFile: sourceType,
+            maUngVien,
+          },
         });
         await tx.ungVien.update({
           where: { maUngVien },
@@ -312,10 +357,14 @@ export class CandidateService {
           fileName: newFileCv.tenFile,
           fileUrl: newFileCv.fileUrl,
           uploadedAt: newFileCv.ngayTaiLen,
+          source: sourceType,
           defaultCvType: cvType,
         };
       });
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       console.error('Lỗi khi lưu CV vào hệ thống:', error);
       throw new InternalServerErrorException(
         'Không thể lưu CV vào hệ thống. Vui lòng thử lại.',

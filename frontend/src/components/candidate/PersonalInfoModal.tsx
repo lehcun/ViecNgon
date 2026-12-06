@@ -38,15 +38,26 @@ const getInitialFormData = (
     ? new Date(data.dateOfBirth).toISOString().split("T")[0]
     : "";
 
+  const fallbackLegacyLink =
+    !data?.personalLink &&
+    data?.cvUrl &&
+    !data.cvUrl.toLowerCase().includes(".pdf")
+      ? data.cvUrl
+      : "";
+
   return {
     userName: data?.candidateName || data?.account?.userName || "",
     profession: data?.profession || "",
+    yearsOfExperience:
+      data?.yearsOfExperience !== null && data?.yearsOfExperience !== undefined
+        ? String(data.yearsOfExperience)
+        : "",
     phoneNumber: data?.account?.phoneNumber || "",
     dateOfBirth: formattedDate,
     gender: data?.gender || "Nam",
     street: addressParts[0] || "",
     city: addressParts[1] || "Đà Nẵng",
-    cvUrl: data?.cvUrl || "",
+    personalLink: data?.personalLink || fallbackLegacyLink,
     avatarUrl: data?.avatarUrl || "",
   };
 };
@@ -77,10 +88,11 @@ export default function PersonalInfoModal({
     fieldOrder: [
       "userName",
       "profession",
+      "yearsOfExperience",
       "phoneNumber",
       "dateOfBirth",
       "city",
-      "cvUrl",
+      "personalLink",
       "avatarUrl",
     ],
     validators: {
@@ -88,6 +100,14 @@ export default function PersonalInfoModal({
         validateRequiredText(val, "họ và tên", { minLength: 2, maxLength: 100 }),
       profession: (val) =>
         validateRequiredText(val, "chức danh", { maxLength: 100 }),
+      yearsOfExperience: (val) => {
+        if (val === "") return "";
+        const num = Number(val);
+        if (Number.isNaN(num) || num < 0 || num > 50) {
+          return "Số năm kinh nghiệm phải từ 0 đến 50.";
+        }
+        return "";
+      },
       phoneNumber: (val) => validatePhoneVN(val, true),
       dateOfBirth: (val) => {
         if (!val) return "Vui lòng chọn ngày sinh.";
@@ -97,7 +117,7 @@ export default function PersonalInfoModal({
         return "";
       },
       city: (val) => (val ? "" : "Vui lòng chọn tỉnh/thành phố."),
-      cvUrl: (val) =>
+      personalLink: (val) =>
         validateUrl(val, {
           required: false,
           label: "liên kết cá nhân",
@@ -137,11 +157,14 @@ export default function PersonalInfoModal({
       {
         userName: formData.userName.trim(),
         profession: formData.profession.trim(),
+        ...(formData.yearsOfExperience !== ""
+          ? { yearsOfExperience: Number(formData.yearsOfExperience) }
+          : {}),
         phoneNumber: formData.phoneNumber.trim(),
         dateOfBirth: formData.dateOfBirth,
         gender: formData.gender,
         address: fullAddress,
-        cvUrl: formData.cvUrl.trim(),
+        personalLink: formData.personalLink.trim(),
         avatarUrl: formData.avatarUrl.trim(),
       },
       {

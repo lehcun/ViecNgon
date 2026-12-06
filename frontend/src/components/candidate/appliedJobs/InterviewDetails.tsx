@@ -4,6 +4,8 @@ import React from "react";
 import toast from "react-hot-toast";
 import {
   Calendar,
+  CalendarPlus,
+  Download,
   Hourglass,
   Clock,
   MonitorPlay,
@@ -15,14 +17,20 @@ import {
   Mail,
 } from "lucide-react";
 import type { InterviewScheduleItem } from "@viecngon/types";
+import { buildGoogleCalendarUrl, downloadIcsFile } from "@/lib/calendar";
 import { formatDateVN } from "@/lib/formatters";
+import { InterviewResponseActions } from "./InterviewResponseActions";
 
 interface InterviewDetailsProps {
+  applicationId?: string;
+  jobTitle?: string;
   companyName?: string;
   interviews?: InterviewScheduleItem[];
 }
 
 export default function InterviewDetails({
+  applicationId,
+  jobTitle,
   companyName,
   interviews = [],
 }: InterviewDetailsProps) {
@@ -52,6 +60,19 @@ export default function InterviewDetails({
       toast.error("Không thể sao chép liên kết.");
     }
   };
+
+  const calendarPayload =
+    hasValidDate && scheduledDate
+      ? {
+          title: `Phỏng vấn ${jobTitle || "IT"} - ${companyName || "ViecNgon"}`,
+          start: scheduledDate,
+          durationMinutes: 60,
+          details: latestInterview?.note || meetingLink || undefined,
+          location: isOffline
+            ? latestInterview?.location || undefined
+            : meetingLink || undefined,
+        }
+      : null;
 
   return (
     <div className="mt-5 max-w-2xl mx-auto bg-surface-card rounded-xl border border-primary/25 shadow-xs relative overflow-hidden">
@@ -188,17 +209,47 @@ export default function InterviewDetails({
           </div>
         </div>
 
-        {meetingLink && (
+        {(meetingLink || calendarPayload) && (
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <a
-              href={meetingLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors"
-            >
-              <MonitorPlay size={15} /> Tham gia Google Meet
-            </a>
+            {meetingLink && (
+              <a
+                href={meetingLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors"
+              >
+                <MonitorPlay size={15} /> Tham gia Google Meet
+              </a>
+            )}
+            {calendarPayload && (
+              <>
+                <a
+                  href={buildGoogleCalendarUrl(calendarPayload)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-border-default bg-surface-card hover:border-primary hover:text-primary text-xs font-semibold text-text-secondary transition-colors"
+                >
+                  <CalendarPlus size={14} />
+                  <span>Thêm vào Google Calendar</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => downloadIcsFile(calendarPayload)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-border-default bg-surface-card hover:border-primary hover:text-primary text-xs font-semibold text-text-secondary transition-colors cursor-pointer"
+                >
+                  <Download size={14} />
+                  <span>Tải file .ics</span>
+                </button>
+              </>
+            )}
           </div>
+        )}
+
+        {applicationId && latestInterview && (
+          <InterviewResponseActions
+            applicationId={applicationId}
+            interview={latestInterview}
+          />
         )}
       </div>
     </div>

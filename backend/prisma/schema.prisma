@@ -78,6 +78,7 @@ model UngVien {
   avatarUrl          String?   @db.VarChar(255)
   chuyenMon          String?   @db.NVarChar(150)
   cvUrl              String?   @db.VarChar(255)
+  personalLink       String?   @db.VarChar(255)
   diaChi             String?   @db.NVarChar(255)
   trangThaiPortfolio String?   @db.VarChar(10)
 
@@ -115,6 +116,7 @@ model FileCv {
   maFileCv   String   @id @default(uuid()) @db.VarChar(50)
   tenFile    String   @db.NVarChar(255)
   fileUrl    String   @db.VarChar(255)
+  loaiFile   String   @default("UPLOAD") @db.VarChar(20) // 'UPLOAD' | 'GENERATED'
   ngayTaiLen DateTime @default(now())
 
   maUngVien String  @db.VarChar(50)
@@ -358,6 +360,8 @@ model DonXinViec {
   maFileCv       String?   @db.VarChar(50)
   fileCv         FileCv?   @relation(fields: [maFileCv], references: [maFileCv], onDelete: NoAction, onUpdate: NoAction)
   cvSnapshotJson String?   @db.NVarChar(Max)
+  lyDoRut        String?   @db.NVarChar(500)
+  ngayRut        DateTime?
   aiMatchScore   Int?
   aiAnalysisJson String?   @db.NVarChar(Max)
   aiAnalyzedAt   DateTime?
@@ -391,7 +395,10 @@ model LichPhongVan {
   diaDiem       String?   @db.NVarChar(255)
   ghiChu        String?   @db.NVarChar(500)
   linkMeeting   String?   @db.NVarChar(500)
-  trangThaiLich String    @db.NVarChar(500)
+  trangThaiLich  String    @db.NVarChar(500)
+  phanHoiUngVien String?   @db.NVarChar(500)
+  thoiGianDeXuat String?   @db.NVarChar(255)
+  ngayPhanHoi    DateTime?
 
   // Khóa ngoại (Đã sửa logic: Lịch phỏng vấn gắn với Đơn xin việc)
   maDon      String     @db.VarChar(50)

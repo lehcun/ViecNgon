@@ -24,6 +24,7 @@ const CLOSED_INTERVIEW_STATUSES = new Set([
   'CANCELLED',
   'HOAN_THANH',
   'DA_HOAN_THANH',
+  'TU_CHOI',
 ]);
 
 function getVnTodayBounds(now: Date) {

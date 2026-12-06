@@ -34,21 +34,6 @@ export default function CompanyDetailModel() {
 
   const [activeTab, setActiveTab] = useState<CompanyDetailTab>("about");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
-  const [savedJobIds, setSavedJobIds] = useState<Set<string>>(() => new Set());
-
-  const handleToggleSaveJob = (jobId: string) => {
-    setSavedJobIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(jobId)) {
-        next.delete(jobId);
-        toast("Đã bỏ lưu việc làm");
-      } else {
-        next.add(jobId);
-        toast.success("Đã lưu việc làm!");
-      }
-      return next;
-    });
-  };
 
   const { user, isAuthenticated } = useAuthStore();
   const isCandidate = isAuthenticated && user?.role === "UNGVIEN";
@@ -289,11 +274,7 @@ export default function CompanyDetailModel() {
             />
           )}
           {activeTab === "jobs" && (
-            <CompanyDetailJobsTab
-              activeJobs={company.activeJobs}
-              savedJobIds={savedJobIds}
-              onToggleSaveJob={handleToggleSaveJob}
-            />
+            <CompanyDetailJobsTab activeJobs={company.activeJobs} />
           )}
           {activeTab === "reviews" && (
             <CompanyReviewsSection companyId={company.id} companyName={company.name} />

@@ -32,7 +32,8 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 
 @Controller('candidate')
-@UseGuards(jwtAuthGuard.JwtAuthGuard)
+@UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
+@Roles('UNGVIEN')
 export class CandidateController {
   constructor(private readonly candidateService: CandidateService) {}
 
@@ -53,8 +54,6 @@ export class CandidateController {
   }
 
   @Post('profile/upload-avatar')
-  @UseGuards(RolesGuard)
-  @Roles('UNGVIEN')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024 },
@@ -207,8 +206,6 @@ export class CandidateController {
   // TIỆN ÍCH KHÁC (UPLOAD GENERATED CV & APPLIED JOBS)
   // ==========================================
   @Post('cv/upload-generated')
-  @UseGuards(RolesGuard)
-  @Roles('UNGVIEN')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024 },
@@ -231,8 +228,6 @@ export class CandidateController {
   }
 
   @Post('cv/upload-file')
-  @UseGuards(RolesGuard)
-  @Roles('UNGVIEN')
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 5 * 1024 * 1024 },

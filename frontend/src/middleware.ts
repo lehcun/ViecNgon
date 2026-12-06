@@ -120,6 +120,18 @@ const routeAccessRules = [
   { prefix: "/dashboard", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
   { prefix: "/my-jobs", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
   { prefix: "/cv-profile", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
+  { prefix: "/cv/", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
+  { prefix: "/cv-template", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
+  {
+    regex: /^\/notifications(\/|$)/,
+    allowedRoles: ["UNGVIEN"],
+    loginUrl: "/login",
+  },
+  {
+    regex: /^\/settings(\/|$)/,
+    allowedRoles: ["UNGVIEN"],
+    loginUrl: "/login",
+  },
   {
     prefix: "/job_applications",
     allowedRoles: ["UNGVIEN"],

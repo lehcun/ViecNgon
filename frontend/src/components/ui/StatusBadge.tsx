@@ -44,6 +44,9 @@ const APPLICATION_STATUS_MAP: Record<string, StatusMeta> = {
   TU_CHOI: { label: "Chưa phù hợp", tone: "danger" },
   KHONG_PHU_HOP: { label: "Chưa phù hợp", tone: "danger" },
   BI_LOAI: { label: "Chưa phù hợp", tone: "danger" },
+  DA_RUT: { label: "Đã rút đơn", tone: "neutral" },
+  "ĐÃ RÚT": { label: "Đã rút đơn", tone: "neutral" },
+  "ĐÃ RÚT ĐƠN": { label: "Đã rút đơn", tone: "neutral" },
 };
 
 const JOB_STATUS_MAP: Record<string, StatusMeta> = {

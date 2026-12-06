@@ -47,6 +47,7 @@ const PIPELINE_TABS: Array<{ key: PipelineTabKey; label: string }> = [
   { key: "PHONG_VAN", label: "Phỏng vấn" },
   { key: "DUOC_NHAN", label: "Trúng tuyển" },
   { key: "BI_LOAI", label: "Từ chối" },
+  { key: "DA_RUT", label: "Đã rút" },
 ];
 
 export function ApplicationsFilterBar({

@@ -207,14 +207,12 @@ export default function CandidateCVCard() {
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => toast("Bạn có thể thay đổi CV chính tại mục Hồ sơ ViecNgon.")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-danger-text hover:bg-danger-soft transition-colors ml-auto"
+          <Link
+            href="/cv/personalCV"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-primary-light transition-colors ml-auto"
           >
-            <Trash2 size={15} />
-            Gỡ CV
-          </button>
+            Quản lý thư viện CV
+          </Link>
         </div>
       </div>
     </div>

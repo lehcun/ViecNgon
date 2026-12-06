@@ -7,12 +7,13 @@ import { FieldError, getFieldA11yProps } from "@/components/ui/FormField";
 export interface PersonalInfoFormValues {
   userName: string;
   profession: string;
+  yearsOfExperience: string;
   phoneNumber: string;
   dateOfBirth: string;
   gender: string;
   street: string;
   city: string;
-  cvUrl: string;
+  personalLink: string;
   avatarUrl: string;
 }
 
@@ -84,6 +85,34 @@ export default function PersonalInfoFormFields({
           />
         </div>
         <FieldError id="profession-error" message={errors.profession} />
+      </div>
+
+      <div>
+        <div className={boxClass(Boolean(errors.yearsOfExperience))}>
+          <label
+            htmlFor="yearsOfExperience"
+            className="block text-[11px] text-slate-500 font-medium mb-0.5"
+          >
+            Số năm kinh nghiệm IT
+          </label>
+          <input
+            id="yearsOfExperience"
+            type="number"
+            min={0}
+            max={50}
+            name="yearsOfExperience"
+            value={formData.yearsOfExperience}
+            onChange={onChange}
+            onBlur={() => onBlur("yearsOfExperience")}
+            placeholder="VD: 2"
+            className="w-full text-sm font-semibold text-slate-800 outline-none bg-transparent"
+            {...getFieldA11yProps("yearsOfExperience", errors.yearsOfExperience)}
+          />
+        </div>
+        <FieldError
+          id="yearsOfExperience-error"
+          message={errors.yearsOfExperience}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -226,26 +255,26 @@ export default function PersonalInfoFormFields({
       </div>
 
       <div>
-        <div className={boxClass(Boolean(errors.cvUrl))}>
+        <div className={boxClass(Boolean(errors.personalLink))}>
           <label
-            htmlFor="cvUrl"
+            htmlFor="personalLink"
             className="block text-[11px] text-slate-500 font-medium mb-0.5"
           >
-            Link cá nhân (Linkedin, portfolio,...)
+            Link cá nhân (LinkedIn, GitHub, Portfolio...)
           </label>
           <input
-            id="cvUrl"
+            id="personalLink"
             type="url"
-            name="cvUrl"
-            value={formData.cvUrl}
+            name="personalLink"
+            value={formData.personalLink}
             onChange={onChange}
-            onBlur={() => onBlur("cvUrl")}
+            onBlur={() => onBlur("personalLink")}
             placeholder="https://linkedin.com/in/..."
             className="w-full text-sm font-semibold text-slate-800 outline-none bg-transparent"
-            {...getFieldA11yProps("cvUrl", errors.cvUrl)}
+            {...getFieldA11yProps("personalLink", errors.personalLink)}
           />
         </div>
-        <FieldError id="cvUrl-error" message={errors.cvUrl} />
+        <FieldError id="personalLink-error" message={errors.personalLink} />
       </div>
     </div>
   );

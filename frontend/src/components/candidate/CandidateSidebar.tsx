@@ -10,8 +10,8 @@ import {
   Settings,
   LayoutDashboard,
   FileBadge2,
-  ToggleRight,
 } from "lucide-react";
+import { OpenToWorkToggle } from "@/components/candidate/OpenToWorkToggle";
 import { useAuthStore } from "@/store/authStore";
 import { useNotifications } from "@/hooks/useNotifications";
 
@@ -32,7 +32,7 @@ export default function CandidateSidebar() {
   const navItems = [
     { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard },
     { href: "/cv-profile", label: "Hồ sơ ViecNgon", icon: User },
-    { href: "/cv/personalCV", label: "Hồ sơ đính kèm", icon: FileText },
+    { href: "/cv/personalCV", label: "Thư viện CV", icon: FileText },
     { href: "/cv-template", label: "Mẫu CV IT", icon: FileBadge2 },
     { href: "/my-jobs/applied", label: "Việc làm của tôi", icon: Briefcase },
   ];
@@ -45,18 +45,7 @@ export default function CandidateSidebar() {
           {user?.name || "Ứng viên"}
         </h2>
 
-        <div className="flex items-center justify-between bg-surface-subtle p-3 rounded-lg border border-border-subtle">
-          <span className="text-xs font-medium text-text-secondary">
-            Cho phép NTD tìm CV
-          </span>
-          <Link
-            href="/settings"
-            className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-          >
-            <span>Đang bật</span>
-            <ToggleRight size={22} className="text-primary" />
-          </Link>
-        </div>
+        <OpenToWorkToggle variant="compact" />
       </div>
 
       <div className="bg-surface-card rounded-xl border border-border-default p-2.5 shadow-xs">

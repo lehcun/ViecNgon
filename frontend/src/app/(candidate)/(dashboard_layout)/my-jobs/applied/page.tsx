@@ -4,9 +4,15 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Briefcase } from "lucide-react";
 import { useAppliedJobs } from "@/hooks/candidate/useAppliedJobs";
-import AppliedJobsTabs from "@/components/candidate/appliedJobs/AppliedJobsTabs";
+import { useFollowedCompanies } from "@/hooks/candidate/useFollowedCompanies";
+import { useSavedJobs } from "@/hooks/candidate/useSavedJobs";
+import AppliedJobsTabs, {
+  type CandidateJobsTabKey,
+} from "@/components/candidate/appliedJobs/AppliedJobsTabs";
 import AppliedJobsFilter from "@/components/candidate/appliedJobs/AppliedJobsFilter";
 import AppliedJobCard from "@/components/candidate/appliedJobs/AppliedJobCard";
+import FollowedCompaniesTab from "@/components/candidate/appliedJobs/FollowedCompaniesTab";
+import SavedJobsTab from "@/components/candidate/appliedJobs/SavedJobsTab";
 import {
   EmptyState,
   ErrorState,
@@ -28,10 +34,20 @@ function AppliedJobsContent() {
   const searchParams = useSearchParams();
   const queryApplicationId = searchParams.get("applicationId");
   const notifText = searchParams.get("notifText");
+  const tabParam = searchParams.get("tab")?.toLowerCase();
+  const urlTab: CandidateJobsTabKey =
+    tabParam === "saved"
+      ? "SAVED"
+      : tabParam === "followed"
+        ? "FOLLOWED"
+        : "APPLIED";
 
-  const [activeTab, setActiveTab] = useState<"APPLIED" | "SAVED" | "VIEWED">(
-    "APPLIED",
-  );
+  const [prevUrlTab, setPrevUrlTab] = useState<CandidateJobsTabKey>(urlTab);
+  const [activeTab, setActiveTab] = useState<CandidateJobsTabKey>(urlTab);
+  if (urlTab !== prevUrlTab) {
+    setPrevUrlTab(urlTab);
+    setActiveTab(urlTab);
+  }
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [manualExpand, setManualExpand] = useState<{
     forTarget: string | null;
@@ -42,6 +58,8 @@ function AppliedJobsContent() {
   >(null);
 
   const { appliedJobs, isLoading, isError, error, refetch } = useAppliedJobs();
+  const { data: savedJobs = [] } = useSavedJobs();
+  const { data: followedCompanies = [] } = useFollowedCompanies();
 
   const sortedJobs = useMemo(() => {
     const list = [...appliedJobs];
@@ -130,25 +148,21 @@ function AppliedJobsContent() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           appliedCount={appliedJobs.length}
+          savedCount={savedJobs.length}
+          followedCount={followedCompanies.length}
         />
       </header>
 
       <div className="p-6 pt-5">
-        <AppliedJobsFilter sortOrder={sortOrder} onSortChange={setSortOrder} />
+        {activeTab === "APPLIED" && (
+          <AppliedJobsFilter sortOrder={sortOrder} onSortChange={setSortOrder} />
+        )}
 
-        <div className="flex flex-col gap-4 mt-5">
-          {activeTab !== "APPLIED" ? (
-            <EmptyState
-              icon={<Briefcase size={24} />}
-              title={
-                activeTab === "SAVED"
-                  ? "Chưa có việc làm đã lưu"
-                  : "Chưa có việc làm đã xem gần đây"
-              }
-              description="Khám phá thêm hàng loạt cơ hội việc làm IT hấp dẫn trên ViecNgon."
-              actionLabel="Tìm việc làm ngay"
-              actionHref="/jobs"
-            />
+        <div className={activeTab === "APPLIED" ? "flex flex-col gap-4 mt-5" : ""}>
+          {activeTab === "SAVED" ? (
+            <SavedJobsTab />
+          ) : activeTab === "FOLLOWED" ? (
+            <FollowedCompaniesTab />
           ) : sortedJobs.length === 0 ? (
             <EmptyState
               icon={<Briefcase size={24} />}

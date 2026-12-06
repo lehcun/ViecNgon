@@ -81,7 +81,7 @@ export default function ProfileDropdown({
             href="/cv/personalCV"
             className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light/50 rounded-lg transition-colors"
           >
-            <FileText size={18} className="text-slate-400" /> Hồ sơ đính kèm
+            <FileText size={18} className="text-slate-400" /> Thư viện CV
           </Link>
           <Link
             href="/cv-profile"

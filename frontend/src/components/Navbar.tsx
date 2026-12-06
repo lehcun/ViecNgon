@@ -65,6 +65,8 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
     pathname === "/" &&
     isScrolled &&
     !isPendingEmployer;
+  const needsSolidDarkTop =
+    variant === "public" && pathname.startsWith("/jobs/");
 
   const navBackground =
     variant === "dark"
@@ -73,7 +75,9 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
         ? "bg-transparent border-b border-transparent"
         : isLightHeader
           ? "bg-surface-card/95 backdrop-blur-md shadow-xs border-b border-border-default"
-          : "bg-transparent border-b border-transparent";
+          : needsSolidDarkTop
+            ? "bg-primary-dark border-b border-white/10 shadow-xs"
+            : "bg-transparent border-b border-transparent";
 
   // Trang /portfolio sử dụng PortfolioFloatingHeader riêng đồng bộ tông tối
   if (variant === "public" && pathname === "/portfolio") {

@@ -24,6 +24,10 @@ describe('AdminJobsService', () => {
     };
     thongBao: {
       create: jest.Mock;
+      createMany: jest.Mock;
+    };
+    theoDoiCongTy: {
+      findMany: jest.Mock;
     };
     $transaction: jest.Mock;
   };
@@ -77,6 +81,10 @@ describe('AdminJobsService', () => {
       },
       thongBao: {
         create: jest.fn(),
+        createMany: jest.fn(),
+      },
+      theoDoiCongTy: {
+        findMany: jest.fn().mockResolvedValue([]),
       },
       $transaction: jest.fn((cb: (tx: typeof prismaMock) => unknown) =>
         Promise.resolve(cb(prismaMock)),
@@ -280,5 +288,41 @@ describe('AdminJobsService', () => {
 
     const res = await service.softDelete('job-clean');
     expect(res.deletedId).toBe('job-clean');
+  });
+
+  it('gửi thông báo tới ứng viên đang theo dõi công ty khi Admin duyệt tin mới', async () => {
+    prismaMock.congViec.findFirst.mockResolvedValue({
+      maCongViec: 'job-new',
+      tenCongViec: 'Senior React Developer',
+      slug: 'senior-react-developer',
+      trangThai: 'CHO_DUYET',
+      ngayHetHan: new Date('2027-04-01T08:00:00.000Z'),
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-acc-1',
+        maCongTy: 'cty-1',
+        congTy: { tenCongTy: 'TechCorp Vietnam' },
+        taiKhoan: { trangThai: 'HOATDONG', deletedAt: null },
+      },
+    });
+    prismaMock.congViec.update.mockResolvedValue({
+      ...sampleJobRow,
+      trangThai: 'DA_DUYET',
+    });
+    prismaMock.theoDoiCongTy.findMany.mockResolvedValue([
+      { ungVien: { maTaiKhoan: 'uv-tk-1' } },
+      { ungVien: { maTaiKhoan: 'uv-tk-2' } },
+    ]);
+
+    await service.moderate('job-new', { action: 'APPROVE' });
+
+    expect(prismaMock.thongBao.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({
+          maTaiKhoan: 'uv-tk-1',
+          duongDan: '/jobs/senior-react-developer',
+        }),
+        expect.objectContaining({ maTaiKhoan: 'uv-tk-2' }),
+      ]),
+    });
   });
 });

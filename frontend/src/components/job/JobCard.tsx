@@ -14,6 +14,7 @@ import {
 import { JobDetailResponse, JobPromotionBadge } from "@viecngon/types";
 import { formatRelativeTimeVN } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
+import { SaveJobButton } from "@/components/job/SaveJobButton";
 import { cn } from "@/lib/utils";
 
 interface JobCardProps {
@@ -197,10 +198,13 @@ export default function JobCard({
           </p>
         </div>
 
-        {/* Mức lương */}
-        <div className="mt-3 flex items-center gap-1.5 text-sm font-bold text-success-text tabular-nums">
-          <CircleDollarSign size={16} className="text-success shrink-0" />
-          <span>{job.salaryDisplay || "Thỏa thuận"}</span>
+        {/* Mức lương + Lưu việc */}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-sm font-bold text-success-text tabular-nums min-w-0">
+            <CircleDollarSign size={16} className="text-success shrink-0" />
+            <span className="truncate">{job.salaryDisplay || "Thỏa thuận"}</span>
+          </div>
+          <SaveJobButton jobId={job.id} size="sm" className="shrink-0" />
         </div>
 
         {/* Đường ngăn nét đứt + Metadata (Cấp bậc, Hình thức, Thành phố) */}

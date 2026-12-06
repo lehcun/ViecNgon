@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,7 +12,6 @@ import {
   Eye,
   Send,
   CheckCircle,
-  Heart,
   Share2,
   Sparkles,
   ChevronRight,
@@ -20,6 +19,7 @@ import {
 import { JobDetailResponse } from "@viecngon/types";
 import { formatDateVN } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
+import { SaveJobButton } from "@/components/job/SaveJobButton";
 import { DetailPaneSkeleton, ErrorState } from "@/components/ui/StateViews";
 import { useAuthStore } from "@/store/authStore";
 import { useRelatedJobs } from "@/hooks/job/useJobDetail";
@@ -37,7 +37,6 @@ export default function JobDetailMain({
 }: JobDetailMainProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuthStore();
-  const [isSaved, setIsSaved] = useState(false);
 
   const { relatedJobs, isLoading: isRelatedLoading } = useRelatedJobs(
     job?.slug || job?.id || "",
@@ -168,17 +167,7 @@ export default function JobDetailMain({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setIsSaved(!isSaved)}
-              className={`p-3.5 border rounded-xl transition-all cursor-pointer ${isSaved
-                ? "border-rose-400 bg-rose-50 text-rose-500"
-                : "border-slate-200 text-slate-400 hover:border-rose-300 hover:text-rose-400 bg-white"
-                }`}
-              title={isSaved ? "Bỏ lưu việc" : "Lưu việc làm"}
-            >
-              <Heart size={20} fill={isSaved ? "currentColor" : "none"} />
-            </button>
+            <SaveJobButton jobId={job.id} size="md" />
 
             <button
               type="button"

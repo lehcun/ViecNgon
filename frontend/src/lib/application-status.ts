@@ -3,7 +3,8 @@ export type CanonicalApplicationStatus =
   | "DANG_XEM_XET"
   | "PHONG_VAN"
   | "DUOC_NHAN"
-  | "BI_LOAI";
+  | "BI_LOAI"
+  | "DA_RUT";
 
 const STATUS_ALIASES: Record<string, CanonicalApplicationStatus> = {
   CHO_DUYET: "CHO_DUYET",
@@ -26,11 +27,15 @@ const STATUS_ALIASES: Record<string, CanonicalApplicationStatus> = {
   KHONG_PHU_HOP: "BI_LOAI",
   "TỪ CHỐI": "BI_LOAI",
   "KHÔNG PHÙ HỢP": "BI_LOAI",
+  DA_RUT: "DA_RUT",
+  "ĐÃ RÚT": "DA_RUT",
+  "ĐÃ RÚT ĐƠN": "DA_RUT",
 };
 
 const TERMINAL_STATUSES = new Set<CanonicalApplicationStatus>([
   "DUOC_NHAN",
   "BI_LOAI",
+  "DA_RUT",
 ]);
 
 const ALLOWED_TRANSITIONS: Record<
@@ -42,6 +47,7 @@ const ALLOWED_TRANSITIONS: Record<
   PHONG_VAN: new Set(["PHONG_VAN", "DUOC_NHAN", "BI_LOAI"]),
   DUOC_NHAN: new Set(),
   BI_LOAI: new Set(),
+  DA_RUT: new Set(),
 };
 
 export function normalizeApplicationStatus(

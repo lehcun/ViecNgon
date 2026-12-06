@@ -83,6 +83,7 @@ export function computeTabCounts(
     PHONG_VAN: 0,
     DUOC_NHAN: 0,
     BI_LOAI: 0,
+    DA_RUT: 0,
   };
   for (const app of apps) {
     counts[normalizeApplicationStatus(app.status)] += 1;

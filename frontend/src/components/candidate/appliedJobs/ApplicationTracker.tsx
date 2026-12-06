@@ -16,19 +16,20 @@ export default function ApplicationTracker({
 }: TrackerProps) {
   const normalizedStatus = normalizeApplicationStatus(status);
   const isRejected = normalizedStatus === "BI_LOAI";
+  const isWithdrawn = normalizedStatus === "DA_RUT";
   const isHired = normalizedStatus === "DUOC_NHAN";
 
   let currentIndex = 0;
   if (normalizedStatus === "DANG_XEM_XET") currentIndex = 1;
   if (normalizedStatus === "PHONG_VAN") currentIndex = 2;
-  if (isHired || isRejected) currentIndex = 3;
+  if (isHired || isRejected || isWithdrawn) currentIndex = 3;
 
   const interviewDateText =
     normalizedStatus === "PHONG_VAN"
       ? "Đã đặt lịch"
       : isHired
         ? "Đã hoàn thành"
-        : isRejected
+        : isRejected || isWithdrawn
           ? "Đã cập nhật"
           : "Chưa có";
 
@@ -53,9 +54,19 @@ export default function ApplicationTracker({
     },
     {
       id: "RESULT",
-      label: isRejected ? "Chưa phù hợp" : isHired ? "Trúng tuyển" : "Kết quả",
-      icon: isRejected ? XCircle : FileCheck,
-      date: isHired ? "Được nhận" : isRejected ? "Đã đóng" : "Chờ đánh giá",
+      label: isWithdrawn
+        ? "Đã rút đơn"
+        : isRejected
+          ? "Chưa phù hợp"
+          : isHired
+            ? "Trúng tuyển"
+            : "Kết quả",
+      icon: isRejected || isWithdrawn ? XCircle : FileCheck,
+      date: isHired
+        ? "Được nhận"
+        : isRejected || isWithdrawn
+          ? "Đã đóng"
+          : "Chờ đánh giá",
     },
   ];
 

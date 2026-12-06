@@ -6,6 +6,7 @@ import { Info, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useChangePassword } from "@/hooks/auth/useChangePassword";
 import { Button } from "@/components/ui/Button";
+import { OpenToWorkToggle } from "@/components/candidate/OpenToWorkToggle";
 import {
   FieldError,
   FormBannerError,
@@ -24,7 +25,6 @@ interface PasswordFormValues {
 
 export default function SettingsTab() {
   const { user } = useAuthStore();
-  const [isCvVisible, setIsCvVisible] = useState(true);
 
   const { mutate: changePassword, isPending } = useChangePassword();
 
@@ -259,35 +259,7 @@ export default function SettingsTab() {
           Hiển thị CV của bạn
         </h2>
 
-        <div className="flex flex-col md:flex-row items-start justify-between gap-6">
-          <p className="text-sm text-text-secondary max-w-xl leading-relaxed">
-            Cho phép các nhà tuyển dụng tìm thấy CV của bạn trên ViecNgon và
-            liên hệ trao đổi cơ hội việc làm phù hợp.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setIsCvVisible(!isCvVisible)}
-            className="flex items-center gap-3 shrink-0 focus:outline-none cursor-pointer"
-          >
-            <div
-              className={`w-12 h-6 rounded-full transition-colors relative flex items-center ${
-                isCvVisible
-                  ? "bg-primary"
-                  : "bg-surface-subtle border border-border-default"
-              }`}
-            >
-              <div
-                className={`absolute w-4 h-4 rounded-full bg-white shadow-xs transition-all duration-300 ${
-                  isCvVisible ? "left-[26px]" : "left-1"
-                }`}
-              />
-            </div>
-            <span className="text-sm font-semibold text-text-primary min-w-8 text-left">
-              {isCvVisible ? "Bật" : "Tắt"}
-            </span>
-          </button>
-        </div>
+        <OpenToWorkToggle variant="full" />
       </div>
     </div>
   );

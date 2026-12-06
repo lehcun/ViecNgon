@@ -318,6 +318,7 @@ export default function CandidateProfilePage() {
           portfolios={candidateProfile.portfolios}
           certificates={candidateProfile.certificates}
           skills={candidateProfile.skills}
+          languages={candidateProfile.languages}
           onAddPortfolio={() => setPortfolioModal({ isOpen: true, data: null })}
           onEditPortfolio={(item) =>
             setPortfolioModal({ isOpen: true, data: item })

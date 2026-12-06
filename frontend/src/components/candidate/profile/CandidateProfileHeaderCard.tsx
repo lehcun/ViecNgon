@@ -112,18 +112,18 @@ export default function CandidateProfileHeaderCard({
           </div>
           <div className="flex items-center gap-2.5 text-sm text-text-secondary">
             <LinkIcon size={16} className="text-text-subtle shrink-0" />
-            {candidateProfile.cvUrl ? (
+            {candidateProfile.personalLink || candidateProfile.cvUrl ? (
               <Link
                 href={
-                  candidateProfile.cvUrl.startsWith("http")
-                    ? candidateProfile.cvUrl
-                    : `https://${candidateProfile.cvUrl}`
+                  (candidateProfile.personalLink || candidateProfile.cvUrl || "").startsWith("http")
+                    ? (candidateProfile.personalLink || candidateProfile.cvUrl || "")
+                    : `https://${candidateProfile.personalLink || candidateProfile.cvUrl || ""}`
                 }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary hover:underline truncate max-w-50"
               >
-                {candidateProfile.cvUrl.replace(/^https?:\/\//, "")}
+                {(candidateProfile.personalLink || candidateProfile.cvUrl || "").replace(/^https?:\/\//, "")}
               </Link>
             ) : (
               <span className="text-text-subtle italic">

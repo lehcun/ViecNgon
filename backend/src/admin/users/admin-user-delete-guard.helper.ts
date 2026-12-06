@@ -71,6 +71,8 @@ const CLOSED_INTERVIEW_STATUS_KEYS = new Set([
   'HOAN_THANH',
   'HOÀN THÀNH',
   'COMPLETED',
+  'TU_CHOI',
+  'TỪ CHỐI',
 ]);
 
 function normalizeKey(value?: string | null): string {

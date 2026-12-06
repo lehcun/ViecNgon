@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -9,10 +9,12 @@ import {
   ChevronUp,
   ClipboardCheck,
   Star,
+  Undo2,
 } from "lucide-react";
 import { AppliedJobItem } from "@viecngon/types";
 import ApplicationTracker from "./ApplicationTracker";
 import InterviewDetails from "./InterviewDetails";
+import WithdrawApplicationModal from "./WithdrawApplicationModal";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDateVN } from "@/lib/formatters";
@@ -32,6 +34,7 @@ export default function AppliedJobCard({
   isHighlighted = false,
   onToggle,
 }: JobCardProps) {
+  const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const isExpired =
     item.job.status === "EXPIRED" || item.job.status === "Hết hạn";
 
@@ -90,11 +93,7 @@ export default function AppliedJobCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onToggle}
-        className="w-full px-5 py-3 border-t border-border-subtle flex items-center justify-between text-left hover:bg-surface-subtle/60 transition-colors focus:outline-none cursor-pointer"
-      >
+      <div className="w-full px-5 py-3 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <StatusBadge
             type="application"
@@ -107,11 +106,28 @@ export default function AppliedJobCard({
             </span>
           )}
         </div>
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
-          {isExpanded ? "Thu gọn" : "Xem tiến trình"}
-          {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </span>
-      </button>
+
+        <div className="flex items-center gap-3 ml-auto">
+          {item.canWithdraw && (
+            <button
+              type="button"
+              onClick={() => setIsWithdrawOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-default bg-surface-page text-xs font-semibold text-text-secondary hover:border-danger hover:text-danger-text transition-colors cursor-pointer"
+            >
+              <Undo2 size={13} />
+              <span>Rút đơn</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggle}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+          >
+            {isExpanded ? "Thu gọn" : "Xem tiến trình"}
+            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+        </div>
+      </div>
 
       {isExpanded && (
         <div className="p-5 bg-surface-subtle/50 border-t border-border-subtle">
@@ -120,8 +136,17 @@ export default function AppliedJobCard({
             appliedDate={item.appliedDate}
           />
 
+          {item.applicationStatus === "DA_RUT" && (
+            <div className="mt-4 rounded-xl border border-border-default bg-surface-card p-3.5 text-xs text-text-secondary">
+              <strong className="text-text-main">Đơn ứng tuyển đã được rút.</strong>{" "}
+              {item.withdrawReason ? `Lý do: ${item.withdrawReason}` : ""}
+            </div>
+          )}
+
           {item.applicationStatus === "PHONG_VAN" && (
             <InterviewDetails
+              applicationId={item.applicationId}
+              jobTitle={item.job.title}
               companyName={item.job.company?.name}
               interviews={item.interviews}
             />
@@ -187,6 +212,12 @@ export default function AppliedJobCard({
           )}
         </div>
       )}
+      <WithdrawApplicationModal
+        isOpen={isWithdrawOpen}
+        applicationId={item.applicationId}
+        jobTitle={item.job.title}
+        onClose={() => setIsWithdrawOpen(false)}
+      />
     </article>
   );
 }

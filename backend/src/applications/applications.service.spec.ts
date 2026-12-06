@@ -53,7 +53,13 @@ describe('ApplicationsService', () => {
       hocVans: [],
       kyNangs: [],
       danhSachFileCv: [
-        { maFileCv: 'cv-1', fileUrl: 'https://cdn/system-cv.pdf' },
+        {
+          maFileCv: 'cv-1',
+          tenFile: 'system-cv.pdf',
+          fileUrl: 'https://cdn/system-cv.pdf',
+          loaiFile: 'GENERATED',
+          ngayTaiLen: new Date('2026-12-01'),
+        },
       ],
     };
 
@@ -125,7 +131,13 @@ describe('ApplicationsService', () => {
       kyNangs: [{ maKyNang: 's-1' }, { maKyNang: 's-2' }],
       chungChis: [],
       danhSachFileCv: [
-        { maFileCv: 'cv-1', fileUrl: 'https://cdn/system-cv.pdf' },
+        {
+          maFileCv: 'cv-1',
+          tenFile: 'system-cv.pdf',
+          fileUrl: 'https://cdn/system-cv.pdf',
+          loaiFile: 'GENERATED',
+          ngayTaiLen: new Date('2026-12-01'),
+        },
       ],
     });
     prisma.congViec.findUnique.mockResolvedValue({

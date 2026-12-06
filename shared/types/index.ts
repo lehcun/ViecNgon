@@ -655,6 +655,7 @@ export interface UploadedCvItem {
   fileName: string;
   fileUrl: string;
   uploadedAt: Date | string;
+  source?: "UPLOAD" | "GENERATED" | string;
 }
 
 export interface PortfolioItem {
@@ -687,6 +688,8 @@ export interface CandidateProfileResponse {
   avatarUrl: string | null;
   profession: string;
   cvUrl: string | null;
+  personalLink?: string | null;
+  openToWork?: boolean;
   address: string | null;
 
   // Hybrid CV fields
@@ -715,10 +718,59 @@ export interface UpdateCandidatePayload {
   avatarUrl?: string;
   profession?: string;
   cvUrl?: string;
+  personalLink?: string;
   address?: string;
   aboutMe?: string;
   defaultCvType?: string;
   defaultCvFileId?: string;
+  trangThaiPortfolio?: "ON" | "OFF";
+}
+
+export interface ReplaceCandidateSkillsPayload {
+  skills: Array<{ name: string; level?: string | null }>;
+}
+
+export interface CreateLanguagePayload {
+  name: string;
+  proficiency: string;
+}
+
+export type UpdateLanguagePayload = Partial<CreateLanguagePayload>;
+
+export interface SavedJobItem {
+  savedAt: string;
+  isActive: boolean;
+  job: JobDetailResponse;
+}
+
+export interface ToggleSavedJobResponse {
+  saved: boolean;
+  message: string;
+}
+
+export interface FollowedCompanyItem {
+  companyId: string;
+  name: string;
+  slug: string;
+  logo: string | null;
+  city: string | null;
+  activeJobCount: number;
+  followedAt: string;
+}
+
+export interface WithdrawApplicationPayload {
+  reason?: string;
+}
+
+export type InterviewResponseAction =
+  | "CONFIRM"
+  | "RESCHEDULE_REQUEST"
+  | "DECLINE";
+
+export interface RespondInterviewPayload {
+  action: InterviewResponseAction;
+  message?: string;
+  proposedTime?: string;
 }
 
 export interface CreateExperiencePayload {
@@ -782,13 +834,19 @@ export interface InterviewScheduleItem {
   meetingLink: string | null;
   note: string | null;
   status: string;
+  candidateResponse?: string | null;
+  proposedTime?: string | null;
+  respondedAt?: string | null;
 }
 
 export interface AppliedJobItem {
   applicationId: string;
   appliedDate: string;
-  applicationStatus: string; // 'CHO_DUYET' | 'DA_XEM' | 'PHU_HOP' | 'PHONG_VAN' | 'TRUNG_TUYEN' | 'KHONG_PHU_HOP'
+  applicationStatus: string; // 'CHO_DUYET' | 'DA_XEM' | 'PHU_HOP' | 'PHONG_VAN' | 'TRUNG_TUYEN' | 'KHONG_PHU_HOP' | 'DA_RUT'
   cvUrl: string | null;
+  withdrawReason?: string | null;
+  withdrawnAt?: string | null;
+  canWithdraw?: boolean;
   sharedEvaluations?: SharedCandidateEvaluationDto[];
   interviews?: InterviewScheduleItem[];
   job: {

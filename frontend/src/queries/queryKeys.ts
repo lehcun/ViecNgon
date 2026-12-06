@@ -166,6 +166,10 @@ export const recruiterKeys = {
 export const candidateKeys = {
   all: ["candidate"] as const,
   profile: () => ["candidateProfile"] as const,
+  appliedJobs: () => ["appliedJobs"] as const,
+  savedJobs: () => ["candidate", "saved-jobs"] as const,
+  savedJobIds: () => ["candidate", "saved-job-ids"] as const,
+  followedCompanies: () => ["candidate", "followed-companies"] as const,
 };
 
 // --- HỆ THỐNG ĐÁNH GIÁ (CÔNG TY & ỨNG VIÊN) ---

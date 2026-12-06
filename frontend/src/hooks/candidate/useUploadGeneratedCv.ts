@@ -11,7 +11,7 @@ export interface UploadCvResponse {
   defaultCvType: "ONLINE" | "PDF";
 }
 
-async function postCvFormData(
+export async function postCvFormData(
   endpoint: string,
   formData: FormData,
 ): Promise<UploadCvResponse> {

@@ -2,21 +2,27 @@
 
 import React from "react";
 
+export type CandidateJobsTabKey = "APPLIED" | "SAVED" | "FOLLOWED";
+
 interface TabsProps {
-  activeTab: "APPLIED" | "SAVED" | "VIEWED";
-  setActiveTab: (tab: "APPLIED" | "SAVED" | "VIEWED") => void;
+  activeTab: CandidateJobsTabKey;
+  setActiveTab: (tab: CandidateJobsTabKey) => void;
   appliedCount: number;
+  savedCount: number;
+  followedCount: number;
 }
 
 export default function AppliedJobsTabs({
   activeTab,
   setActiveTab,
   appliedCount,
+  savedCount,
+  followedCount,
 }: TabsProps) {
   const tabs = [
     { id: "APPLIED", label: "Đã ứng tuyển", count: appliedCount },
-    { id: "SAVED", label: "Việc làm đã lưu", count: 0 },
-    { id: "VIEWED", label: "Đã xem gần đây", count: 0 },
+    { id: "SAVED", label: "Việc làm đã lưu", count: savedCount },
+    { id: "FOLLOWED", label: "Công ty theo dõi", count: followedCount },
   ] as const;
 
   return (

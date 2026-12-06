@@ -1,23 +1,43 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ApplyParsedCvDto } from './dto/apply-parsed-cv.dto';
 import { CreateCvFileDto } from './dto/cv-file.dto';
 import { parseSafeDate, truncateText } from './candidate.mapper';
 
+export const MAX_CANDIDATE_CV_FILES = 5;
+
 export async function createCandidateCvFile(
   prisma: PrismaService,
   maUngVien: string,
   dto: CreateCvFileDto,
 ) {
+  const existingCount = await prisma.fileCv.count({ where: { maUngVien } });
+  if (existingCount >= MAX_CANDIDATE_CV_FILES) {
+    throw new BadRequestException(
+      'Thư viện CV đã đủ 5 bản. Vui lòng xóa bớt CV cũ trước khi tải lên.',
+    );
+  }
+
   return prisma.$transaction(async (tx) => {
+    const safeUrl = truncateText(dto.fileUrl, 255) || dto.fileUrl;
+    const safeName = truncateText(dto.fileName, 255) || 'CV_ViecNgon.pdf';
     const newFileCv = await tx.fileCv.create({
-      data: { tenFile: dto.fileName, fileUrl: dto.fileUrl, maUngVien },
+      data: {
+        tenFile: safeName,
+        fileUrl: safeUrl,
+        loaiFile: 'UPLOAD',
+        maUngVien,
+      },
     });
     if (dto.isDefault) {
       await tx.ungVien.update({
         where: { maUngVien },
-        data: { maFileCvMacDinh: newFileCv.maFileCv, loaiCvMacDinh: 'PDF' },
+        data: {
+          maFileCvMacDinh: newFileCv.maFileCv,
+          loaiCvMacDinh: 'PDF',
+          cvUrl: safeUrl,
+        },
       });
     }
     return { message: 'Thêm file CV thành công', data: newFileCv };
@@ -39,13 +59,33 @@ export async function deleteCandidateCvFile(
     );
   }
   return prisma.$transaction(async (tx) => {
+    await tx.donXinViec.updateMany({
+      where: { maFileCv: id },
+      data: { maFileCv: null },
+    });
+    await tx.fileCv.delete({ where: { maFileCv: id } });
+
     if (maFileCvMacDinh === id) {
+      const nextDefault = await tx.fileCv.findFirst({
+        where: { maUngVien },
+        orderBy: { ngayTaiLen: 'desc' },
+      });
       await tx.ungVien.update({
         where: { maUngVien },
-        data: { maFileCvMacDinh: null, loaiCvMacDinh: 'ONLINE' },
+        data: nextDefault
+          ? {
+              maFileCvMacDinh: nextDefault.maFileCv,
+              cvUrl: nextDefault.fileUrl,
+              loaiCvMacDinh:
+                nextDefault.loaiFile === 'GENERATED' ? 'ONLINE' : 'PDF',
+            }
+          : {
+              maFileCvMacDinh: null,
+              cvUrl: null,
+              loaiCvMacDinh: 'ONLINE',
+            },
       });
     }
-    await tx.fileCv.delete({ where: { maFileCv: id } });
     return { message: 'Xóa file CV thành công' };
   });
 }

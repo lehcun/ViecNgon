@@ -11,10 +11,14 @@ import {
 } from "lucide-react";
 import type { CandidateProfileResponse } from "@viecngon/types";
 
+import CandidateLanguagesSection from "./CandidateLanguagesSection";
+import CandidateSkillsSection from "./CandidateSkillsSection";
+
 interface CandidateShowcaseSectionsProps {
   portfolios: CandidateProfileResponse["portfolios"];
   certificates: CandidateProfileResponse["certificates"];
   skills: CandidateProfileResponse["skills"];
+  languages?: CandidateProfileResponse["languages"];
   onAddPortfolio: () => void;
   onEditPortfolio: (item: CandidateProfileResponse["portfolios"][number]) => void;
   onDeletePortfolio: (item: CandidateProfileResponse["portfolios"][number]) => void;
@@ -27,6 +31,7 @@ export default function CandidateShowcaseSections({
   portfolios,
   certificates,
   skills,
+  languages = [],
   onAddPortfolio,
   onEditPortfolio,
   onDeletePortfolio,
@@ -179,36 +184,8 @@ export default function CandidateShowcaseSections({
         )}
       </div>
 
-      <div
-        id="skills-section"
-        className="bg-surface-card rounded-xl border border-border-default p-6 sm:p-7 shadow-xs"
-      >
-        <div className="flex items-center justify-between mb-4 border-b border-border-subtle pb-3.5">
-          <h2 className="text-lg font-bold text-text-main">Kỹ năng</h2>
-        </div>
-
-        {skills?.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {skills.map((skill) => (
-              <span
-                key={skill.skillId}
-                className="inline-flex items-center px-3 py-1.5 rounded-full border border-border-default text-sm text-text-main bg-surface-subtle/60 hover:border-primary/40 transition-colors cursor-default"
-              >
-                <strong>{skill.skillName}</strong>
-                {skill.level && (
-                  <span className="text-text-muted ml-1.5 text-xs font-medium">
-                    ({skill.level})
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-text-muted italic">
-            Chưa có thông tin kỹ năng.
-          </p>
-        )}
-      </div>
+      <CandidateSkillsSection skills={skills} />
+      <CandidateLanguagesSection languages={languages} />
     </>
   );
 }

@@ -1,36 +1,28 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  ChevronLeft,
-  Eye,
-  Info,
-  Edit3,
-  CheckCircle,
-  Link2,
-  Lock,
-} from "lucide-react";
+import { CheckCircle, ChevronLeft, Edit3, Info } from "lucide-react";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
 import { useParams, useRouter } from "next/navigation";
-import { useApplyJob, useJobDetail } from "@/hooks/job/useJobDetail";
+import toast from "react-hot-toast";
+import type { UploadedCvItem } from "@viecngon/types";
+import {
+  ApplyCvSelector,
+  isCvSelectable,
+} from "@/components/candidate/apply/ApplyCvSelector";
+import AiMatchBadge from "@/components/job/AiMatchBadge";
+import LogoViecNgon from "@/components/LogoViecNgon";
+import { Button } from "@/components/ui/Button";
+import { DetailPaneSkeleton, ErrorState } from "@/components/ui/StateViews";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useCandidateProfile } from "@/hooks/candidate/useCandidateProfile";
+import { useApplyJob, useJobDetail } from "@/hooks/job/useJobDetail";
 import {
   calculateProfileCompletion,
   MIN_PROFILE_COMPLETION_FOR_CV,
 } from "@/lib/candidate-completion";
-import toast from "react-hot-toast";
-import AiMatchBadge from "@/components/job/AiMatchBadge";
-import { formatDateVN } from "@/lib/formatters";
-import { Button } from "@/components/ui/Button";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { DetailPaneSkeleton, ErrorState } from "@/components/ui/StateViews";
-import {
-  FieldError,
-  getFieldA11yProps,
-  getInputClassName,
-} from "@/components/ui/FormField";
 import { validateUrl } from "@/lib/validation";
+import { useAuthStore } from "@/store/authStore";
 
 export default function ApplyJobPage() {
   const router = useRouter();
@@ -44,24 +36,47 @@ export default function ApplyJobPage() {
   const { mutate, isPending } = useApplyJob(slug);
 
   const [manualCvOption, setManualCvOption] = useState<
-    "existing" | "new" | null
+    "existing" | "upload" | "new" | null
   >(null);
+  const [manualSelectedCvId, setManualSelectedCvId] = useState<string | null>(
+    null,
+  );
   const [coverLetter, setCoverLetter] = useState("");
   const [cvUrl, setCvUrl] = useState("");
   const [cvUrlError, setCvUrlError] = useState("");
 
-  const defaultCv = profile?.defaultCvFile;
-  const existingCvName =
-    defaultCv?.fileName ||
-    profile?.cvUrl?.split("/").pop() ||
-    `CV_ViecNgon_${profile?.candidateName?.replace(/\s+/g, "_") || "UngVien"}.pdf`;
-  const existingCvUrl = defaultCv?.fileUrl || profile?.cvUrl;
-  const existingCvDate = formatDateVN(defaultCv?.uploadedAt);
-  const hasExistingCv = Boolean(existingCvUrl);
+  const libraryCvs: UploadedCvItem[] =
+    profile?.uploadedCvs && profile.uploadedCvs.length > 0
+      ? profile.uploadedCvs
+      : profile?.defaultCvFile
+        ? [
+            {
+              ...profile.defaultCvFile,
+              source:
+                profile.defaultCvType === "ONLINE" ? "GENERATED" : "UPLOAD",
+            },
+          ]
+        : [];
 
   const profileCompletion = calculateProfileCompletion(profile);
-  const isEligibleForCv = profileCompletion >= MIN_PROFILE_COMPLETION_FOR_CV;
-  const canUseExistingCv = hasExistingCv && isEligibleForCv;
+  const isEligibleForGeneratedCv =
+    profileCompletion >= MIN_PROFILE_COMPLETION_FOR_CV;
+  const selectableCvs = libraryCvs.filter((cv) =>
+    isCvSelectable(cv, isEligibleForGeneratedCv),
+  );
+  const canUseExistingCv = selectableCvs.length > 0;
+
+  const defaultPreferredId =
+    profile?.defaultCvFileId &&
+    selectableCvs.some((c) => c.id === profile.defaultCvFileId)
+      ? profile.defaultCvFileId
+      : (selectableCvs[0]?.id ?? null);
+
+  const selectedCv =
+    selectableCvs.find((c) => c.id === manualSelectedCvId) ??
+    selectableCvs.find((c) => c.id === defaultPreferredId) ??
+    selectableCvs[0] ??
+    null;
 
   const cvOption =
     manualCvOption !== null &&
@@ -98,6 +113,13 @@ export default function ApplyJobPage() {
     e.preventDefault();
     setCvUrlError("");
 
+    if (cvOption === "upload") {
+      toast.error(
+        "Vui lòng chọn và tải lên file CV PDF trước khi bấm Nộp đơn ứng tuyển.",
+      );
+      return;
+    }
+
     if (cvOption === "new") {
       const urlErr = validateUrl(cvUrl, {
         required: true,
@@ -110,15 +132,8 @@ export default function ApplyJobPage() {
       }
     }
 
-    const finalCvUrl = cvOption === "existing" ? existingCvUrl : cvUrl.trim();
-
-    if (cvOption === "existing" && !isEligibleForCv) {
-      toast.error(
-        `Hồ sơ hiện đạt ${profileCompletion}%. Cần hoàn thiện tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% để ứng tuyển bằng CV hệ thống.`,
-      );
-      return;
-    }
-
+    const finalCvUrl =
+      cvOption === "existing" ? selectedCv?.fileUrl : cvUrl.trim();
     if (!finalCvUrl) {
       toast.error("Vui lòng cung cấp CV để ứng tuyển!");
       return;
@@ -130,7 +145,7 @@ export default function ApplyJobPage() {
         coverLetter: coverLetter.trim() || undefined,
         chiTiet: coverLetter.trim() || undefined,
         maCvFile:
-          cvOption === "existing" ? defaultCv?.id || undefined : undefined,
+          cvOption === "existing" ? selectedCv?.id || undefined : undefined,
         fileCvUrl: finalCvUrl,
       },
       {
@@ -139,19 +154,6 @@ export default function ApplyJobPage() {
         },
       },
     );
-  };
-
-  const handleOpenExistingCV = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (!isEligibleForCv) {
-      toast.error(
-        `Hồ sơ hiện đạt ${profileCompletion}%. Cần hoàn thiện tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% để xem CV này.`,
-      );
-      return;
-    }
-    if (existingCvUrl) {
-      window.open(existingCvUrl, "_blank", "noopener,noreferrer");
-    }
   };
 
   return (
@@ -177,14 +179,7 @@ export default function ApplyJobPage() {
         >
           <ChevronLeft size={18} /> Quay lại
         </button>
-        <Link href="/" className="flex items-center gap-1.5">
-          <div className="bg-surface-card rounded-lg w-8 h-8 flex items-center justify-center text-primary font-bold shadow-xs">
-            V
-          </div>
-          <span className="text-xl font-extrabold text-white tracking-tight">
-            iecNgon
-          </span>
-        </Link>
+        <LogoViecNgon logoTextColor="text-white" />
         <div className="w-20" />
       </div>
 
@@ -236,178 +231,19 @@ export default function ApplyJobPage() {
             </div>
           ) : (
             <form className="space-y-7 mt-4" onSubmit={handleApply} noValidate>
-              <div>
-                <h2 className="text-base font-bold text-text-main mb-3 flex items-center gap-1">
-                  CV ứng tuyển <span className="text-danger">*</span>
-                </h2>
-
-                <div className="flex flex-col gap-3">
-                  <label
-                    className={`relative flex flex-col p-4 border rounded-xl transition-all ${
-                      !canUseExistingCv
-                        ? "opacity-65 cursor-not-allowed bg-surface-subtle"
-                        : "cursor-pointer"
-                    } ${
-                      cvOption === "existing" && canUseExistingCv
-                        ? "border-primary bg-primary-light/30 shadow-xs"
-                        : "border-border-default hover:border-primary/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 mb-2">
-                      <input
-                        type="radio"
-                        name="cvOption"
-                        value="existing"
-                        checked={cvOption === "existing"}
-                        onChange={() => {
-                          setManualCvOption("existing");
-                          setCvUrlError("");
-                        }}
-                        disabled={!canUseExistingCv}
-                        className="w-4 h-4 text-primary focus:ring-primary border-border-default"
-                      />
-                      <span className="font-semibold text-text-main text-sm inline-flex items-center gap-2">
-                        Sử dụng CV hiện tại{" "}
-                        {canUseExistingCv ? (
-                          <StatusBadge
-                            type="custom"
-                            tone="success"
-                            label="Đề xuất"
-                          />
-                        ) : (
-                          !isEligibleForCv && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-warning-light border border-warning-border px-2 py-0.5 text-[11px] font-semibold text-warning-text">
-                              <Lock size={11} />
-                              Cần ≥ {MIN_PROFILE_COMPLETION_FOR_CV}%
-                            </span>
-                          )
-                        )}
-                      </span>
-                    </div>
-
-                    {hasExistingCv ? (
-                      <div className="ml-7 space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleOpenExistingCV}
-                            disabled={!isEligibleForCv}
-                            className="text-sm font-medium text-primary hover:underline text-left truncate max-w-xs disabled:text-text-muted disabled:no-underline disabled:cursor-not-allowed"
-                          >
-                            {existingCvName}
-                          </button>
-                          {isEligibleForCv ? (
-                            <Eye size={14} className="text-primary shrink-0" />
-                          ) : (
-                            <Lock
-                              size={14}
-                              className="text-warning-text shrink-0"
-                            />
-                          )}
-                        </div>
-                        <p className="text-xs text-text-muted">
-                          Ngày cập nhật: {existingCvDate}
-                        </p>
-                        {!isEligibleForCv && (
-                          <p className="text-xs text-warning-text font-medium">
-                            Hồ sơ hiện đạt {profileCompletion}% (cần tối thiểu{" "}
-                            {MIN_PROFILE_COMPLETION_FOR_CV}% để dùng CV hệ thống
-                            gửi đơn).{" "}
-                            <Link
-                              href="/cv-profile"
-                              className="text-primary font-semibold underline"
-                            >
-                              Hoàn thiện hồ sơ ngay
-                            </Link>
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="ml-7 space-y-1">
-                        <p className="text-xs text-danger-text font-medium">
-                          Bạn chưa lưu CV nào trên hệ thống.
-                        </p>
-                        {!isEligibleForCv && (
-                          <p className="text-xs text-warning-text font-medium">
-                            Hồ sơ hiện đạt {profileCompletion}% (cần tối thiểu{" "}
-                            {MIN_PROFILE_COMPLETION_FOR_CV}% để tạo và dùng CV
-                            hệ thống).{" "}
-                            <Link
-                              href="/cv-profile"
-                              className="text-primary font-semibold underline"
-                            >
-                              Hoàn thiện hồ sơ
-                            </Link>
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </label>
-
-                  <label
-                    className={`relative flex flex-col p-4 border rounded-xl cursor-pointer transition-all ${
-                      cvOption === "new"
-                        ? "border-primary bg-primary-light/30 shadow-xs"
-                        : "border-border-default hover:border-primary/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="cvOption"
-                        value="new"
-                        checked={cvOption === "new"}
-                        onChange={() => setManualCvOption("new")}
-                        className="w-4 h-4 text-primary focus:ring-primary border-border-default"
-                      />
-                      <span className="font-semibold text-text-main text-sm">
-                        Nhập liên kết CV khác (Google Drive / Notion /
-                        Portfolio)
-                      </span>
-                    </div>
-
-                    {cvOption === "new" && (
-                      <div className="ml-7 mt-3">
-                        <div className="relative flex items-center">
-                          <Link2
-                            size={16}
-                            className="absolute left-3 text-text-muted pointer-events-none"
-                          />
-                          <input
-                            id="cvUrl"
-                            name="cvUrl"
-                            type="url"
-                            placeholder="https://drive.google.com/... hoặc đường dẫn CV"
-                            value={cvUrl}
-                            onChange={(e) => {
-                              setCvUrl(e.target.value);
-                              if (cvUrlError) setCvUrlError("");
-                            }}
-                            onBlur={() => {
-                              const err = validateUrl(cvUrl, {
-                                required: true,
-                                label: "liên kết CV",
-                                maxLength: 255,
-                              });
-                              setCvUrlError(err);
-                            }}
-                            className={getInputClassName({
-                              hasError: Boolean(cvUrlError),
-                              className: "h-10 pl-9 pr-3",
-                            })}
-                            {...getFieldA11yProps("cvUrl", cvUrlError)}
-                          />
-                        </div>
-                        <FieldError id="cvUrl-error" message={cvUrlError} />
-                        <p className="text-xs text-text-muted mt-1.5">
-                          Đảm bảo liên kết ở chế độ công khai để nhà tuyển dụng
-                          có thể xem.
-                        </p>
-                      </div>
-                    )}
-                  </label>
-                </div>
-              </div>
+              <ApplyCvSelector
+                libraryCvs={libraryCvs}
+                selectedCvId={selectedCv?.id ?? null}
+                onSelectCvId={setManualSelectedCvId}
+                cvOption={cvOption}
+                onChangeCvOption={setManualCvOption}
+                cvUrl={cvUrl}
+                onChangeCvUrl={setCvUrl}
+                cvUrlError={cvUrlError}
+                onChangeCvUrlError={setCvUrlError}
+                profileCompletion={profileCompletion}
+                isEligibleForGeneratedCv={isEligibleForGeneratedCv}
+              />
 
               <div>
                 <div className="flex justify-between items-center mb-3">
