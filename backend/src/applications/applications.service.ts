@@ -16,8 +16,14 @@ import { fetchCandidatesForEmployer } from './employer-applications.helper';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 import type {
   ApplicationDetailResponse,
+  CvIdentityCheckResult,
   UpdateApplicationStatusResponse,
 } from '@viecngon/types';
+import {
+  evaluateCvIdentity,
+  extractIdentityFromPdfUrl,
+  parseStoredJson,
+} from 'src/candidate/utils/cv-identity-check.util';
 import { MailerService } from '@nestjs-modules/mailer';
 import { GoogleCalendarService } from 'src/calender/google-calendar.service';
 import { ScheduleInterviewDto } from './dto/schedule-interview.dto';
@@ -113,7 +119,31 @@ export class ApplicationsService {
     await assertCanReapply(this.prisma, candidate.maUngVien, maCongViec);
 
     // 4. Xác định CV hợp lệ (miễn >=70% khi nộp bằng file PDF UPLOAD hoặc link ngoài) & chụp snapshot
-    const { finalCvUrl, maFileCv } = resolveApplicationCv(
+    if (!process.env.JEST_WORKER_ID && Array.isArray(candidate.danhSachFileCv)) {
+      const targetUrl = dto.fileCvUrl?.trim();
+      const targetFile = dto.maCvFile
+        ? candidate.danhSachFileCv.find((f) => f.maFileCv === dto.maCvFile)
+        : targetUrl
+          ? candidate.danhSachFileCv.find((f) => f.fileUrl === targetUrl)
+          : undefined;
+      if (
+        targetFile &&
+        targetFile.extractedIdentityJson === null &&
+        (targetFile.loaiFile || 'UPLOAD') === 'UPLOAD'
+      ) {
+        const extracted = await extractIdentityFromPdfUrl(targetFile.fileUrl);
+        const serialized = JSON.stringify(extracted);
+        targetFile.extractedIdentityJson = serialized;
+        await this.prisma.fileCv
+          .update({
+            where: { maFileCv: targetFile.maFileCv },
+            data: { extractedIdentityJson: serialized },
+          })
+          .catch(() => undefined);
+      }
+    }
+
+    const { finalCvUrl, maFileCv, identityCheckJson } = resolveApplicationCv(
       candidate as unknown as CandidateCvSource,
       dto,
     );
@@ -133,6 +163,7 @@ export class ApplicationsService {
           fileCvUrl: finalCvUrl,
           maFileCv,
           cvSnapshotJson,
+          identityCheckJson,
           ngayNop: new Date(),
           trangThai: 'Chờ xử lý',
         },
@@ -348,10 +379,11 @@ export class ApplicationsService {
           },
         },
         // Lấy thông tin Ứng viên & Hybrid CV của họ
+        fileCv: true,
         ungVien: {
           include: {
             taiKhoan: {
-              select: { email: true, sdt: true },
+              select: { email: true, sdt: true, tenNguoiDung: true },
             },
             kinhNghiems: {
               orderBy: { ngayBatDau: 'desc' },
@@ -394,6 +426,50 @@ export class ApplicationsService {
     }
 
     const ungVien = application.ungVien;
+    let identityCheck = parseStoredJson<CvIdentityCheckResult>(
+      application.identityCheckJson,
+    );
+
+    if (
+      !process.env.JEST_WORKER_ID &&
+      (!identityCheck || identityCheck.status === 'UNVERIFIED') &&
+      application.fileCv?.loaiFile !== 'GENERATED' &&
+      application.fileCv?.extractedIdentityJson == null
+    ) {
+      const targetUrl = application.fileCv?.fileUrl || application.fileCvUrl;
+      if (
+        targetUrl &&
+        (application.fileCv || targetUrl.toLowerCase().includes('.pdf'))
+      ) {
+        const extracted = await extractIdentityFromPdfUrl(targetUrl);
+        if (extracted.readable || application.fileCv) {
+          identityCheck = evaluateCvIdentity(
+            extracted,
+            {
+              fullName:
+                ungVien.tenUngVien || ungVien.taiKhoan?.tenNguoiDung || null,
+              email: ungVien.taiKhoan?.email || null,
+              phone: ungVien.taiKhoan?.sdt || null,
+            },
+            'UPLOAD',
+          );
+          if (application.maFileCv) {
+            await this.prisma.fileCv
+              .update({
+                where: { maFileCv: application.maFileCv },
+                data: { extractedIdentityJson: JSON.stringify(extracted) },
+              })
+              .catch(() => undefined);
+          }
+          await this.prisma.donXinViec
+            .update({
+              where: { maDon: application.maDon },
+              data: { identityCheckJson: JSON.stringify(identityCheck) },
+            })
+            .catch(() => undefined);
+        }
+      }
+    }
 
     return {
       // --- THÔNG TIN ĐƠN ỨNG TUYỂN (APPLICATION INFO) ---
@@ -404,6 +480,7 @@ export class ApplicationsService {
 
       // Ưu tiên file CV đính kèm lúc nộp. Nếu không có, lấy CV mặc định của ứng viên
       cvUrl: application.fileCvUrl || ungVien.cvUrl,
+      identityCheck,
       ownerHrId: application.congViec.maNTD,
       ownerHrName:
         application.congViec.nhaTuyenDung?.hoTen?.trim() ||

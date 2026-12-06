@@ -2,7 +2,9 @@ import type {
   ApplicationItem,
   ApplicationTodayInterview,
   CandidateGraduationStatus,
+  CvIdentityCheckResult,
 } from '@viecngon/types';
+import { parseStoredJson } from 'src/candidate/utils/cv-identity-check.util';
 import {
   getEmployerContext,
   resolveEffectiveEmployerScope,
@@ -185,6 +187,9 @@ export async function fetchCandidatesForEmployer(
         .map((k) => k.kyNang?.tenKyNang)
         .filter((s): s is string => Boolean(s)),
       todayInterview: resolveTodayInterview(app.lichPhongVans ?? []),
+      identityCheck: parseStoredJson<CvIdentityCheckResult>(
+        app.identityCheckJson,
+      ),
       ownerHrId: app.congViec.maNTD,
       ownerHrName:
         app.congViec.nhaTuyenDung?.hoTen?.trim() ||

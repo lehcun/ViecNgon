@@ -52,6 +52,10 @@ import { CreateExperienceDto, UpdateExperienceDto } from './dto/experience.dto';
 import { CreatePortfolioDto, UpdatePortfolioDto } from './dto/portfolio.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
 import {
+  extractIdentityFromPdfBuffer,
+  extractIdentityFromPdfUrl,
+} from './utils/cv-identity-check.util';
+import {
   MIN_PROFILE_COMPLETION_FOR_CV,
   calculateCandidateProfileCompletion,
 } from './utils/profile-completion.util';
@@ -100,6 +104,30 @@ export class CandidateService {
         'Không tìm thấy hồ sơ ứng viên cho tài khoản này.',
       );
     }
+
+    if (!process.env.JEST_WORKER_ID) {
+      const legacyUploadCvs = (profile.danhSachFileCv ?? []).filter(
+        (file) =>
+          file.extractedIdentityJson === null &&
+          (file.loaiFile || 'UPLOAD') === 'UPLOAD',
+      );
+      if (legacyUploadCvs.length > 0) {
+        await Promise.all(
+          legacyUploadCvs.map(async (file) => {
+            const extracted = await extractIdentityFromPdfUrl(file.fileUrl);
+            const serialized = JSON.stringify(extracted);
+            file.extractedIdentityJson = serialized;
+            await this.prisma.fileCv
+              .update({
+                where: { maFileCv: file.maFileCv },
+                data: { extractedIdentityJson: serialized },
+              })
+              .catch(() => undefined);
+          }),
+        );
+      }
+    }
+
     return formatCandidateProfile(profile);
   }
 
@@ -328,6 +356,14 @@ export class CandidateService {
     }
 
     try {
+      const extractedIdentity =
+        sourceType === 'UPLOAD'
+          ? await extractIdentityFromPdfBuffer(file.buffer)
+          : null;
+      const extractedIdentityJson = extractedIdentity
+        ? JSON.stringify(extractedIdentity)
+        : null;
+
       const uploadedUrl = await this.cloudinaryService.uploadCvPdf(file);
       const safeFileUrl = truncateText(uploadedUrl, 255) || uploadedUrl;
       const safeFileName =
@@ -340,6 +376,7 @@ export class CandidateService {
             tenFile: safeFileName,
             fileUrl: safeFileUrl,
             loaiFile: sourceType,
+            extractedIdentityJson,
             maUngVien,
           },
         });

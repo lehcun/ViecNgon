@@ -1,7 +1,15 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, ExternalLink, FileText, Loader2, Star, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Star,
+  Trash2,
+} from "lucide-react";
 import type { UploadedCvItem } from "@viecngon/types";
 import { formatDateVN } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -24,6 +32,10 @@ export function CvLibraryItem({
   onDeleteRequest,
 }: CvLibraryItemProps) {
   const isGenerated = cv.source === "GENERATED";
+  const hasIdentityMismatch = cv.identityCheck?.status === "MISMATCH";
+  const mismatchSummary = (cv.identityCheck?.mismatches ?? [])
+    .map((m) => m.label)
+    .join(", ");
 
   return (
     <div
@@ -63,6 +75,19 @@ export function CvLibraryItem({
             >
               {isGenerated ? "Tạo từ mẫu" : "PDF tải lên"}
             </span>
+            {hasIdentityMismatch && (
+              <span
+                title={
+                  mismatchSummary
+                    ? `Trường khác với hồ sơ: ${mismatchSummary}`
+                    : "Thông tin trong CV khác với hồ sơ ViecNgon"
+                }
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-light text-warning-text border border-warning-border"
+              >
+                <AlertTriangle size={11} />
+                Thông tin CV khác hồ sơ
+              </span>
+            )}
           </div>
           <p className="text-xs text-text-muted">
             Tải lên: {formatDateVN(cv.uploadedAt, "Vừa xong")}

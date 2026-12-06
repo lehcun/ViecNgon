@@ -113,11 +113,12 @@ model UngVien {
 // 2.1 TẦNG FILE ĐÍNH KÈM (PDF UPLOAD)
 // ==========================================
 model FileCv {
-  maFileCv   String   @id @default(uuid()) @db.VarChar(50)
-  tenFile    String   @db.NVarChar(255)
-  fileUrl    String   @db.VarChar(255)
-  loaiFile   String   @default("UPLOAD") @db.VarChar(20) // 'UPLOAD' | 'GENERATED'
-  ngayTaiLen DateTime @default(now())
+  maFileCv              String   @id @default(uuid()) @db.VarChar(50)
+  tenFile               String   @db.NVarChar(255)
+  fileUrl               String   @db.VarChar(255)
+  loaiFile              String   @default("UPLOAD") @db.VarChar(20) // 'UPLOAD' | 'GENERATED'
+  extractedIdentityJson String?  @db.NVarChar(Max)
+  ngayTaiLen            DateTime @default(now())
 
   maUngVien String  @db.VarChar(50)
   ungVien   UngVien @relation(fields: [maUngVien], references: [maUngVien], onDelete: Cascade)
@@ -359,8 +360,9 @@ model DonXinViec {
   fileCvUrl      String?   @db.VarChar(255)
   maFileCv       String?   @db.VarChar(50)
   fileCv         FileCv?   @relation(fields: [maFileCv], references: [maFileCv], onDelete: NoAction, onUpdate: NoAction)
-  cvSnapshotJson String?   @db.NVarChar(Max)
-  lyDoRut        String?   @db.NVarChar(500)
+  cvSnapshotJson    String?   @db.NVarChar(Max)
+  identityCheckJson String?   @db.NVarChar(Max)
+  lyDoRut           String?   @db.NVarChar(500)
   ngayRut        DateTime?
   aiMatchScore   Int?
   aiAnalysisJson String?   @db.NVarChar(Max)

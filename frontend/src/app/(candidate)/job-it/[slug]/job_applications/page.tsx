@@ -44,6 +44,7 @@ export default function ApplyJobPage() {
   const [coverLetter, setCoverLetter] = useState("");
   const [cvUrl, setCvUrl] = useState("");
   const [cvUrlError, setCvUrlError] = useState("");
+  const [identityConfirmed, setIdentityConfirmed] = useState(false);
 
   const libraryCvs: UploadedCvItem[] =
     profile?.uploadedCvs && profile.uploadedCvs.length > 0
@@ -85,6 +86,9 @@ export default function ApplyJobPage() {
       : canUseExistingCv
         ? "existing"
         : "new";
+  const requiresIdentityConfirm =
+    cvOption === "existing" &&
+    selectedCv?.identityCheck?.status === "MISMATCH";
 
   if (!user || isJobLoading || isProfileLoading) {
     return (
@@ -117,6 +121,11 @@ export default function ApplyJobPage() {
       toast.error(
         "Vui lòng chọn và tải lên file CV PDF trước khi bấm Nộp đơn ứng tuyển.",
       );
+      return;
+    }
+
+    if (requiresIdentityConfirm && !identityConfirmed) {
+      toast.error("Vui lòng xác nhận CV trước khi nộp đơn.");
       return;
     }
 
@@ -234,15 +243,23 @@ export default function ApplyJobPage() {
               <ApplyCvSelector
                 libraryCvs={libraryCvs}
                 selectedCvId={selectedCv?.id ?? null}
-                onSelectCvId={setManualSelectedCvId}
+                onSelectCvId={(id) => {
+                  setManualSelectedCvId(id);
+                  setIdentityConfirmed(false);
+                }}
                 cvOption={cvOption}
-                onChangeCvOption={setManualCvOption}
+                onChangeCvOption={(opt) => {
+                  setManualCvOption(opt);
+                  setIdentityConfirmed(false);
+                }}
                 cvUrl={cvUrl}
                 onChangeCvUrl={setCvUrl}
                 cvUrlError={cvUrlError}
                 onChangeCvUrlError={setCvUrlError}
                 profileCompletion={profileCompletion}
                 isEligibleForGeneratedCv={isEligibleForGeneratedCv}
+                identityConfirmed={identityConfirmed}
+                onChangeIdentityConfirmed={setIdentityConfirmed}
               />
 
               <div>
@@ -313,7 +330,10 @@ export default function ApplyJobPage() {
                   className="w-full"
                   isLoading={isPending}
                   loadingText="Đang gửi hồ sơ..."
-                  disabled={!canUseExistingCv && cvOption === "existing"}
+                  disabled={
+                    (!canUseExistingCv && cvOption === "existing") ||
+                    (requiresIdentityConfirm && !identityConfirmed)
+                  }
                 >
                   Nộp đơn ứng tuyển
                 </Button>

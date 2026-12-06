@@ -650,12 +650,33 @@ export interface LanguageItem {
   proficiency: string;
 }
 
+export type CvIdentityCheckStatus = "MATCH" | "MISMATCH" | "UNVERIFIED";
+
+export interface CvIdentityMismatchField {
+  field: "fullName" | "email" | "phone";
+  label: string;
+  profileValue: string;
+  cvValue: string | null;
+}
+
+export interface CvIdentityCheckResult {
+  status: CvIdentityCheckStatus;
+  mismatches: CvIdentityMismatchField[];
+  extracted?: {
+    email?: string | null;
+    phone?: string | null;
+    headerPreview?: string | null;
+  };
+  checkedAt?: string;
+}
+
 export interface UploadedCvItem {
   id: string;
   fileName: string;
   fileUrl: string;
   uploadedAt: Date | string;
   source?: "UPLOAD" | "GENERATED" | string;
+  identityCheck?: CvIdentityCheckResult | null;
 }
 
 export interface PortfolioItem {
@@ -990,6 +1011,7 @@ export interface ApplicationItem {
   educationLabel?: string | null;
   skills?: string[];
   todayInterview?: ApplicationTodayInterview | null;
+  identityCheck?: CvIdentityCheckResult | null;
 }
 
 export interface ApplicationDetailResponse {
@@ -999,6 +1021,7 @@ export interface ApplicationDetailResponse {
   status: string;
   coverLetter: string | null;
   cvUrl: string | null;
+  identityCheck?: CvIdentityCheckResult | null;
   ownerHrId?: string;
   ownerHrName?: string;
   isOwnedByCurrentHr?: boolean;

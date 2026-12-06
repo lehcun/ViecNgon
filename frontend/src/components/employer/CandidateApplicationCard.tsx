@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRightLeft,
   Briefcase,
   Calendar,
@@ -83,6 +84,14 @@ export default function CandidateApplicationCard({
                   application.todayInterview.isOnline ? "Google Meet" : "Trực tiếp"
                 }`}
                 icon={<CalendarClock size={12} />}
+              />
+            )}
+            {application.identityCheck?.status === "MISMATCH" && (
+              <StatusBadge
+                type="custom"
+                tone="warning"
+                label="Cần xác minh danh tính"
+                icon={<AlertTriangle size={12} />}
               />
             )}
             {showInactiveJobBadge && isArchivedJob && application.jobStatus && (

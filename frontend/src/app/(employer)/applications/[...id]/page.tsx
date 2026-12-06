@@ -33,6 +33,7 @@ import StatusDecisionModal, {
 } from "@/components/employer/StatusDecisionModal";
 import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import AiCandidateScreeningCard from "@/components/employer/AiCandidateScreeningCard";
+import CvIdentityVerificationCard from "@/components/employer/applications/CvIdentityVerificationCard";
 import CandidateEvaluationCard from "@/components/employer/CandidateEvaluationCard";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -280,6 +281,9 @@ export default function ApplicationDetailPage() {
           </Button>
         </div>
       </div>
+
+      {/* Reference Check Identity Warning */}
+      <CvIdentityVerificationCard identityCheck={application.identityCheck} />
 
       {/* AI Screening Block */}
       <AiCandidateScreeningCard

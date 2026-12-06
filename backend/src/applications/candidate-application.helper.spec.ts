@@ -51,6 +51,10 @@ describe('CandidateApplicationHelpers', () => {
     expect(uploadRes).toEqual({
       finalCvUrl: 'https://cdn/upload.pdf',
       maFileCv: 'cv-upload',
+      identityCheckJson: JSON.stringify({
+        status: 'UNVERIFIED',
+        mismatches: [],
+      }),
     });
 
     expect(() =>

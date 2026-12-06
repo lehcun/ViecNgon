@@ -4,6 +4,11 @@ import {
   formatCandidateProfile,
 } from 'src/candidate/candidate.mapper';
 import {
+  evaluateCvIdentity,
+  parseStoredJson,
+  type ExtractedCvIdentity,
+} from 'src/candidate/utils/cv-identity-check.util';
+import {
   MIN_PROFILE_COMPLETION_FOR_CV,
   calculateCandidateProfileCompletion,
 } from 'src/candidate/utils/profile-completion.util';
@@ -54,6 +59,7 @@ export type CandidateCvSource = CandidateProfilePayload & {
     tenFile: string;
     fileUrl: string;
     loaiFile?: string | null;
+    extractedIdentityJson?: string | null;
     ngayTaiLen: Date;
   }>;
 };
@@ -61,7 +67,11 @@ export type CandidateCvSource = CandidateProfilePayload & {
 export function resolveApplicationCv(
   candidate: CandidateCvSource,
   dto: CreateDonXinViecDto,
-): { finalCvUrl: string; maFileCv: string | null } {
+): {
+  finalCvUrl: string;
+  maFileCv: string | null;
+  identityCheckJson: string | null;
+} {
   const trimmedUrl = dto.fileCvUrl?.trim();
   const cvFiles = candidate.danhSachFileCv ?? [];
 
@@ -97,9 +107,26 @@ export function resolveApplicationCv(
     throw new BadRequestException('Vui lòng cung cấp CV để ứng tuyển.');
   }
 
+  let identityCheckJson: string | null = null;
+  if (selectedFile) {
+    const source = selectedFile.loaiFile || 'UPLOAD';
+    const checkResult = evaluateCvIdentity(
+      parseStoredJson<ExtractedCvIdentity>(selectedFile.extractedIdentityJson),
+      {
+        fullName:
+          candidate.tenUngVien || candidate.taiKhoan?.tenNguoiDung || null,
+        email: candidate.taiKhoan?.email || null,
+        phone: candidate.taiKhoan?.sdt || null,
+      },
+      source,
+    );
+    identityCheckJson = JSON.stringify(checkResult);
+  }
+
   return {
     finalCvUrl: resolvedUrl.slice(0, 255),
     maFileCv: selectedFile?.maFileCv ?? null,
+    identityCheckJson,
   };
 }
 

@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 import Link from "next/link";
-import { Eye, Link2, Loader2, Lock, Upload } from "lucide-react";
+import { AlertTriangle, Eye, Link2, Loader2, Lock, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import type { UploadedCvItem } from "@viecngon/types";
 import { FieldError, getFieldA11yProps, getInputClassName } from "@/components/ui/FormField";
@@ -27,6 +27,8 @@ export interface ApplyCvSelectorProps {
   onChangeCvUrlError: (err: string) => void;
   profileCompletion: number;
   isEligibleForGeneratedCv: boolean;
+  identityConfirmed?: boolean;
+  onChangeIdentityConfirmed?: (confirmed: boolean) => void;
 }
 
 export function isCvSelectable(
@@ -48,6 +50,8 @@ export function ApplyCvSelector({
   onChangeCvUrlError,
   profileCompletion,
   isEligibleForGeneratedCv,
+  identityConfirmed = false,
+  onChangeIdentityConfirmed,
 }: ApplyCvSelectorProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { mutateAsync: uploadCv, isPending: isUploading } =
@@ -58,6 +62,13 @@ export function ApplyCvSelector({
   );
   const canUseExisting = selectableCvs.length > 0;
   const isLibraryFull = libraryCvs.length >= MAX_CV_LIBRARY_COUNT;
+  const activeExistingCv =
+    libraryCvs.find((cv) => cv.id === selectedCvId) ?? null;
+  const mismatchCheck =
+    cvOption === "existing" &&
+    activeExistingCv?.identityCheck?.status === "MISMATCH"
+      ? activeExistingCv.identityCheck
+      : null;
 
   const handleOpenCvPreview = (
     e: React.MouseEvent,
@@ -224,6 +235,68 @@ export function ApplyCvSelector({
                     </Link>
                   </p>
                 )}
+
+              {mismatchCheck && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-warning-soft border border-warning-border p-4 space-y-2.5 mt-2"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle
+                      size={18}
+                      className="text-warning-text shrink-0 mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-xs sm:text-sm font-bold text-warning-text">
+                        Thông tin trong CV khác với hồ sơ tài khoản ViecNgon
+                      </p>
+                      <ul className="space-y-1 text-xs text-text-secondary">
+                        {mismatchCheck.mismatches.map((m) => (
+                          <li key={m.field}>
+                            <strong className="text-text-main">
+                              {m.label}:
+                            </strong>{" "}
+                            Tài khoản{" "}
+                            <span className="font-medium text-text-main">
+                              {m.profileValue}
+                            </span>{" "}
+                            vs CV{" "}
+                            <span className="font-medium text-warning-text">
+                              {m.cvValue || "Không khớp"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="pt-0.5">
+                        <Link
+                          href="/cv-profile"
+                          className="text-primary underline font-semibold text-xs"
+                        >
+                          Cập nhật hồ sơ ViecNgon
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+
+                  <label
+                    htmlFor="confirm-identity-mismatch"
+                    className="flex items-start gap-2 pt-2 border-t border-warning-border cursor-pointer text-xs font-medium text-text-main"
+                  >
+                    <input
+                      id="confirm-identity-mismatch"
+                      type="checkbox"
+                      checked={identityConfirmed}
+                      onChange={(e) =>
+                        onChangeIdentityConfirmed?.(e.target.checked)
+                      }
+                      className="mt-0.5 w-4 h-4 rounded border-warning-border text-primary focus:ring-primary"
+                    />
+                    <span>
+                      Tôi xác nhận CV này là của tôi và vẫn muốn nộp đơn
+                    </span>
+                  </label>
+                </div>
+              )}
             </div>
           ) : (
             <p className="ml-7 text-xs text-text-muted">

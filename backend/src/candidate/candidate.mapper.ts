@@ -3,6 +3,11 @@ import type { CandidateProfileResponse } from '@viecngon/types';
 import { normalizeApplicationStatus } from 'src/applications/application-status.helper';
 import { sanitizeCvFileName } from 'src/cloudinary/cloudinary.service';
 import { formatSalaryDisplay } from 'src/common/utils/format-salary';
+import {
+  evaluateCvIdentity,
+  parseStoredJson,
+  type ExtractedCvIdentity,
+} from './utils/cv-identity-check.util';
 import { calculateCandidateProfileCompletion } from './utils/profile-completion.util';
 
 export type CandidateProfilePayload = Prisma.UngVienGetPayload<{
@@ -173,6 +178,15 @@ export function formatCandidateProfile(
       fileUrl: file.fileUrl,
       uploadedAt: file.ngayTaiLen,
       source: file.loaiFile || 'UPLOAD',
+      identityCheck: evaluateCvIdentity(
+        parseStoredJson<ExtractedCvIdentity>(file.extractedIdentityJson),
+        {
+          fullName: profile.tenUngVien || profile.taiKhoan?.tenNguoiDung || null,
+          email: profile.taiKhoan?.email || null,
+          phone: profile.taiKhoan?.sdt || null,
+        },
+        file.loaiFile || 'UPLOAD',
+      ),
     })),
     portfolios: (profile.portfolios || []).map((p) => ({
       id: p.maPortfolio,
