@@ -13,11 +13,9 @@ export class CreateDonXinViecDto {
   @IsString()
   coverLetter?: string; // Alias cho thư ứng tuyển
 
-  @IsOptional()
+  @IsNotEmpty({
+    message: 'Vui lòng chọn CV từ Thư viện CV hoặc tải lên CV PDF.',
+  })
   @IsString()
-  maCvFile?: string; // Mã file CV đã tải lên trong hệ thống
-
-  @IsOptional()
-  @IsString()
-  fileCvUrl?: string; // Link file CV (PDF) trực tiếp
+  maCvFile: string; // Mã file CV trong Thư viện (PDF tải lên hoặc CV tạo từ mẫu)
 }

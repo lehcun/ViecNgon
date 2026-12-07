@@ -43,6 +43,11 @@ import {
   sendEmployerPendingEmailHelper,
   truncateAuthText,
 } from './auth.helper';
+import type { AcceptTeamInviteDto } from './dto/accept-team-invite.dto';
+import {
+  acceptTeamInviteHelper,
+  previewTeamInviteHelper,
+} from './team-invite.helper';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { GoogleAuthDto } from './dto/google-auth.dto';
@@ -458,16 +463,20 @@ export class AuthService {
         tenNguoiDung: true,
         vaiTro: true,
         trangThai: true,
+        emailVerifiedAt: true,
         deletedAt: true,
       },
     });
 
-    if (
-      !account ||
-      account.deletedAt ||
-      account.vaiTro !== 'UNGVIEN' ||
-      normalizeAccountStatus(account.trangThai) !== 'CHUAKICHHOAT'
-    ) {
+    const isEligibleCandidate =
+      account?.vaiTro === 'UNGVIEN' &&
+      normalizeAccountStatus(account.trangThai) === 'CHUAKICHHOAT';
+    const isEligibleEmployer =
+      account?.vaiTro === 'NHATUYENDUNG' &&
+      !account.emailVerifiedAt &&
+      normalizeAccountStatus(account.trangThai) !== 'KHOA';
+
+    if (!account || account.deletedAt || (!isEligibleCandidate && !isEligibleEmployer)) {
       return {
         message:
           'Nếu email này đang chờ xác nhận trên hệ thống, liên kết xác nhận mới đã được gửi tới hộp thư của bạn.',
@@ -483,6 +492,7 @@ export class AuthService {
       email: account.email,
       displayName: account.tenNguoiDung || account.email,
       enforceCooldown: true,
+      isEmployer: account.vaiTro === 'NHATUYENDUNG',
     });
 
     return {
@@ -645,13 +655,25 @@ export class AuthService {
       };
     });
 
-    await sendEmployerPendingEmailHelper(
-      this.mailerService,
-      this.logger,
-      created.account.email,
-      created.account.tenNguoiDung,
-      created.companyName,
-    );
+    await Promise.all([
+      sendEmployerPendingEmailHelper(
+        this.mailerService,
+        this.logger,
+        created.account.email,
+        created.account.tenNguoiDung,
+        created.companyName,
+      ),
+      issueAndSendVerificationEmail({
+        prisma: this.prisma,
+        mailerService: this.mailerService,
+        logger: this.logger,
+        maTaiKhoan: created.account.maTaiKhoan,
+        email: created.account.email,
+        displayName: created.account.tenNguoiDung || created.account.email,
+        enforceCooldown: false,
+        isEmployer: true,
+      }),
+    ]);
 
     const normalizedStatus = normalizeAccountStatus(created.account.trangThai);
     const payload = {
@@ -714,7 +736,11 @@ export class AuthService {
         deletedAt: true,
         ungVien: { select: { avatarUrl: true, tenUngVien: true } },
         nhaTuyenDung: {
-          select: { hoTen: true, congTy: { select: { logoUrl: true } } },
+          select: {
+            hoTen: true,
+            vaiTroTrongCongTy: true,
+            congTy: { select: { logoUrl: true } },
+          },
         },
       },
     });
@@ -745,11 +771,34 @@ export class AuthService {
         account.tenNguoiDung,
       role: account.vaiTro,
       status: normalizedStatus,
+      ...(account.nhaTuyenDung
+        ? {
+            companyRole:
+              (account.nhaTuyenDung.vaiTroTrongCongTy ?? '')
+                .trim()
+                .toUpperCase() === 'OWNER'
+                ? 'OWNER'
+                : 'RECRUITER',
+          }
+        : {}),
       avatarUrl:
         account.ungVien?.avatarUrl ??
         account.nhaTuyenDung?.congTy?.logoUrl ??
         undefined,
     };
+  }
+
+  async previewEmployerInvite(token: string) {
+    return previewTeamInviteHelper(this.prisma, token);
+  }
+
+  async acceptEmployerInvite(dto: AcceptTeamInviteDto) {
+    return acceptTeamInviteHelper(
+      this.prisma,
+      this.jwtService,
+      this.auditLog,
+      dto,
+    );
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {

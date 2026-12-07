@@ -221,6 +221,8 @@ model CongTy {
   maSoThue         String?   @db.VarChar(20)
   giayPhepKdUrl    String?   @db.VarChar(255)
   trangThaiXacThuc String    @default("CHO_XAC_THUC") @db.VarChar(20) // CHO_XAC_THUC | DA_XAC_THUC | TU_CHOI
+  lyDoTuChoiKyb    String?   @db.NVarChar(500)
+  ngayXacThuc      DateTime?
 
   ngayTao          DateTime  @default(now())
   ngayCapNhat      DateTime  @default(now()) @updatedAt
@@ -232,6 +234,7 @@ model CongTy {
   nguoiTheoDois TheoDoiCongTy[] // Nối với tính năng Theo dõi
   chiNhanhs     ChiNhanh[] // Liên kết danh sách địa điểm
   muaQuangCaos  MuaQuangCao[]
+  loiMoiHrs     TeamInvite[]
 
   @@map("CONGTY")
 }
@@ -276,6 +279,7 @@ model NhaTuyenDung {
   // Quan hệ
   congViecs    CongViec[]
   muaQuangCaos MuaQuangCao[]
+  loiMoiDaGuis TeamInvite[] @relation("TeamInviteSender")
 
   @@map("NHATUYENDUNG")
 }
@@ -676,4 +680,27 @@ model NhatKyHoatDong {
   @@index([actorId, ngayTao])
   @@index([severity, ngayTao])
   @@map("NHAT_KY_HOAT_DONG")
+}
+
+// ---------------------------------------------------------
+// 22. BẢNG LỜI MỜI NHÂN SỰ HR VÀO DOANH NGHIỆP (Invite 24h)
+// ---------------------------------------------------------
+model TeamInvite {
+  maLoiMoi   String    @id @default(uuid()) @db.VarChar(50)
+  maCongTy   String    @db.VarChar(50)
+  congTy     CongTy    @relation(fields: [maCongTy], references: [maCongTy], onDelete: Cascade)
+  maNtdMoi   String    @db.VarChar(50)
+  nguoiMoi   NhaTuyenDung @relation("TeamInviteSender", fields: [maNtdMoi], references: [maNTD], onDelete: NoAction, onUpdate: NoAction)
+  email      String    @db.VarChar(100)
+  tokenHash  String    @unique @db.VarChar(128)
+  vaiTro     String    @default("RECRUITER") @db.VarChar(20)
+  trangThai  String    @default("PENDING") @db.VarChar(20) // PENDING | ACCEPTED | REVOKED
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([maCongTy, trangThai])
+  @@index([email, trangThai])
+  @@map("LOI_MOI_HR")
 }

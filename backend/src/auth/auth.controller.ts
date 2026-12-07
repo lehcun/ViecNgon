@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Get,
+  Param,
   Req,
   UnauthorizedException,
   Patch,
@@ -33,6 +34,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto';
+import { AcceptTeamInviteDto } from './dto/accept-team-invite.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 export interface JwtPayload {
@@ -206,16 +208,35 @@ export class AuthController {
     const { access_token, pendingApproval, user } =
       await this.authService.registerEmployer(dto);
 
-    // Chỉ cấp cookie đăng nhập nếu tài khoản đã ở trạng thái hoạt động
-    if (!pendingApproval) {
-      res.cookie('access_token', access_token, getAuthCookieOptions());
-    }
+    // Cấp cookie JWT mang trạng thái CHUAKICHHOAT để NTD theo dõi/bổ sung KYB tại /employer/pending-approval
+    res.cookie('access_token', access_token, getAuthCookieOptions());
 
     return {
       message: pendingApproval
-        ? 'Đăng ký doanh nghiệp thành công! Hồ sơ của bạn đang chờ Quản trị viên xét duyệt.'
+        ? 'Đăng ký doanh nghiệp thành công! Vui lòng xác nhận email và chờ Quản trị viên duyệt hồ sơ KYB.'
         : 'Đăng ký nhà tuyển dụng thành công',
       pendingApproval,
+      user,
+    };
+  }
+
+  @Get('employer-invite/:token')
+  async previewEmployerInvite(@Param('token') token: string) {
+    return this.authService.previewEmployerInvite(token);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('employer-invite/accept')
+  async acceptEmployerInvite(
+    @Body() dto: AcceptTeamInviteDto,
+    @Res({ passthrough: true }) res: express.Response,
+  ) {
+    const { access_token, user } =
+      await this.authService.acceptEmployerInvite(dto);
+    res.cookie('access_token', access_token, getAuthCookieOptions());
+    return {
+      message: 'Kích hoạt tài khoản nhân sự HR thành công!',
       user,
     };
   }

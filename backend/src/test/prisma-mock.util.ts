@@ -36,6 +36,7 @@ export function createPrismaMock(
     congTy: modelProxy(),
     chiNhanh: modelProxy(),
     nhaTuyenDung: modelProxy(),
+    teamInvite: modelProxy(),
     congViec: modelProxy(),
     congViecKyNang: modelProxy(),
     donXinViec: modelProxy(),

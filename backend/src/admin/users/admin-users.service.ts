@@ -15,8 +15,10 @@ import type {
   AdminUsersListResponse,
   DeleteAdminUserResponse,
 } from '@viecngon/types';
+import { isCorporateEmail } from '../../common/utils/email-domain.util';
 import { AuditLogService } from '../../audit/audit-log.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { moderateCompanyKybHelper } from './admin-users-kyb.helper';
 import {
   evaluateUserDeleteConstraints,
   TARGET_ACCOUNT_DELETE_SELECT,
@@ -29,6 +31,7 @@ import {
   USER_LIST_SELECT,
 } from './admin-users.mapper';
 import type { DeleteUserDto } from './dto/delete-user.dto';
+import type { ModerateKybDto } from './dto/moderate-kyb.dto';
 import type { QueryAdminUsersDto } from './dto/query-admin-users.dto';
 import type { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import type { UpdateUserStatusDto } from './dto/update-user-status.dto';
@@ -139,6 +142,7 @@ export class AdminUsersService {
       where: { maTaiKhoan: id, deletedAt: null },
       select: {
         ...USER_LIST_SELECT,
+        emailVerifiedAt: true,
         ungVien: {
           select: {
             maUngVien: true,
@@ -178,6 +182,8 @@ export class AdminUsersService {
                 maSoThue: true,
                 giayPhepKdUrl: true,
                 trangThaiXacThuc: true,
+                lyDoTuChoiKyb: true,
+                ngayXacThuc: true,
               },
             },
             _count: { select: { congViecs: true } },
@@ -237,6 +243,12 @@ export class AdminUsersService {
               | 'CHO_XAC_THUC'
               | 'DA_XAC_THUC'
               | 'TU_CHOI',
+            lyDoTuChoiKyb: account.nhaTuyenDung.congTy.lyDoTuChoiKyb ?? null,
+            ngayXacThuc: account.nhaTuyenDung.congTy.ngayXacThuc
+              ? account.nhaTuyenDung.congTy.ngayXacThuc.toISOString()
+              : null,
+            isCorporateEmail: isCorporateEmail(account.email),
+            emailVerified: Boolean(account.emailVerifiedAt),
             jobsCount: account.nhaTuyenDung._count.congViecs,
           }
         : null,
@@ -247,6 +259,22 @@ export class AdminUsersService {
         ngayTao: item.ngayTao.toISOString(),
       })),
     };
+  }
+
+  async moderateKyb(
+    targetId: string,
+    dto: ModerateKybDto,
+    currentAdminId: string,
+  ): Promise<AdminUserActionResponse> {
+    return moderateCompanyKybHelper({
+      prisma: this.prisma,
+      mailerService: this.mailerService,
+      auditLog: this.auditLog,
+      logger: this.logger,
+      targetId,
+      dto,
+      currentAdminId,
+    });
   }
 
   async updateStatus(
@@ -496,6 +524,18 @@ export class AdminUsersService {
             'Không thể hạ quyền Owner duy nhất đang hoạt động của doanh nghiệp. Vui lòng chỉ định ít nhất 1 Owner khác trước khi thay đổi.',
           );
         }
+      }
+
+      // Mỗi doanh nghiệp chỉ có 1 Owner -> hạ các Owner cũ thành RECRUITER khi chỉ định Owner mới
+      if (dto.vaiTroTrongCongTy === 'OWNER') {
+        await tx.nhaTuyenDung.updateMany({
+          where: {
+            maCongTy: target.nhaTuyenDung.maCongTy,
+            vaiTroTrongCongTy: 'OWNER',
+            maNTD: { not: target.nhaTuyenDung.maNTD },
+          },
+          data: { vaiTroTrongCongTy: 'RECRUITER' },
+        });
       }
 
       await tx.nhaTuyenDung.update({

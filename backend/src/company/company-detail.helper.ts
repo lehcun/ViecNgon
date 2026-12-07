@@ -181,5 +181,6 @@ export async function getCompanyDetailBySlugHelper(
     totalPosts: posts.length,
     posts,
     followerCount,
+    isVerified: company.trangThaiXacThuc === 'DA_XAC_THUC',
   };
 }

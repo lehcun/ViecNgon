@@ -2,24 +2,52 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { MailerService } from '@nestjs-modules/mailer';
+import { AuditLogService } from '../audit/audit-log.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { isCorporateEmail } from '../common/utils/email-domain.util';
 import {
   assertEmployerOwner,
   getEmployerContext,
 } from '../common/utils/employer-scope.helper';
 import { stripHtmlTags } from '../common/utils/html.util';
+import { ResubmitKybDto } from './dto/resubmit-kyb.dto';
+import {
+  CreateTeamInviteDto,
+  DeactivateTeamMemberDto,
+  UpdateTeamMemberRoleDto,
+} from './dto/team-management.dto';
+import { UpdateRecruiterAccountDto } from './dto/update-recruiter-account.dto';
 import { UpdateRecruiterDto } from './dto/update-recruiter.dto';
 import { UpdateSpotlightBannerDto } from './dto/update-spotlight-banner.dto';
 import {
   type CompanyTeamOverviewResponse,
   type EmployerDashboardOverviewResponse,
+  type EmployerKybStatusResponse,
   RecruiterJobMetricsResponse,
   SpotlightBannerConfigResponse,
+  type TeamInviteItem,
 } from '@viecngon/types';
 import { GetDashboardOverviewQueryDto } from './dto/get-dashboard-overview-query.dto';
 import { buildEmployerDashboardOverview } from './recruiter-dashboard.helper';
+import {
+  getEmployerKybStatusHelper,
+  resubmitEmployerKybHelper,
+  updateRecruiterAccountHelper,
+} from './recruiter-kyb.helper';
+import {
+  createTeamInviteHelper,
+  revokeTeamInviteHelper,
+} from './recruiter-team-invites.helper';
+import {
+  deactivateTeamMemberHelper,
+  reactivateTeamMemberHelper,
+  updateTeamMemberRoleHelper,
+} from './recruiter-team-members.helper';
 import { buildCompanyTeamOverview } from './recruiter-team.helper';
 import {
   CloudinaryService,
@@ -28,9 +56,13 @@ import {
 
 @Injectable()
 export class RecruiterService {
+  private readonly logger = new Logger(RecruiterService.name);
+
   constructor(
     private prisma: PrismaService,
     private cloudinaryService: CloudinaryService,
+    @Optional() private readonly mailerService?: MailerService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   // 1. Lấy hồ sơ nhà tuyển dụng (Gộp cả thông tin công ty)
@@ -132,8 +164,10 @@ export class RecruiterService {
           : ('RECRUITER' as const),
       account: {
         email: recruiter.taiKhoan.email,
-        userName: recruiter.taiKhoan.tenNguoiDung,
-        phoneNumber: recruiter.taiKhoan.sdt,
+        userName: recruiter.hoTen || recruiter.taiKhoan.tenNguoiDung,
+        phoneNumber: recruiter.soDienThoai ?? recruiter.taiKhoan.sdt,
+        title: recruiter.chucVu ?? null,
+        isCorporateEmail: isCorporateEmail(recruiter.taiKhoan.email),
       },
       company: {
         name: recruiter.congTy.tenCongTy,
@@ -230,17 +264,10 @@ export class RecruiterService {
   }
 
   async getJobMetrics(userId: string): Promise<RecruiterJobMetricsResponse> {
-    // 1. Tìm thông tin Nhà tuyển dụng và Công ty từ mã tài khoản
-    const recruiter = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: userId },
-      select: { maNTD: true, maCongTy: true },
-    });
-
-    if (!recruiter) {
-      throw new NotFoundException('Không tìm thấy thông tin Nhà tuyển dụng.');
-    }
-
-    const companyId = recruiter.maCongTy;
+    const ctx = await getEmployerContext(this.prisma, userId);
+    const jobScopeWhere = ctx.isOwner
+      ? { nhaTuyenDung: { maCongTy: ctx.maCongTy }, deletedAt: null }
+      : { maNTD: ctx.maNTD, deletedAt: null };
 
     // Các mốc thời gian để so sánh tăng trưởng
     const now = new Date();
@@ -263,15 +290,15 @@ export class RecruiterService {
       appsThisWeekCount,
       appsLastWeekCount,
     ] = await Promise.all([
-      // A. Tổng số tin đăng của công ty
+      // A. Tổng số tin đăng trong phạm vi quyền (Owner: công ty, Recruiter: cá nhân)
       this.prisma.congViec.count({
-        where: { nhaTuyenDung: { maCongTy: companyId } },
+        where: jobScopeWhere,
       }),
 
       // B. Số tin tạo mới trong tháng này
       this.prisma.congViec.count({
         where: {
-          nhaTuyenDung: { maCongTy: companyId },
+          ...jobScopeWhere,
           ngayDang: { gte: startOfCurrentMonth },
         },
       }),
@@ -279,30 +306,32 @@ export class RecruiterService {
       // C. Số tin đang tuyển / đang hoạt động
       this.prisma.congViec.count({
         where: {
-          nhaTuyenDung: { maCongTy: companyId },
-          trangThai: { in: ['DANG_TUYEN', 'Đang tuyển'] },
+          ...jobScopeWhere,
+          trangThai: { in: ['DANG_TUYEN', 'Đang tuyển', 'DA_DUYET'] },
         },
       }),
 
       // D. Số tin chờ kiểm duyệt
       this.prisma.congViec.count({
         where: {
-          nhaTuyenDung: { maCongTy: companyId },
+          ...jobScopeWhere,
           trangThai: { in: ['CHO_DUYET', 'Chờ duyệt'] },
         },
       }),
 
-      // E. Tổng số lượt ứng tuyển vào các bài đăng của công ty
+      // E. Tổng số lượt ứng tuyển vào các bài đăng trong phạm vi quyền
       this.prisma.donXinViec.count({
         where: {
-          congViec: { nhaTuyenDung: { maCongTy: companyId } },
+          deletedAt: null,
+          congViec: jobScopeWhere,
         },
       }),
 
       // F. Số CV nộp trong tuần này
       this.prisma.donXinViec.count({
         where: {
-          congViec: { nhaTuyenDung: { maCongTy: companyId } },
+          deletedAt: null,
+          congViec: jobScopeWhere,
           ngayNop: { gte: startOfCurrentWeek },
         },
       }),
@@ -310,7 +339,8 @@ export class RecruiterService {
       // G. Số CV nộp trong tuần trước (để tính % tăng trưởng)
       this.prisma.donXinViec.count({
         where: {
-          congViec: { nhaTuyenDung: { maCongTy: companyId } },
+          deletedAt: null,
+          congViec: jobScopeWhere,
           ngayNop: { gte: startOfLastWeek, lt: startOfCurrentWeek },
         },
       }),
@@ -592,5 +622,78 @@ export class RecruiterService {
     userId: string,
   ): Promise<CompanyTeamOverviewResponse> {
     return buildCompanyTeamOverview(this.prisma, userId);
+  }
+
+  async getKybStatus(userId: string): Promise<EmployerKybStatusResponse> {
+    return getEmployerKybStatusHelper(this.prisma, userId);
+  }
+
+  async resubmitKyb(
+    userId: string,
+    dto: ResubmitKybDto,
+  ): Promise<EmployerKybStatusResponse> {
+    return resubmitEmployerKybHelper(this.prisma, userId, dto);
+  }
+
+  async updateRecruiterAccount(
+    userId: string,
+    dto: UpdateRecruiterAccountDto,
+  ) {
+    return updateRecruiterAccountHelper(this.prisma, userId, dto);
+  }
+
+  async createTeamInvite(
+    userId: string,
+    dto: CreateTeamInviteDto,
+  ): Promise<TeamInviteItem> {
+    return createTeamInviteHelper(
+      this.prisma,
+      this.mailerService,
+      this.auditLog,
+      this.logger,
+      userId,
+      dto,
+    );
+  }
+
+  async revokeTeamInvite(userId: string, inviteId: string) {
+    return revokeTeamInviteHelper(this.prisma, this.auditLog, userId, inviteId);
+  }
+
+  async deactivateTeamMember(
+    userId: string,
+    memberId: string,
+    dto: DeactivateTeamMemberDto,
+  ) {
+    return deactivateTeamMemberHelper(
+      this.prisma,
+      this.auditLog,
+      userId,
+      memberId,
+      dto,
+    );
+  }
+
+  async reactivateTeamMember(userId: string, memberId: string) {
+    return reactivateTeamMemberHelper(
+      this.prisma,
+      this.auditLog,
+      userId,
+      memberId,
+    );
+  }
+
+  async updateTeamMemberRole(
+    userId: string,
+    memberId: string,
+    dto: UpdateTeamMemberRoleDto,
+  ) {
+    return updateTeamMemberRoleHelper(
+      this.prisma,
+      this.auditLog,
+      userId,
+      memberId,
+      dto,
+    );
   }
 }

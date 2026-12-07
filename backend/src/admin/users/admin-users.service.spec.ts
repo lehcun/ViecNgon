@@ -21,6 +21,10 @@ describe('AdminUsersService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
+    };
+    congTy: {
+      update: jest.Mock;
     };
     congViec: {
       findMany: jest.Mock;
@@ -74,6 +78,10 @@ describe('AdminUsersService', () => {
       nhaTuyenDung: {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
+        update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      congTy: {
         update: jest.fn(),
       },
       congViec: {
@@ -509,5 +517,63 @@ describe('AdminUsersService', () => {
       { data: { noiDung: string } },
     ];
     expect(thongBaoCall[0].data.noiDung).toContain('3 tin tuyển dụng');
+  });
+
+  it('duyệt và từ chối KYB doanh nghiệp cập nhật đúng CongTy và TaiKhoan', async () => {
+    prismaMock.taiKhoan.findFirst.mockResolvedValue({
+      maTaiKhoan: 'hr-pending-1',
+      email: 'owner@acme.vn',
+      tenNguoiDung: 'Owner Acme',
+      vaiTro: 'NHATUYENDUNG',
+      nhaTuyenDung: {
+        maNTD: 'ntd-1',
+        maCongTy: 'ct-1',
+        congTy: { maCongTy: 'ct-1', tenCongTy: 'Acme VN' },
+      },
+    });
+    prismaMock.taiKhoan.update.mockResolvedValue({
+      ...sampleRow,
+      maTaiKhoan: 'hr-pending-1',
+      email: 'owner@acme.vn',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'HOATDONG',
+    });
+
+    await service.moderateKyb('hr-pending-1', { action: 'APPROVE' }, 'admin-1');
+    expect(prismaMock.congTy.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { maCongTy: 'ct-1' },
+        data: expect.objectContaining({
+          trangThaiXacThuc: 'DA_XAC_THUC',
+          lyDoTuChoiKyb: null,
+        }),
+      }),
+    );
+
+    await expect(
+      service.moderateKyb('hr-pending-1', { action: 'REJECT', reason: '  ' }, 'admin-1'),
+    ).rejects.toThrow(BadRequestException);
+
+    prismaMock.taiKhoan.update.mockResolvedValue({
+      ...sampleRow,
+      maTaiKhoan: 'hr-pending-1',
+      email: 'owner@acme.vn',
+      vaiTro: 'NHATUYENDUNG',
+      trangThai: 'CHUAKICHHOAT',
+    });
+    await service.moderateKyb(
+      'hr-pending-1',
+      { action: 'REJECT', reason: 'Ảnh GPKD bị mờ' },
+      'admin-1',
+    );
+    expect(prismaMock.congTy.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { maCongTy: 'ct-1' },
+        data: expect.objectContaining({
+          trangThaiXacThuc: 'TU_CHOI',
+          lyDoTuChoiKyb: 'Ảnh GPKD bị mờ',
+        }),
+      }),
+    );
   });
 });

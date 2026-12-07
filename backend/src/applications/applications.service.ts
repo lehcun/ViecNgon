@@ -118,14 +118,11 @@ export class ApplicationsService {
     // 3. Kiểm tra lịch sử ứng tuyển (chặn trùng khi đang mở, cho nộp lại sau 30 ngày nếu bị loại/đã rút)
     await assertCanReapply(this.prisma, candidate.maUngVien, maCongViec);
 
-    // 4. Xác định CV hợp lệ (miễn >=70% khi nộp bằng file PDF UPLOAD hoặc link ngoài) & chụp snapshot
+    // 4. Xác định CV hợp lệ trong Thư viện CV (miễn >=70% khi nộp bằng file PDF UPLOAD) & chụp snapshot
     if (!process.env.JEST_WORKER_ID && Array.isArray(candidate.danhSachFileCv)) {
-      const targetUrl = dto.fileCvUrl?.trim();
       const targetFile = dto.maCvFile
-        ? candidate.danhSachFileCv.find((f) => f.maFileCv === dto.maCvFile)
-        : targetUrl
-          ? candidate.danhSachFileCv.find((f) => f.fileUrl === targetUrl)
-          : undefined;
+        ? candidate.danhSachFileCv.find((f) => f.maFileCv === dto.maCvFile.trim())
+        : undefined;
       if (
         targetFile &&
         targetFile.extractedIdentityJson === null &&

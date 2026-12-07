@@ -38,7 +38,7 @@ describe('ApplicationsService', () => {
     expect(service).toBeDefined();
   });
 
-  it('chặn nộp đơn bằng CV hệ thống khi hồ sơ dưới 70% nhưng cho phép dùng link CV ngoài', async () => {
+  it('chặn nộp đơn bằng CV hệ thống khi hồ sơ dưới 70%, chặn thiếu maCvFile và cho phép dùng PDF tải lên', async () => {
     const lowCompletionCandidate = {
       maUngVien: 'uv-1',
       tenUngVien: 'Nguyễn A',
@@ -59,6 +59,13 @@ describe('ApplicationsService', () => {
           fileUrl: 'https://cdn/system-cv.pdf',
           loaiFile: 'GENERATED',
           ngayTaiLen: new Date('2026-12-01'),
+        },
+        {
+          maFileCv: 'cv-upload-1',
+          tenFile: 'my-upload.pdf',
+          fileUrl: 'https://cdn/my-upload.pdf',
+          loaiFile: 'UPLOAD',
+          ngayTaiLen: new Date('2026-12-02'),
         },
       ],
     };
@@ -83,7 +90,6 @@ describe('ApplicationsService', () => {
         {
           maCongViec: 'job-1',
           maCvFile: 'cv-1',
-          fileCvUrl: 'https://cdn/system-cv.pdf',
         },
         'tk-1',
       ),
@@ -93,25 +99,25 @@ describe('ApplicationsService', () => {
       service.createApplication(
         {
           maCongViec: 'job-1',
-          fileCvUrl: 'https://cdn/system-cv.pdf',
+          maCvFile: '',
         },
         'tk-1',
       ),
     ).rejects.toThrow(BadRequestException);
 
     prisma.donXinViec.create.mockResolvedValue({
-      maDon: 'don-ext',
-      fileCvUrl: 'https://drive.google.com/file/d/external',
+      maDon: 'don-upload',
+      fileCvUrl: 'https://cdn/my-upload.pdf',
     });
 
-    const externalRes = await service.createApplication(
+    const uploadRes = await service.createApplication(
       {
         maCongViec: 'job-1',
-        fileCvUrl: 'https://drive.google.com/file/d/external',
+        maCvFile: 'cv-upload-1',
       },
       'tk-1',
     );
-    expect(externalRes.data.maDon).toBe('don-ext');
+    expect(uploadRes.data.maDon).toBe('don-upload');
   });
 
   it('cho phép nộp đơn bằng CV hệ thống khi hồ sơ đạt >= 70%', async () => {
@@ -162,7 +168,6 @@ describe('ApplicationsService', () => {
       {
         maCongViec: 'job-1',
         maCvFile: 'cv-1',
-        fileCvUrl: 'https://cdn/system-cv.pdf',
       },
       'tk-1',
     );
@@ -195,7 +200,7 @@ describe('ApplicationsService', () => {
       service.createApplication(
         {
           maCongViec: 'job-draft',
-          fileCvUrl: 'https://drive.google.com/file/d/external',
+          maCvFile: 'cv-upload-1',
         },
         'tk-1',
       ),

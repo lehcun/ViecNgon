@@ -296,6 +296,7 @@ export interface CompanyDetailResponse {
   posts?: CompanyPostItem[];
   followerCount?: number;
   isFollowing?: boolean;
+  isVerified?: boolean;
 }
 
 // =====================================================================
@@ -359,6 +360,7 @@ export interface CompanyDirectoryItem {
   rating: number | null;
   reviewCount: number;
   verified?: boolean;
+  isVerified?: boolean;
 }
 
 export interface CompanyDirectoryResponse {
@@ -424,6 +426,7 @@ export interface JobCompanySummary {
   workingTime: string | null;
   otPolicy: string | null;
   website: string | null;
+  isVerified?: boolean;
 }
 
 export type JobPromotionBadge =
@@ -552,6 +555,7 @@ export interface CongTyData {
   thoiGianLamViec: string | null;
   chinhSachOT: string | null;
   giaiThuong: string | null;
+  trangThaiXacThuc?: string;
 }
 
 export interface NhaTuyenDungData {
@@ -839,10 +843,9 @@ export interface CreateCvFilePayload {
 
 export interface ApplyJobPayload {
   maCongViec: string;
-  maCvFile?: string;
+  maCvFile: string;
   coverLetter?: string;
   chiTiet?: string;
-  fileCvUrl?: string;
 }
 
 import type { SharedCandidateEvaluationDto } from "./reviews.types";
@@ -947,6 +950,28 @@ export interface RecruiterProfileResponse {
     count: number;
     list: DashboardJobItem[];
   };
+}
+
+export type CompanyKybStatus = "CHO_XAC_THUC" | "DA_XAC_THUC" | "TU_CHOI";
+
+export interface EmployerKybStatusResponse {
+  accountStatus: AccountStatus;
+  email: string;
+  emailVerified: boolean;
+  isCorporateEmail: boolean;
+  companyId: string;
+  companyName: string;
+  companySlug: string;
+  taxCode: string | null;
+  businessLicenseUrl: string | null;
+  kybStatus: CompanyKybStatus;
+  rejectionReason: string | null;
+  verifiedAt: string | null;
+}
+
+export interface ResubmitKybPayload {
+  taxCode: string;
+  businessLicenseUrl: string;
 }
 
 export interface UpdateRecruiterPayload {

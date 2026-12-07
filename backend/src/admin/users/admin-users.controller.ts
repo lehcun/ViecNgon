@@ -18,6 +18,7 @@ import { AdminOnly } from '../../auth/decorators/admin-only.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AdminUsersService } from './admin-users.service';
 import { DeleteUserDto } from './dto/delete-user.dto';
+import { ModerateKybDto } from './dto/moderate-kyb.dto';
 import { QueryAdminUsersDto } from './dto/query-admin-users.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
@@ -43,6 +44,15 @@ export class AdminUsersController {
   @Get(':id')
   findOne(@Param('id') id: string): Promise<AdminUserDetailResponse> {
     return this.adminUsersService.findOne(id);
+  }
+
+  @Patch(':id/kyb')
+  moderateKyb(
+    @Param('id') id: string,
+    @Body() dto: ModerateKybDto,
+    @CurrentUser('userId') currentAdminId: string,
+  ): Promise<AdminUserActionResponse> {
+    return this.adminUsersService.moderateKyb(id, dto, currentAdminId);
   }
 
   @Patch(':id/status')

@@ -80,6 +80,7 @@ describe('AuthService', () => {
       ungVien: null,
       nhaTuyenDung: {
         hoTen: 'HR Pending',
+        vaiTroTrongCongTy: 'RECRUITER',
         congTy: { logoUrl: null },
       },
     });
@@ -92,6 +93,7 @@ describe('AuthService', () => {
       name: 'HR Pending',
       role: 'NHATUYENDUNG',
       status: 'CHUAKICHHOAT',
+      companyRole: 'RECRUITER',
       avatarUrl: undefined,
     });
   });

@@ -99,6 +99,10 @@ export interface AdminUserDetailResponse extends AdminUserListItem {
     maSoThue?: string | null;
     giayPhepKdUrl?: string | null;
     trangThaiXacThuc?: AdminCompanyKybStatus;
+    lyDoTuChoiKyb?: string | null;
+    ngayXacThuc?: string | null;
+    isCorporateEmail?: boolean;
+    emailVerified?: boolean;
     jobsCount: number;
   } | null;
   recentNotifications: Array<{
@@ -111,6 +115,11 @@ export interface AdminUserDetailResponse extends AdminUserListItem {
 
 export interface UpdateAdminUserStatusPayload {
   trangThai: 'HOATDONG' | 'KHOA';
+  reason?: string;
+}
+
+export interface ModerateKybPayload {
+  action: 'APPROVE' | 'REJECT';
   reason?: string;
 }
 

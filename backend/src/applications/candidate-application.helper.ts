@@ -69,64 +69,52 @@ export function resolveApplicationCv(
   dto: CreateDonXinViecDto,
 ): {
   finalCvUrl: string;
-  maFileCv: string | null;
+  maFileCv: string;
   identityCheckJson: string | null;
 } {
-  const trimmedUrl = dto.fileCvUrl?.trim();
   const cvFiles = candidate.danhSachFileCv ?? [];
+  const requestedCvId = dto.maCvFile?.trim();
 
-  let selectedFile: (typeof cvFiles)[number] | undefined;
-  if (dto.maCvFile) {
-    selectedFile = cvFiles.find((f) => f.maFileCv === dto.maCvFile);
-    if (!selectedFile) {
-      throw new BadRequestException(
-        'File CV không tồn tại trong thư viện của bạn.',
-      );
-    }
-  } else if (trimmedUrl) {
-    selectedFile = cvFiles.find((f) => f.fileUrl === trimmedUrl);
+  if (!requestedCvId) {
+    throw new BadRequestException(
+      'Vui lòng chọn CV PDF đã tải lên hoặc CV tạo từ mẫu trong Thư viện CV.',
+    );
   }
 
-  const isUploadedPdf =
-    Boolean(selectedFile) && (selectedFile?.loaiFile || 'UPLOAD') === 'UPLOAD';
-  const isExternalUrl =
-    !selectedFile && Boolean(trimmedUrl) && trimmedUrl !== candidate.cvUrl;
+  const selectedFile = cvFiles.find((f) => f.maFileCv === requestedCvId);
+  if (!selectedFile) {
+    throw new BadRequestException(
+      'File CV không tồn tại trong thư viện của bạn.',
+    );
+  }
 
-  if (!isUploadedPdf && !isExternalUrl) {
+  const source = selectedFile.loaiFile || 'UPLOAD';
+  const isUploadedPdf = source === 'UPLOAD';
+
+  if (!isUploadedPdf) {
     const completion = calculateCandidateProfileCompletion(candidate);
     if (completion < MIN_PROFILE_COMPLETION_FOR_CV) {
       throw new BadRequestException(
-        `Hồ sơ của bạn hiện đạt ${completion}%. Cần hoàn thiện tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% để ứng tuyển bằng CV hệ thống, hoặc vui lòng tải lên CV PDF.`,
+        `Hồ sơ của bạn hiện đạt ${completion}%. Cần hoàn thiện tối thiểu ${MIN_PROFILE_COMPLETION_FOR_CV}% để ứng tuyển bằng CV tạo từ mẫu, hoặc vui lòng tải lên CV PDF.`,
       );
     }
   }
 
-  const resolvedUrl =
-    selectedFile?.fileUrl || trimmedUrl || candidate.cvUrl || undefined;
-  if (!resolvedUrl) {
-    throw new BadRequestException('Vui lòng cung cấp CV để ứng tuyển.');
-  }
-
-  let identityCheckJson: string | null = null;
-  if (selectedFile) {
-    const source = selectedFile.loaiFile || 'UPLOAD';
-    const checkResult = evaluateCvIdentity(
-      parseStoredJson<ExtractedCvIdentity>(selectedFile.extractedIdentityJson),
-      {
-        fullName:
-          candidate.tenUngVien || candidate.taiKhoan?.tenNguoiDung || null,
-        email: candidate.taiKhoan?.email || null,
-        phone: candidate.taiKhoan?.sdt || null,
-      },
-      source,
-    );
-    identityCheckJson = JSON.stringify(checkResult);
-  }
+  const checkResult = evaluateCvIdentity(
+    parseStoredJson<ExtractedCvIdentity>(selectedFile.extractedIdentityJson),
+    {
+      fullName:
+        candidate.tenUngVien || candidate.taiKhoan?.tenNguoiDung || null,
+      email: candidate.taiKhoan?.email || null,
+      phone: candidate.taiKhoan?.sdt || null,
+    },
+    source,
+  );
 
   return {
-    finalCvUrl: resolvedUrl.slice(0, 255),
-    maFileCv: selectedFile?.maFileCv ?? null,
-    identityCheckJson,
+    finalCvUrl: selectedFile.fileUrl.slice(0, 255),
+    maFileCv: selectedFile.maFileCv,
+    identityCheckJson: JSON.stringify(checkResult),
   };
 }
 

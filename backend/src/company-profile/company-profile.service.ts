@@ -44,6 +44,11 @@ import { UpdateCompanyProfileDto } from './dto/update-company-profile.dto';
 export class CompanyProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async assertOwnerForMediaUpload(userId: string): Promise<void> {
+    const recruiter = await getEmployerContext(this.prisma, userId);
+    assertEmployerOwner(recruiter, 'tải lên hình ảnh hồ sơ doanh nghiệp');
+  }
+
   async getCompanyProfile(userId: string): Promise<CompanyProfileResponse> {
     const recruiter = await this.prisma.nhaTuyenDung.findUnique({
       where: { maTaiKhoan: userId },

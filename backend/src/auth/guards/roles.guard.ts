@@ -5,6 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ALLOW_PENDING_EMPLOYER_KEY } from '../decorators/allow-pending-employer.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { AuthUser } from './jwt-auth.guard';
 
@@ -32,8 +33,14 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
+    const allowPendingEmployer = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_PENDING_EMPLOYER_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
     // Chặn Nhà tuyển dụng chưa kích hoạt truy cập các API nghiệp vụ NTD
     if (
+      !allowPendingEmployer &&
       user.role === 'NHATUYENDUNG' &&
       requiredRoles.includes('NHATUYENDUNG') &&
       (user.status === 'CHUAKICHHOAT' || user.status === 'CHODUYET')

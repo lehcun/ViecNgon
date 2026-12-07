@@ -107,8 +107,10 @@ export class CompanyProfileController {
     }),
   )
   async uploadImage(
+    @CurrentUser('userId') userId: string,
     @UploadedFile() file: UploadedBinaryFile,
   ): Promise<UploadedImageResponse> {
+    await this.companyProfileService.assertOwnerForMediaUpload(userId);
     const url = await this.cloudinaryService.uploadImage(
       file,
       'viecngon_company_media',

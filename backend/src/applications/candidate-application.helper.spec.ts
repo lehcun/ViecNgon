@@ -63,6 +63,13 @@ describe('CandidateApplicationHelpers', () => {
         maCvFile: 'cv-gen',
       }),
     ).toThrow(BadRequestException);
+
+    expect(() =>
+      resolveApplicationCv(lowCandidate, {
+        maCongViec: 'job-1',
+        maCvFile: 'cv-not-found',
+      }),
+    ).toThrow(BadRequestException);
   });
 
   it('assertCanReapply chặn khi đơn đang mở, chặn trong cooldown 30 ngày và cho phép sau 30 ngày', async () => {

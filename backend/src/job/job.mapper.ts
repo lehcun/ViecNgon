@@ -97,6 +97,7 @@ export function formatJobData(
       workingTime: company.thoiGianLamViec,
       otPolicy: company.chinhSachOT,
       website: company.website,
+      isVerified: company.trangThaiXacThuc === 'DA_XAC_THUC',
     },
   };
 }

@@ -55,6 +55,7 @@ export interface CompanyDetailRecord {
   chinhSachOT: string | null;
   giaiThuong: string | null;
   hinhAnhCongTyJson: string | null;
+  trangThaiXacThuc?: string;
   chiNhanhs: CompanyDetailBranchRow[];
   baiViets: CompanyDetailPostRow[];
   _count?: { nguoiTheoDois: number };

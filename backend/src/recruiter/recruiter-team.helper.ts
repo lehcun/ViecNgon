@@ -2,13 +2,16 @@ import type {
   AccountStatus,
   CompanyTeamMemberWorkload,
   CompanyTeamOverviewResponse,
+  TeamInviteItem,
 } from '@viecngon/types';
 import { normalizeApplicationStatus } from '../applications/application-status.helper';
+import { isCorporateEmail } from '../common/utils/email-domain.util';
 import {
   assertEmployerOwner,
   getEmployerContext,
 } from '../common/utils/employer-scope.helper';
 import type { PrismaService } from '../prisma/prisma.service';
+import { computeCompanySeatQuota } from './recruiter-seat-limit.helper';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -67,9 +70,11 @@ export async function buildCompanyTeamOverview(
   const ctx = await getEmployerContext(prisma, userId);
   assertEmployerOwner(ctx, 'xem danh sách và khối lượng công việc đội ngũ HR');
 
-  const { startOfTodayVN, endOfTodayVN } = getVnTodayBounds(new Date());
+  const now = new Date();
+  const { startOfTodayVN, endOfTodayVN } = getVnTodayBounds(now);
+  const sevenDaysAgo = new Date(now.getTime() - 7 * DAY_MS);
 
-  const [company, rawMembers] = await Promise.all([
+  const [company, rawMembers, seatQuota, rawInvites] = await Promise.all([
     prisma.congTy.findUnique({
       where: { maCongTy: ctx.maCongTy },
       select: { tenCongTy: true },
@@ -103,6 +108,21 @@ export async function buildCompanyTeamOverview(
               },
             },
           },
+        },
+      },
+    }),
+    computeCompanySeatQuota(prisma, ctx.maCongTy),
+    prisma.teamInvite.findMany({
+      where: {
+        maCongTy: ctx.maCongTy,
+        trangThai: 'PENDING',
+        createdAt: { gte: sevenDaysAgo },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      include: {
+        nguoiMoi: {
+          select: { hoTen: true, taiKhoan: { select: { email: true } } },
         },
       },
     }),
@@ -148,6 +168,7 @@ export async function buildCompanyTeamOverview(
         vaiTroTrongCongTy: role,
         accountStatus: (m.taiKhoan.trangThai as AccountStatus) || 'HOATDONG',
         isCurrentUser: m.maNTD === ctx.maNTD,
+        isCorporateEmail: isCorporateEmail(m.taiKhoan.email),
         activeJobsCount,
         totalJobsCount: (m.congViecs ?? []).length,
         unreviewedApplicationsCount,
@@ -165,6 +186,19 @@ export async function buildCompanyTeamOverview(
       return a.hoTen.localeCompare(b.hoTen, 'vi');
     });
 
+  const pendingInvites: TeamInviteItem[] = (rawInvites ?? []).map((inv) => ({
+    id: inv.maLoiMoi,
+    email: inv.email,
+    role: 'RECRUITER',
+    status: inv.expiresAt <= now ? 'EXPIRED' : 'PENDING',
+    expiresAt: inv.expiresAt.toISOString(),
+    createdAt: inv.createdAt.toISOString(),
+    invitedByName:
+      inv.nguoiMoi?.hoTen?.trim() ||
+      inv.nguoiMoi?.taiKhoan?.email ||
+      'Owner doanh nghiệp',
+  }));
+
   return {
     companyName: company?.tenCongTy || 'Quý doanh nghiệp',
     summary: {
@@ -179,5 +213,7 @@ export async function buildCompanyTeamOverview(
       totalTodayInterviews: members.reduce((s, m) => s + m.todayInterviewsCount, 0),
     },
     members,
+    seatQuota,
+    pendingInvites,
   };
 }

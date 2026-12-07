@@ -173,6 +173,7 @@ export async function getCompanyDirectoryHelper(
       rating: reviewCount > 0 ? (reviewStats?.avgRating ?? null) : null,
       reviewCount,
       verified: company.trangThaiXacThuc === 'DA_XAC_THUC',
+      isVerified: company.trangThaiXacThuc === 'DA_XAC_THUC',
     };
   });
 

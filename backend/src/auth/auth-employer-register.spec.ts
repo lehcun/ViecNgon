@@ -24,6 +24,10 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
       thongBao: {
         createMany: jest.fn(),
       },
+      emailVerificationToken: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: jest.fn().mockResolvedValue({ maToken: 'evt-1' }),
+      },
     };
 
     const prisma = {
@@ -32,6 +36,10 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
       },
       congTy: {
         findFirst: jest.fn(),
+      },
+      emailVerificationToken: {
+        findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
       },
       $transaction: jest.fn(
         async (cb: (client: typeof tx) => Promise<unknown>) => cb(tx),

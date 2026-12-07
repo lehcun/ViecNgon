@@ -41,6 +41,7 @@ export async function fetchCompanyDetailRecord(
       chinhSachOT: true,
       giaiThuong: true,
       hinhAnhCongTyJson: true,
+      trangThaiXacThuc: true,
       chiNhanhs: {
         orderBy: { thanhPho: 'asc' },
         select: {

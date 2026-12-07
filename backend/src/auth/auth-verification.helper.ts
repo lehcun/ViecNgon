@@ -24,8 +24,13 @@ function escapeHtml(text: string): string {
 export function buildVerifyEmailHtml(params: {
   displayName: string;
   verifyUrl: string;
+  isEmployer?: boolean;
 }): string {
   const safeName = escapeHtml(params.displayName);
+  const accountTypeLabel = params.isEmployer ? 'Nhà tuyển dụng' : 'Ứng viên';
+  const actionNote = params.isEmployer
+    ? 'Vui lòng bấm vào nút bên dưới để xác nhận địa chỉ email công việc của bạn trong lúc chờ Quản trị viên duyệt hồ sơ KYB:'
+    : 'Vui lòng bấm vào nút bên dưới để xác nhận địa chỉ email và kích hoạt tài khoản của bạn:';
   return `
     <div style="font-family: Arial, Helvetica, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a; line-height: 1.6;">
       <div style="background: #0f172a; padding: 20px 28px; border-radius: 12px 12px 0 0;">
@@ -35,8 +40,8 @@ export function buildVerifyEmailHtml(params: {
         <h2 style="margin: 0 0 12px; font-size: 20px; color: #0f172a;">Xác nhận địa chỉ email của bạn</h2>
         <p style="margin: 0 0 14px; color: #334155;">Xin chào <strong>${safeName}</strong>,</p>
         <p style="margin: 0 0 20px; color: #334155;">
-          Cảm ơn bạn đã đăng ký tài khoản Ứng viên trên <strong>ViecNgon</strong>.
-          Vui lòng bấm vào nút bên dưới để xác nhận địa chỉ email và kích hoạt tài khoản của bạn:
+          Cảm ơn bạn đã đăng ký tài khoản ${accountTypeLabel} trên <strong>ViecNgon</strong>.
+          ${actionNote}
         </p>
         <div style="margin: 24px 0;">
           <a href="${params.verifyUrl}"
@@ -68,6 +73,7 @@ export async function issueAndSendVerificationEmail(params: {
   email: string;
   displayName: string;
   enforceCooldown?: boolean;
+  isEmployer?: boolean;
 }): Promise<{ cooldownSeconds: number; mailSent: boolean }> {
   const {
     prisma,
@@ -77,6 +83,7 @@ export async function issueAndSendVerificationEmail(params: {
     email,
     displayName,
     enforceCooldown = true,
+    isEmployer = false,
   } = params;
 
   const now = new Date();
@@ -148,7 +155,7 @@ export async function issueAndSendVerificationEmail(params: {
     await mailerService.sendMail({
       to: email,
       subject: '[ViecNgon] Xác nhận địa chỉ email tài khoản của bạn',
-      html: buildVerifyEmailHtml({ displayName, verifyUrl }),
+      html: buildVerifyEmailHtml({ displayName, verifyUrl, isEmployer }),
     });
     mailSent = true;
   } catch (error) {
@@ -181,6 +188,7 @@ export async function confirmCandidateEmailVerification(
           email: true,
           vaiTro: true,
           trangThai: true,
+          emailVerifiedAt: true,
           deletedAt: true,
         },
       },
@@ -198,10 +206,16 @@ export async function confirmCandidateEmailVerification(
     );
   }
 
-  if (record.taiKhoan.trangThai === 'HOATDONG') {
+  const isEmployer = record.taiKhoan.vaiTro === 'NHATUYENDUNG';
+
+  if (
+    record.taiKhoan.emailVerifiedAt ||
+    (!isEmployer && record.taiKhoan.trangThai === 'HOATDONG')
+  ) {
     return {
-      message:
-        'Email của bạn đã được xác nhận trước đó. Bạn có thể đăng nhập ngay.',
+      message: isEmployer
+        ? 'Email doanh nghiệp của bạn đã được xác nhận trước đó.'
+        : 'Email của bạn đã được xác nhận trước đó. Bạn có thể đăng nhập ngay.',
       email: record.taiKhoan.email,
     };
   }
@@ -224,15 +238,17 @@ export async function confirmCandidateEmailVerification(
     await tx.taiKhoan.update({
       where: { maTaiKhoan: record.maTaiKhoan },
       data: {
-        trangThai: 'HOATDONG',
+        // NTD vẫn giữ CHUAKICHHOAT cho đến khi Admin duyệt KYB xong
+        ...(isEmployer ? {} : { trangThai: 'HOATDONG' }),
         emailVerifiedAt: now,
       },
     });
   });
 
   return {
-    message:
-      'Xác nhận email thành công! Bạn có thể đăng nhập vào ViecNgon ngay bây giờ.',
+    message: isEmployer
+      ? 'Xác nhận email thành công! Hồ sơ doanh nghiệp của bạn đang chờ Quản trị viên duyệt KYB.'
+      : 'Xác nhận email thành công! Bạn có thể đăng nhập vào ViecNgon ngay bây giờ.',
     email: record.taiKhoan.email,
   };
 }

@@ -27,8 +27,14 @@ describe('RecruiterService', () => {
     service = module.get<RecruiterService>(RecruiterService);
   });
 
-  it('tính toán đúng các chỉ số getJobMetrics', async () => {
-    prisma.nhaTuyenDung.findUnique.mockResolvedValue({ maCongTy: 'ct-1' });
+  it('tính toán đúng các chỉ số getJobMetrics cho OWNER (toàn công ty) và RECRUITER (chỉ tin cá nhân)', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maTaiKhoan: 'user-hr',
+      maCongTy: 'ct-1',
+      hoTen: 'Owner',
+      vaiTroTrongCongTy: 'OWNER',
+    });
     prisma.congViec.count
       .mockResolvedValueOnce(10)
       .mockResolvedValueOnce(2)
@@ -44,6 +50,23 @@ describe('RecruiterService', () => {
     expect(metrics.activeJobs.count).toBe(6);
     expect(metrics.pendingJobs.count).toBe(1);
     expect(metrics.totalApplications.percentChangeThisWeek).toBe(50);
+
+    // RECRUITER chỉ xem số liệu tin của chính mình (chống rò rỉ toàn công ty)
+    prisma.congViec.count.mockClear();
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-2',
+      maTaiKhoan: 'user-recruiter',
+      maCongTy: 'ct-1',
+      hoTen: 'HR 2',
+      vaiTroTrongCongTy: 'RECRUITER',
+    });
+    prisma.congViec.count.mockResolvedValue(2);
+    prisma.donXinViec.count.mockResolvedValue(5);
+
+    await service.getJobMetrics('user-recruiter');
+    expect(prisma.congViec.count).toHaveBeenCalledWith({
+      where: { maNTD: 'hr-2', deletedAt: null },
+    });
   });
 
   it('trả về getSpotlightBannerConfig và làm sạch HTML ở defaultTagline', async () => {
@@ -94,5 +117,40 @@ describe('RecruiterService', () => {
         bannerTagline: 'New',
       }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('đồng bộ TaiKhoan và NhaTuyenDung khi updateRecruiterAccount', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maTaiKhoan: 'user-hr',
+    });
+    prisma.taiKhoan.update.mockResolvedValue({
+      email: 'hr@acme.vn',
+      tenNguoiDung: 'Trần Văn HR',
+      sdt: '0909888777',
+    });
+    prisma.nhaTuyenDung.update.mockResolvedValue({
+      hoTen: 'Trần Văn HR',
+      chucVu: 'Talent Lead',
+      soDienThoai: '0909888777',
+    });
+
+    const result = await service.updateRecruiterAccount('user-hr', {
+      hoTen: 'Trần Văn HR',
+      chucVu: 'Talent Lead',
+      soDienThoai: '0909888777',
+    });
+
+    expect(prisma.taiKhoan.update).toHaveBeenCalledWith({
+      where: { maTaiKhoan: 'user-hr' },
+      data: { tenNguoiDung: 'Trần Văn HR', sdt: '0909888777' },
+      select: { email: true, tenNguoiDung: true, sdt: true },
+    });
+    expect(result.account).toEqual({
+      email: 'hr@acme.vn',
+      hoTen: 'Trần Văn HR',
+      chucVu: 'Talent Lead',
+      soDienThoai: '0909888777',
+    });
   });
 });
