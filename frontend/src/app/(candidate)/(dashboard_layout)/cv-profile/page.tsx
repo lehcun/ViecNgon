@@ -245,7 +245,12 @@ export default function CandidateProfilePage() {
         message={deleteModal.message}
         isPending={isDeletingAny}
       />
-      <AiCvUploadModal isOpen={isAiCvModalOpen} onClose={() => setIsAiCvModalOpen(false)} />
+      <AiCvUploadModal
+        key={`ai-cv-${Boolean(candidateProfile?.aiDataConsentAt)}`}
+        isOpen={isAiCvModalOpen}
+        onClose={() => setIsAiCvModalOpen(false)}
+        hasAiConsent={Boolean(candidateProfile?.aiDataConsentAt)}
+      />
 
       <input
         ref={avatarFileInputRef}

@@ -1,3 +1,5 @@
+import { BRAND_CONFIG } from "@/constants/brand";
+
 export interface CalendarEventInput {
   title: string;
   start: Date | string;
@@ -60,7 +62,7 @@ export function downloadIcsFile(
     "PRODID:-//ViecNgon//Candidate Portal//VI",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    `UID:${nowStamp}-${Math.random().toString(36).slice(2, 10)}@viecngon.vn`,
+    `UID:${nowStamp}-${Math.random().toString(36).slice(2, 10)}@${BRAND_CONFIG.domain}`,
     `DTSTAMP:${nowStamp}`,
     `DTSTART:${toUtcCompactIso(startDate)}`,
     `DTEND:${toUtcCompactIso(endDate)}`,

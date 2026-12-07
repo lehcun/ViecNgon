@@ -1,12 +1,26 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ParseCvResponse } from "@viecngon/types";
 import toast from "react-hot-toast";
+import { candidateKeys } from "@/queries/queryKeys";
+
+export type ParseCvMutationInput =
+  | File
+  | { file: File; aiConsentAccepted?: boolean };
 
 export const useParseCv = () => {
-  return useMutation<ParseCvResponse, Error, File>({
-    mutationFn: async (file: File) => {
+  const queryClient = useQueryClient();
+
+  return useMutation<ParseCvResponse, Error, ParseCvMutationInput>({
+    mutationFn: async (input: ParseCvMutationInput) => {
+      const file = input instanceof File ? input : input.file;
+      const aiConsentAccepted =
+        input instanceof File ? false : Boolean(input.aiConsentAccepted);
+
       const formData = new FormData();
       formData.append("file", file);
+      if (aiConsentAccepted) {
+        formData.append("aiConsentAccepted", "true");
+      }
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/candidate/cv/parse`,
@@ -28,10 +42,10 @@ export const useParseCv = () => {
     },
     onSuccess: () => {
       toast.success("AI đã bóc tách dữ liệu CV thành công!");
+      void queryClient.invalidateQueries({ queryKey: candidateKeys.profile() });
     },
     onError: (error) => {
       toast.error(error.message || "Có lỗi xảy ra khi bóc tách CV.");
     },
   });
 };
-

@@ -12,7 +12,16 @@ import { calculateCandidateProfileCompletion } from './utils/profile-completion.
 
 export type CandidateProfilePayload = Prisma.UngVienGetPayload<{
   include: {
-    taiKhoan: { select: { email: true; sdt: true; tenNguoiDung: true } };
+    taiKhoan: {
+      select: {
+        email: true;
+        sdt: true;
+        tenNguoiDung: true;
+        provider: true;
+        privacyConsentAt: true;
+        aiDataConsentAt: true;
+      };
+    };
     kyNangs: { include: { kyNang: true } };
     kinhNghiems: true;
     hocVans: true;
@@ -129,6 +138,12 @@ export function formatCandidateProfile(
     cvUrl: profile.cvUrl,
     personalLink: profile.personalLink ?? null,
     openToWork: profile.trangThaiPortfolio === 'ON',
+    privacyConsentAt: profile.taiKhoan?.privacyConsentAt
+      ? profile.taiKhoan.privacyConsentAt.toISOString()
+      : null,
+    aiDataConsentAt: profile.taiKhoan?.aiDataConsentAt
+      ? profile.taiKhoan.aiDataConsentAt.toISOString()
+      : null,
     address: profile.diaChi,
     aboutMe: profile.gioiThieuBanThan,
     defaultCvType: profile.loaiCvMacDinh,
@@ -138,6 +153,7 @@ export function formatCandidateProfile(
       email: profile.taiKhoan?.email ?? '',
       userName: profile.taiKhoan?.tenNguoiDung ?? profile.tenUngVien,
       phoneNumber: profile.taiKhoan?.sdt ?? null,
+      provider: profile.taiKhoan?.provider ?? 'LOCAL',
     },
     skills: (profile.kyNangs ?? []).map((k) => ({
       skillId: k.maKyNang,

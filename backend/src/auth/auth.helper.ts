@@ -1,6 +1,28 @@
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { createHash, randomInt } from 'crypto';
+import type express from 'express';
+import { BRAND_CONSTANTS } from '../common/constants/brand.constants';
+
+export function getBaseAuthCookieOptions(): express.CookieOptions {
+  const isProd = process.env.NODE_ENV === 'production';
+  const rawSameSite = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
+  const sameSite: 'lax' | 'strict' | 'none' =
+    rawSameSite === 'lax' || rawSameSite === 'strict' || rawSameSite === 'none'
+      ? rawSameSite
+      : isProd
+        ? 'none'
+        : 'lax';
+  const domain = process.env.COOKIE_DOMAIN?.trim() || undefined;
+
+  return {
+    httpOnly: true,
+    secure: isProd || sameSite === 'none',
+    sameSite,
+    path: '/',
+    ...(domain ? { domain } : {}),
+  };
+}
 
 export interface GoogleJwtPayload {
   sub: string;
@@ -99,7 +121,7 @@ export async function sendEmployerPendingEmailHelper(
           <p>Cảm ơn bạn đã đăng ký tài khoản Nhà tuyển dụng cho doanh nghiệp <strong>${companyName}</strong> trên <strong>ViecNgon</strong>.</p>
           <p>Hồ sơ doanh nghiệp của bạn đã được chuyển tới Quản trị viên để xác thực thông tin (dự kiến trong vòng 24 giờ làm việc).</p>
           <p>Ngay khi tài khoản được kích hoạt, chúng tôi sẽ gửi email thông báo để bạn có thể đăng nhập tại <a href="${frontendUrl}/employer/login" style="color: #2563eb; font-weight: 600;">Cổng Nhà tuyển dụng ViecNgon</a>.</p>
-          <p style="margin-top: 24px; font-size: 13px; color: #64748b;">Cần hỗ trợ nhanh? Liên hệ love@viecngon.vn hoặc hotline 1900 6868.</p>
+          <p style="margin-top: 24px; font-size: 13px; color: #64748b;">Cần hỗ trợ nhanh? Liên hệ ${BRAND_CONSTANTS.SUPPORT_EMAIL} hoặc hotline ${BRAND_CONSTANTS.HOTLINE}.</p>
         </div>
       `,
     });

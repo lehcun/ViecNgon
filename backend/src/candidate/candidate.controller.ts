@@ -4,20 +4,26 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import express from 'express';
 import type { UploadedImageResponse } from '@viecngon/types';
+import { getBaseAuthCookieOptions } from 'src/auth/auth.helper';
 import * as jwtAuthGuard from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import type { UploadedBinaryFile } from 'src/cloudinary/cloudinary.service';
 import { CandidateService } from './candidate.service';
+import { DeleteCandidateAccountDto } from './dto/delete-candidate-account.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
 import { CreateExperienceDto, UpdateExperienceDto } from './dto/experience.dto';
 import { CreateEducationDto, UpdateEducationDto } from './dto/education.dto';
@@ -260,5 +266,17 @@ export class CandidateController {
   @Get('applied-jobs')
   async getAppliedJobs(@CurrentUser() user: jwtAuthGuard.AuthUser) {
     return await this.candidateService.getAppliedJobs(user.id);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Delete('account')
+  async deleteMyAccount(
+    @CurrentUser() user: jwtAuthGuard.AuthUser,
+    @Body() dto: DeleteCandidateAccountDto,
+    @Res({ passthrough: true }) res: express.Response,
+  ) {
+    const result = await this.candidateService.deleteMyAccount(user.id, dto);
+    res.clearCookie('access_token', getBaseAuthCookieOptions());
+    return result;
   }
 }

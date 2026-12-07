@@ -18,6 +18,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useLogout } from "@/hooks/auth/useLogout";
 import { useCampaigns } from "@/hooks/recruiter/useCampaigns";
 import { useRecruiterProfile } from "@/hooks/recruiter/useRecruiterProfile";
+import { BRAND_CONFIG } from "@/constants/brand";
 import { EmployerRoleBadge } from "./dashboard/EmployerRoleBadge";
 
 export default function EmployerDashboardDropdown() {
@@ -255,12 +256,12 @@ export default function EmployerDashboardDropdown() {
             {/* Nhóm 3: Trợ giúp & Đăng xuất */}
             <div className="px-3 py-1">
               <a
-                href="mailto:love@viecngon.vn?subject=H%E1%BB%97%20tr%E1%BB%A3%20doanh%20nghi%E1%BB%87p%20ViecNgon"
+                href={`mailto:${BRAND_CONFIG.supportEmail}?subject=H%E1%BB%97%20tr%E1%BB%A3%20doanh%20nghi%E1%BB%87p%20ViecNgon`}
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
               >
                 <HelpCircle size={18} className="text-slate-400" />
-                Hỗ trợ doanh nghiệp (love@viecngon.vn)
+                Hỗ trợ doanh nghiệp ({BRAND_CONFIG.supportEmail})
               </a>
               <button
                 onClick={() => {

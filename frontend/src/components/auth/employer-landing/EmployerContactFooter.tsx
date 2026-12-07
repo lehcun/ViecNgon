@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Phone, Mail, Clock, ArrowUp, LogIn } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
+import { BRAND_CONFIG } from "@/constants/brand";
 import { Reveal } from "./EmployerMotionPrimitives";
 
 export default function EmployerContactFooter() {
@@ -61,7 +62,9 @@ export default function EmployerContactFooter() {
                   <Phone size={14} />
                   <span>Hotline Doanh nghiệp</span>
                 </div>
-                <p className="text-base font-bold tabular-nums">1900 6868</p>
+                <p className="text-base font-bold tabular-nums">
+                  {BRAND_CONFIG.hotline}
+                </p>
                 <p className="text-[11px] text-white/70">
                   TP.HCM · Hà Nội · Đà Nẵng
                 </p>
@@ -72,7 +75,9 @@ export default function EmployerContactFooter() {
                   <Mail size={14} />
                   <span>Email Hỗ trợ</span>
                 </div>
-                <p className="text-base font-bold truncate">love@viecngon.vn</p>
+                <p className="text-base font-bold truncate">
+                  {BRAND_CONFIG.supportEmail}
+                </p>
                 <p className="text-[11px] text-white/70">
                   Phản hồi trong 24h làm việc
                 </p>

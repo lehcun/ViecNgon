@@ -1,12 +1,4 @@
-import {
-  IsEmail,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-  MinLength,
-  Matches,
-} from 'class-validator';
+import { IsBoolean, Equals, IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength, Matches } from 'class-validator';
 
 export class RegisterCandidateDto {
   @IsNotEmpty({ message: 'Vui lòng nhập địa chỉ email.' })
@@ -49,4 +41,14 @@ export class RegisterCandidateDto {
   @IsString()
   @MaxLength(100)
   websiteTrap?: string;
+
+  @IsBoolean({
+    message:
+      'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật dữ liệu cá nhân.',
+  })
+  @Equals(true, {
+    message:
+      'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật dữ liệu cá nhân.',
+  })
+  acceptedPrivacyPolicy?: boolean;
 }

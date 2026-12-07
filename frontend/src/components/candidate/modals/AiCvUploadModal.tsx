@@ -13,12 +13,14 @@ import toast from "react-hot-toast";
 import { ParsedCvData } from "@viecngon/types";
 import { useParseCv } from "@/hooks/candidate/useParseCv";
 import { useApplyParsedCv } from "@/hooks/candidate/useApplyParsedCv";
+import { AiConsentNoticeBox } from "@/components/candidate/AiConsentModal";
 import { Button } from "@/components/ui/Button";
 import AiCvPreviewForm from "./AiCvPreviewForm";
 
 interface AiCvUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
+  hasAiConsent?: boolean;
 }
 
 type Step = "UPLOAD" | "PROCESSING" | "PREVIEW";
@@ -26,11 +28,13 @@ type Step = "UPLOAD" | "PROCESSING" | "PREVIEW";
 export default function AiCvUploadModal({
   isOpen,
   onClose,
+  hasAiConsent = false,
 }: AiCvUploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [step, setStep] = useState<Step>("UPLOAD");
   const [progressStep, setProgressStep] = useState<1 | 2 | 3>(1);
   const [isDragging, setIsDragging] = useState(false);
+  const [aiConsented, setAiConsented] = useState(hasAiConsent);
 
   const [formData, setFormData] = useState<ParsedCvData | null>(null);
   const [uploadedFileMeta, setUploadedFileMeta] = useState<{
@@ -53,6 +57,7 @@ export default function AiCvUploadModal({
     setFormData(null);
     setUploadedFileMeta(null);
     setNewSkillInput("");
+    setAiConsented(hasAiConsent);
     onClose();
   };
 
@@ -65,6 +70,12 @@ export default function AiCvUploadModal({
       toast.error("Kích thước file PDF tối đa là 5MB.");
       return;
     }
+    if (!hasAiConsent && !aiConsented) {
+      toast.error(
+        "Vui lòng tick đồng ý chia sẻ dữ liệu với Google Gemini AI trước khi phân tích CV.",
+      );
+      return;
+    }
 
     setStep("PROCESSING");
     setProgressStep(1);
@@ -72,7 +83,10 @@ export default function AiCvUploadModal({
     const timer = setTimeout(() => setProgressStep(2), 800);
 
     try {
-      const res = await parseCv(file);
+      const res = await parseCv({
+        file,
+        aiConsentAccepted: hasAiConsent || aiConsented,
+      });
       clearTimeout(timer);
       setProgressStep(3);
       setFormData(res.parsedData);
@@ -146,6 +160,13 @@ export default function AiCvUploadModal({
         </div>
 
         <div className="p-6 overflow-y-auto flex-1">
+          {step === "UPLOAD" && !hasAiConsent && (
+            <AiConsentNoticeBox
+              checked={aiConsented}
+              onChange={setAiConsented}
+            />
+          )}
+
           {step === "UPLOAD" && (
             <button
               type="button"
@@ -155,7 +176,15 @@ export default function AiCvUploadModal({
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                if (!hasAiConsent && !aiConsented) {
+                  toast.error(
+                    "Vui lòng tick đồng ý chia sẻ dữ liệu với Google Gemini AI trước khi phân tích CV.",
+                  );
+                  return;
+                }
+                fileInputRef.current?.click();
+              }}
               className={`w-full border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all ${
                 isDragging
                   ? "border-ai bg-ai-light/60"

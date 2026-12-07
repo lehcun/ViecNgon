@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
 import { useForgotPassword } from "@/hooks/auth/useForgotPassword";
+import { BRAND_CONFIG } from "@/constants/brand";
 import { validateEmail } from "@/lib/validation";
 
 interface ForgotPasswordValues {
@@ -173,10 +174,10 @@ export default function ForgotPasswordForm() {
       <div className="mt-8 p-4 bg-surface-muted border border-border-default rounded-xl text-sm text-center">
         <p className="text-text-secondary">Cần hỗ trợ thêm?</p>
         <a
-          href="mailto:support@viecngon.vn"
+          href={`mailto:${BRAND_CONFIG.supportEmail}`}
           className="text-primary font-semibold hover:underline"
         >
-          Liên hệ support@viecngon.vn
+          Liên hệ {BRAND_CONFIG.supportEmail}
         </a>
       </div>
     </div>

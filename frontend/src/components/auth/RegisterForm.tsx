@@ -119,6 +119,7 @@ export default function RegisterForm() {
         password: values.password,
         role: "UNGVIEN",
         websiteTrap,
+        acceptedPrivacyPolicy: values.emailTerms,
       },
       {
         onSuccess: (res) => {
@@ -321,7 +322,24 @@ export default function RegisterForm() {
               htmlFor="emailTerms"
               className="text-xs sm:text-sm text-text-secondary leading-relaxed cursor-pointer"
             >
-              Tôi đã đọc và đồng ý với điều khoản sử dụng và chính sách bảo mật
+              Tôi đã đọc và đồng ý với{" "}
+              <Link
+                href="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary font-semibold hover:underline"
+              >
+                Điều khoản sử dụng
+              </Link>{" "}
+              và{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary font-semibold hover:underline"
+              >
+                Chính sách bảo mật dữ liệu cá nhân
+              </Link>{" "}
               của ViecNgon.
             </label>
           </div>

@@ -19,6 +19,7 @@ import {
   getInputClassName,
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
+import { BRAND_CONFIG } from "@/constants/brand";
 import { parseApiError, validateEmail, validatePassword } from "@/lib/validation";
 
 interface EmployerLoginValues {
@@ -234,8 +235,8 @@ export default function EmployerLoginForm() {
         <p className="font-semibold text-text-secondary mb-2">
           Hỗ trợ doanh nghiệp:
         </p>
-        <p>Hotline TP.HCM / Hà Nội / Đà Nẵng: 1900 6868</p>
-        <p>Email hỗ trợ: love@viecngon.vn</p>
+        <p>Hotline TP.HCM / Hà Nội / Đà Nẵng: {BRAND_CONFIG.hotline}</p>
+        <p>Email hỗ trợ: {BRAND_CONFIG.supportEmail}</p>
       </div>
     </div>
   );

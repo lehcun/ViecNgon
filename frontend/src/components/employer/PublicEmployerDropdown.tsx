@@ -53,10 +53,11 @@ export default function PublicEmployerDropdown() {
       {/* ================= NÚT TRIGGER ================= */}
       <button
         type="button"
-        className={`flex items-center gap-3 cursor-pointer select-none group text-left border rounded-full px-1.5 py-1.5 pr-4 transition-all duration-200 ${isOpen
-            ? "border-slate-200 bg-white shadow-sm"
-            : "border-transparent bg-slate-200 hover:bg-slate-50"
-          }`}
+        className={`flex items-center gap-3 cursor-pointer select-none group text-left border rounded-full px-1.5 py-1.5 pr-4 transition-all duration-200 ${
+          isOpen
+            ? "border-white/30 bg-white/15 shadow-sm"
+            : "border-white/15 bg-white/10 hover:bg-white/15"
+        }`}
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="relative w-9 h-9 rounded-full overflow-hidden shrink-0">
@@ -78,19 +79,19 @@ export default function PublicEmployerDropdown() {
 
         <div className="flex flex-col">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-sm font-bold text-slate-800 leading-tight line-clamp-1 max-w-[160px]">
+            <span className="text-sm font-bold text-white leading-tight line-clamp-1 max-w-[160px]">
               {displayName}
             </span>
             <ChevronDown
               size={16}
-              className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+              className={`text-slate-300 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
             />
           </div>
           <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-[11px] font-semibold text-primary tracking-wide">
+            <span className="text-[11px] font-semibold text-primary-disabled tracking-wide">
               Nhà tuyển dụng
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-primary"></span>
+            <span className="h-1.5 w-1.5 rounded-full bg-primary-disabled"></span>
           </div>
         </div>
       </button>

@@ -4,11 +4,14 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   CandidateProfileResponse,
+  DeleteCandidateAccountResponse,
   UploadedImageResponse,
 } from '@viecngon/types';
+import { AuditLogService } from 'src/audit/audit-log.service';
 import {
   CloudinaryService,
   sanitizeCvFileName,
@@ -50,7 +53,9 @@ import { CreateCvFileDto } from './dto/cv-file.dto';
 import { CreateEducationDto, UpdateEducationDto } from './dto/education.dto';
 import { CreateExperienceDto, UpdateExperienceDto } from './dto/experience.dto';
 import { CreatePortfolioDto, UpdatePortfolioDto } from './dto/portfolio.dto';
+import { DeleteCandidateAccountDto } from './dto/delete-candidate-account.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
+import { deleteCandidateAccountHelper } from './candidate-account-delete.helper';
 import {
   extractIdentityFromPdfBuffer,
   extractIdentityFromPdfUrl,
@@ -71,6 +76,7 @@ export class CandidateService {
   constructor(
     private prisma: PrismaService,
     private cloudinaryService: CloudinaryService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   async getCandidateByUserId(userId: string) {
@@ -89,7 +95,16 @@ export class CandidateService {
     const profile = await this.prisma.ungVien.findUnique({
       where: { maTaiKhoan },
       include: {
-        taiKhoan: { select: { email: true, sdt: true, tenNguoiDung: true } },
+        taiKhoan: {
+          select: {
+            email: true,
+            sdt: true,
+            tenNguoiDung: true,
+            provider: true,
+            privacyConsentAt: true,
+            aiDataConsentAt: true,
+          },
+        },
         kyNangs: { include: { kyNang: true } },
         kinhNghiems: { orderBy: { ngayBatDau: 'desc' } },
         hocVans: { orderBy: { ngayBatDau: 'desc' } },
@@ -466,5 +481,12 @@ export class CandidateService {
       },
     });
     return formatAppliedJobsList(applications);
+  }
+
+  async deleteMyAccount(
+    userId: string,
+    dto: DeleteCandidateAccountDto,
+  ): Promise<DeleteCandidateAccountResponse> {
+    return deleteCandidateAccountHelper(this.prisma, this.auditLog, userId, dto);
   }
 }

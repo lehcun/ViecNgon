@@ -16,6 +16,7 @@ import {
   fieldBadRequest,
   fieldUnauthorized,
 } from '../common/exceptions/field-validation.exception';
+import { BRAND_CONSTANTS } from '../common/constants/brand.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   changeAccountPassword,
@@ -405,6 +406,8 @@ export class AuthService {
           vaiTro: 'UNGVIEN',
           trangThai: 'CHUAKICHHOAT',
           emailVerifiedAt: null,
+          privacyConsentAt:
+            signupDto.acceptedPrivacyPolicy === false ? null : new Date(),
         },
       });
       await tx.ungVien.create({
@@ -553,7 +556,7 @@ export class AuthService {
             }
           : {
               companyName:
-                'Doanh nghiệp này đã có tài khoản trên ViecNgon. Để cấp thêm tài khoản HR cho công ty, vui lòng liên hệ quản trị viên ViecNgon (love@viecngon.vn).',
+                `Doanh nghiệp này đã có tài khoản trên ViecNgon. Để cấp thêm tài khoản HR cho công ty, vui lòng liên hệ quản trị viên ViecNgon (${BRAND_CONSTANTS.SUPPORT_EMAIL}).`,
             },
       );
     }
@@ -568,6 +571,8 @@ export class AuthService {
           sdt: phone,
           vaiTro: 'NHATUYENDUNG',
           trangThai: 'CHUAKICHHOAT',
+          privacyConsentAt:
+            signupDto.acceptedPrivacyPolicy === false ? null : new Date(),
         },
       });
 

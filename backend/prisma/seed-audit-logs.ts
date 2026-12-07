@@ -86,7 +86,7 @@ export async function seedAuditLogs(
       },
       {
         actorId: refs?.candidateQuanAccountId ?? 'tk-uv-quan',
-        actorEmail: 'quan.nguyen.fe@gmail.com',
+        actorEmail: 'lehcun1099@gmail.com',
         actorRole: 'UNGVIEN',
         action: 'CANDIDATE_APPLY_JOB',
         module: 'APPLICATION',

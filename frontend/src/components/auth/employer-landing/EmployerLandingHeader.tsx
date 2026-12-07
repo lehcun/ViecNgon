@@ -63,7 +63,7 @@ export default function EmployerLandingHeader() {
         className={cn(
           "mx-auto h-16 flex items-center justify-between gap-4 transition-all duration-300",
           isScrolled
-            ? "max-w-6xl px-4 sm:px-6 rounded-2xl bg-surface-card/90 backdrop-blur-md border border-border-default shadow-md"
+            ? "max-w-6xl px-4 sm:px-6 rounded-2xl bg-primary-dark/92 backdrop-blur-md border border-white/15 shadow-lg shadow-black/25"
             : "max-w-full px-4 sm:px-6 lg:px-8 bg-linear-to-r from-primary-dark from-65% via-primary-active via-88% to-primary border-b border-white/10 shadow-sm",
         )}
       >
@@ -76,18 +76,11 @@ export default function EmployerLandingHeader() {
           <div className="flex items-center gap-6">
             <div className="flex items-center gap-2.5">
               <LogoViecNgon
-                logoTextColor={isScrolled ? "text-text-primary" : "text-white"}
+                logoTextColor="text-white"
                 role="employer"
                 href="/employer/login"
               />
-              <span
-                className={cn(
-                  "hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold tracking-wider uppercase transition-colors duration-300",
-                  isScrolled
-                    ? "bg-primary-light border-primary-subtle text-primary"
-                    : "bg-white/10 border-white/15 text-white",
-                )}
-              >
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold tracking-wider uppercase transition-colors duration-300 bg-white/10 border-white/15 text-white">
                 Nhà tuyển dụng
               </span>
             </div>
@@ -104,13 +97,9 @@ export default function EmployerLandingHeader() {
                     href={item.href}
                     className={cn(
                       "px-3 py-1.5 rounded-full text-sm font-medium transition-all duration-200",
-                      isScrolled
-                        ? isActive
-                          ? "bg-primary-light text-primary font-semibold"
-                          : "text-text-secondary hover:text-text-primary hover:bg-surface-muted"
-                        : isActive
-                          ? "bg-white/15 text-white font-semibold"
-                          : "text-white/80 hover:text-white hover:bg-white/10",
+                      isActive
+                        ? "bg-white/15 text-white font-semibold"
+                        : "text-white/80 hover:text-white hover:bg-white/10",
                     )}
                   >
                     {item.label}
@@ -123,12 +112,7 @@ export default function EmployerLandingHeader() {
           <div className="flex items-center gap-2.5">
             <Link
               href="/employer/login"
-              className={cn(
-                "inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-[0.98]",
-                isScrolled
-                  ? "border-border-default bg-surface-card hover:bg-surface-muted text-text-primary"
-                  : "border-white/20 bg-white/5 hover:bg-white/15 text-white",
-              )}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border text-xs sm:text-sm font-semibold transition-all duration-200 active:scale-[0.98] border-white/20 bg-white/5 hover:bg-white/15 text-white"
             >
               <LogIn size={15} />
               <span>Đăng nhập</span>

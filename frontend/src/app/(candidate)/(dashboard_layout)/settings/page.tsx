@@ -6,6 +6,7 @@ import { Info, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useChangePassword } from "@/hooks/auth/useChangePassword";
 import { Button } from "@/components/ui/Button";
+import { DeleteCandidateAccountCard } from "@/components/candidate/DeleteCandidateAccountCard";
 import { OpenToWorkToggle } from "@/components/candidate/OpenToWorkToggle";
 import {
   FieldError,
@@ -261,6 +262,8 @@ export default function SettingsTab() {
 
         <OpenToWorkToggle variant="full" />
       </div>
+
+      <DeleteCandidateAccountCard isGoogleAccount={isGoogleAccount} />
     </div>
   );
 }

@@ -66,6 +66,7 @@ async function clearDatabase(): Promise<void> {
   await prisma.ngoaiNgu.deleteMany();
   await prisma.fileCv.deleteMany();
   await prisma.ungVien.deleteMany();
+  await prisma.teamInvite.deleteMany();
   await prisma.nhaTuyenDung.deleteMany();
   await prisma.congTy.deleteMany();
   await prisma.emailVerificationToken.deleteMany();
@@ -142,20 +143,32 @@ async function main(): Promise<void> {
   const ctyCodeGym = await prisma.congTy.create({
     data: {
       tenCongTy: 'CodeGym Đà Nẵng',
+      tenPhapLy: 'Công ty Cổ phần CodeGym Việt Nam - Chi nhánh Đà Nẵng',
       slug: 'codegym-da-nang-403624',
       website: 'https://codegym.vn/',
-      thanhPho: 'TP. Hồ Chí Minh',
-      diaChi: '295 Nguyễn Tất Thành',
+      thanhPho: 'Đà Nẵng',
+      diaChi: '295 Nguyễn Tất Thành, Hải Châu, Đà Nẵng',
       moHinhCongTy: 'Outsource',
-      quyMo: '1 - 50 nhân viên',
+      linhVuc: 'Đào tạo Lập trình & Phát triển Phần mềm',
+      quyMo: '51 - 150 nhân viên',
+      quocGia: 'Việt Nam',
+      thoiGianLamViec: 'Thứ 2 - Thứ 6',
+      chinhSachOT: 'Nghỉ bù linh hoạt',
+      moTa: '<p><strong>CodeGym Đà Nẵng</strong> là đơn vị phát triển phần mềm và đào tạo kỹ sư CNTT thực chiến tại khu vực Miền Trung.</p>',
+      aboutMe:
+        '<p>Đội ngũ kỹ sư và giảng viên tại CodeGym Đà Nẵng xây dựng các nền tảng EdTech phục vụ hàng chục nghìn học viên và doanh nghiệp đối tác.</p>',
+      chuyenMon:
+        '<ul><li><strong>Web Fullstack:</strong> Java Spring Boot, ReactJS, Next.js, TypeScript, MySQL.</li></ul>',
+      phucLoi:
+        '<ul><li>Thưởng hiệu suất dự án và lương tháng 13.</li><li>Môi trường trẻ trung, chia sẻ tri thức liên tục.</li></ul>',
       maSoThue: '0401915847',
       giayPhepKdUrl: CODEGYM_LICENSE_URL,
       trangThaiXacThuc: 'DA_XAC_THUC',
       chiNhanhs: {
         create: [
           {
-            thanhPho: 'TP. Hồ Chí Minh',
-            diaChi: '295 Nguyễn Tất Thành',
+            thanhPho: 'Đà Nẵng',
+            diaChi: '295 Nguyễn Tất Thành, Hải Châu, Đà Nẵng',
           },
         ],
       },
@@ -494,6 +507,8 @@ async function main(): Promise<void> {
       vaiTro: 'ADMIN',
       trangThai: 'HOATDONG',
       emailVerifiedAt: now,
+      privacyConsentAt: now,
+      aiDataConsentAt: now,
     },
   });
 
@@ -514,6 +529,8 @@ async function main(): Promise<void> {
         vaiTro: 'NHATUYENDUNG',
         trangThai: 'HOATDONG',
         emailVerifiedAt: now,
+        privacyConsentAt: now,
+        aiDataConsentAt: now,
       },
     });
     const ntd = await prisma.nhaTuyenDung.create({
@@ -730,25 +747,25 @@ async function main(): Promise<void> {
 
   const buyMomo = await prisma.muaQuangCao.create({
     data: {
-      tieuDe: 'Chiến dịch MoMo Tech Hiring',
-      giaTaiThoiDiemMua: pkgStandard.gia,
-      soLuotConLai: 2,
+      tieuDe: 'Chiến dịch MoMo Tech Hiring Diamond',
+      giaTaiThoiDiemMua: pkgDiamond.gia,
+      soLuotConLai: 7,
       ngayBatDau: daysAgo(3),
-      ngayKetThuc: daysAhead(27),
+      ngayKetThuc: daysAhead(57),
       ngayMua: daysAgo(3),
       trangThai: 'Đang chạy',
       maNTD: hrMomoCuong.maNTD,
       maCongTy: ctyMomo.maCongTy,
-      maGoi: pkgStandard.maGoi,
+      maGoi: pkgDiamond.maGoi,
     },
   });
   await prisma.thanhToan.create({
     data: {
       ngayThanhToan: daysAgo(3),
-      soTienThanhToan: pkgStandard.gia,
+      soTienThanhToan: pkgDiamond.gia,
       phuongThucTT: 'MoMo Business',
       trangThaiTT: 'Thành công',
-      ghiChu: 'Thanh toán Gói Tiêu Chuẩn - MoMo',
+      ghiChu: 'Thanh toán Gói Diamond / Doanh nghiệp - MoMo',
       maGiaoDichDoiTac: 'MOMO_BIZ_SEED_03',
       maMua: buyMomo.maMua,
     },
@@ -902,6 +919,22 @@ async function main(): Promise<void> {
     maNTD: hrMomoCuong.maNTD,
     maChiNhanh: ctyMomo.chiNhanhs[1].maChiNhanh,
     skills: ['AWS', 'Kubernetes', 'Docker', 'CI/CD', 'Python'],
+  });
+
+  await prisma.congTy.update({
+    where: { maCongTy: ctyMomo.maCongTy },
+    data: {
+      bannerCoverUrl:
+        'https://res.cloudinary.com/dbvlsf9bi/image/upload/v1776325179/vng_st3yi1.jpg',
+      bannerCity: 'TP.HCM',
+      bannerTagline: 'Xây dựng Siêu ứng dụng FinTech phục vụ 31+ triệu người dùng',
+      bannerBadgeText: 'FEATURED EMPLOYER',
+      bannerJobIdsJson: JSON.stringify([
+        jobMomoFrontend.maCongViec,
+        jobMomoFullstack.maCongViec,
+        jobMomoDevOps.maCongViec,
+      ]),
+    },
   });
 
   // --- 4 JOBS CỦA FPT SOFTWARE (3 Đang tuyển + 1 CHO_DUYET) ---
@@ -1241,17 +1274,25 @@ async function main(): Promise<void> {
     expYears: number;
     title: string;
     address: string;
+    personalLink?: string;
     bio: string;
     pdfName: string;
     pdfUrl: string;
     skills: Array<{ name: string; level: string }>;
-    expItem: {
+    expItem?: {
       company: string;
       role: string;
       start: string;
       end: string | null;
       desc: string;
     };
+    expItems?: Array<{
+      company: string;
+      role: string;
+      start: string;
+      end: string | null;
+      desc: string;
+    }>;
     eduItem: {
       school: string;
       major: string;
@@ -1259,10 +1300,21 @@ async function main(): Promise<void> {
       end: string;
       gpa: string;
     };
+    certs?: Array<{
+      name: string;
+      org: string;
+      issuedAt: string;
+      expiresAt?: string | null;
+    }>;
     lang: { name: string; level: string };
-    portfolioTitle: string;
-    portfolioDesc: string;
-    portfolioUrl: string;
+    portfolioTitle?: string;
+    portfolioDesc?: string;
+    portfolioUrl?: string;
+    portfolioItems?: Array<{
+      title: string;
+      desc: string;
+      url: string;
+    }>;
   }) => {
     const tk = await prisma.taiKhoan.create({
       data: {
@@ -1273,8 +1325,24 @@ async function main(): Promise<void> {
         vaiTro: 'UNGVIEN',
         trangThai: 'HOATDONG',
         emailVerifiedAt: now,
+        privacyConsentAt: now,
+        aiDataConsentAt: now,
       },
     });
+    const exps = params.expItems ?? (params.expItem ? [params.expItem] : []);
+    const portfolios =
+      params.portfolioItems ??
+      (params.portfolioTitle
+        ? [
+            {
+              title: params.portfolioTitle,
+              desc: params.portfolioDesc ?? '',
+              url: params.portfolioUrl ?? '',
+            },
+          ]
+        : []);
+    const certs = params.certs ?? [];
+
     const uv = await prisma.ungVien.create({
       data: {
         tenUngVien: params.name,
@@ -1283,6 +1351,7 @@ async function main(): Promise<void> {
         soNamKinhNghiem: params.expYears,
         chuyenMon: params.title,
         cvUrl: params.pdfUrl,
+        personalLink: params.personalLink ?? null,
         diaChi: params.address,
         trangThaiPortfolio: 'CONG_KHAI',
         gioiThieuBanThan: params.bio,
@@ -1295,13 +1364,13 @@ async function main(): Promise<void> {
           })),
         },
         kinhNghiems: {
-          create: {
-            tenCongTy: params.expItem.company,
-            viTri: params.expItem.role,
-            ngayBatDau: dateOnly(params.expItem.start),
-            ngayKetThuc: params.expItem.end ? dateOnly(params.expItem.end) : null,
-            moTaChiTiet: params.expItem.desc,
-          },
+          create: exps.map((exp) => ({
+            tenCongTy: exp.company,
+            viTri: exp.role,
+            ngayBatDau: dateOnly(exp.start),
+            ngayKetThuc: exp.end ? dateOnly(exp.end) : null,
+            moTaChiTiet: exp.desc,
+          })),
         },
         hocVans: {
           create: {
@@ -1312,6 +1381,16 @@ async function main(): Promise<void> {
             gpa: params.eduItem.gpa,
           },
         },
+        chungChis: certs.length
+          ? {
+              create: certs.map((cert) => ({
+                tenChungChi: cert.name,
+                toChucCap: cert.org,
+                ngayCap: dateOnly(cert.issuedAt),
+                ngayHetHan: cert.expiresAt ? dateOnly(cert.expiresAt) : null,
+              })),
+            }
+          : undefined,
         ngoaiNgus: {
           create: {
             tenNgoaiNgu: params.lang.name,
@@ -1319,11 +1398,11 @@ async function main(): Promise<void> {
           },
         },
         portfolios: {
-          create: {
-            tieuDe: params.portfolioTitle,
-            moTa: params.portfolioDesc,
-            projectUrl: params.portfolioUrl,
-          },
+          create: portfolios.map((p) => ({
+            tieuDe: p.title,
+            moTa: p.desc,
+            projectUrl: p.url,
+          })),
         },
       },
     });
@@ -1341,17 +1420,19 @@ async function main(): Promise<void> {
     return { tk, uv, fileCv };
   };
 
+  // Tài khoản Demo Ứng viên 100% hoàn thiện hồ sơ (Email thật của user)
   const candQuan = await createCandidate({
-    email: 'quan.nguyen.fe@gmail.com',
-    name: 'Nguyễn Minh Quân',
+    email: 'lehcun1099@gmail.com',
+    name: 'Lê Hùng Cường',
     phone: '0908112233',
-    dob: '1999-04-12',
+    dob: '1999-09-10',
     gender: 'Nam',
-    expYears: 3,
+    expYears: 4,
     title: 'Senior Frontend Developer (ReactJS / Next.js)',
     address: 'Quận Bình Thạnh, TP.HCM',
-    bio: 'Kỹ sư Frontend với 3 năm kinh nghiệm xây dựng các ứng dụng Web thương mại điện tử chịu tải cao, tối ưu Core Web Vitals và Microfrontend.',
-    pdfName: 'Nguyen_Minh_Quan_Senior_Frontend_CV.pdf',
+    personalLink: 'https://github.com/lehcuong-dev',
+    bio: 'Kỹ sư Frontend với 4 năm kinh nghiệm xây dựng các ứng dụng Web thương mại điện tử & FinTech chịu tải cao, tối ưu Core Web Vitals và kiến trúc Next.js App Router.',
+    pdfName: 'Le_Hung_Cuong_Senior_Frontend_CV.pdf',
     pdfUrl:
       'https://res.cloudinary.com/demo/raw/upload/v1/cv/nguyen-minh-quan-fe.pdf',
     skills: [
@@ -1359,15 +1440,32 @@ async function main(): Promise<void> {
       { name: 'Next.js', level: 'Thành thạo' },
       { name: 'TypeScript', level: 'Thành thạo' },
       { name: 'Tailwind CSS', level: 'Thành thạo' },
+      { name: 'Node.js', level: 'Khá' },
       { name: 'Git', level: 'Thành thạo' },
     ],
-    expItem: {
-      company: 'Tiki Engineering',
-      role: 'Frontend Engineer',
-      start: '2023-03-01',
-      end: null,
-      desc: 'Phát triển trang tìm kiếm sản phẩm phục vụ 500K+ lượt truy cập/ngày; tối ưu LCP giảm 35%.',
-    },
+    expItems: [
+      {
+        company: 'Tiki Engineering',
+        role: 'Senior Frontend Engineer',
+        start: '2023-03-01',
+        end: null,
+        desc: 'Phát triển hệ thống tìm kiếm sản phẩm phục vụ 500K+ lượt truy cập/ngày; tối ưu LCP giảm 35%.',
+      },
+      {
+        company: 'Haravan Commerce',
+        role: 'Frontend Developer (ReactJS)',
+        start: '2021-07-01',
+        end: '2023-02-28',
+        desc: 'Xây dựng trang quản trị đơn hàng đa kênh và trình thiết kế giao diện kéo thả cho hơn 50.000 nhà bán hàng.',
+      },
+      {
+        company: 'Sendo Technology',
+        role: 'Junior Frontend Developer',
+        start: '2020-06-01',
+        end: '2021-06-30',
+        desc: 'Phát triển các module chiến dịch Flash Sale và tối ưu hiệu năng hiển thị trên Mobile Web.',
+      },
+    ],
     eduItem: {
       school: 'Đại học Bách Khoa TP.HCM',
       major: 'Khoa học Máy tính',
@@ -1375,10 +1473,32 @@ async function main(): Promise<void> {
       end: '2021-06-30',
       gpa: '3.55/4.0',
     },
+    certs: [
+      {
+        name: 'AWS Certified Developer - Associate',
+        org: 'Amazon Web Services',
+        issuedAt: '2024-04-15',
+        expiresAt: '2027-04-15',
+      },
+      {
+        name: 'Meta Front-End Developer Professional',
+        org: 'Coursera / Meta',
+        issuedAt: '2023-01-20',
+      },
+    ],
     lang: { name: 'Tiếng Anh', level: 'IELTS 7.0' },
-    portfolioTitle: 'NextCommerce UI Kit & Performance Bench',
-    portfolioDesc: 'Bộ thư viện UI Component đạt chuẩn WCAG với Next.js 16.',
-    portfolioUrl: 'https://github.com/quannguyen-fe/nextcommerce-ui',
+    portfolioItems: [
+      {
+        title: 'NextCommerce UI Kit & Performance Bench',
+        desc: 'Bộ thư viện UI Component đạt chuẩn WCAG với Next.js 16 và Tailwind CSS v4.',
+        url: 'https://github.com/lehcuong-dev/nextcommerce-ui',
+      },
+      {
+        title: 'FinTech Realtime Payment Dashboard',
+        desc: 'Bảng điều khiển theo dõi dòng tiền và đối soát giao dịch thời gian thực bằng React Query & WebSocket.',
+        url: 'https://github.com/lehcuong-dev/fintech-dashboard',
+      },
+    ],
   });
 
   const candNam = await createCandidate({
@@ -1415,6 +1535,13 @@ async function main(): Promise<void> {
       end: '2019-06-30',
       gpa: '3.48/4.0',
     },
+    certs: [
+      {
+        name: 'Oracle Certified Professional: Java SE 17 Developer',
+        org: 'Oracle',
+        issuedAt: '2023-09-10',
+      },
+    ],
     lang: { name: 'Tiếng Anh', level: 'TOEIC 820' },
     portfolioTitle: 'SpringFin Payment Microservices',
     portfolioDesc: 'Mẫu kiến trúc Idempotency Payment Gateway bằng Spring Boot.',
@@ -1455,6 +1582,13 @@ async function main(): Promise<void> {
       end: '2022-09-15',
       gpa: '3.62/4.0',
     },
+    certs: [
+      {
+        name: 'AWS Certified Cloud Practitioner',
+        org: 'Amazon Web Services',
+        issuedAt: '2024-02-12',
+      },
+    ],
     lang: { name: 'Tiếng Anh', level: 'TOEIC 865' },
     portfolioTitle: 'ATS Workflow Tracker (Next.js + NestJS)',
     portfolioDesc: 'Ứng dụng Kanban quản lý tuyển dụng Fullstack TypeScript.',
@@ -1494,6 +1628,13 @@ async function main(): Promise<void> {
       end: '2024-05-30',
       gpa: '3.71/4.0',
     },
+    certs: [
+      {
+        name: 'ISTQB Certified Tester Foundation Level (CTFL)',
+        org: 'ISTQB',
+        issuedAt: '2024-08-01',
+      },
+    ],
     lang: { name: 'Tiếng Anh', level: 'TOEIC 740' },
     portfolioTitle: 'Playwright FinTech E2E Boilerplate',
     portfolioDesc: 'Bộ kịch bản kiểm thử tự động luồng thanh toán và đăng nhập.',
@@ -1534,6 +1675,14 @@ async function main(): Promise<void> {
       end: '2019-06-30',
       gpa: '3.40/4.0',
     },
+    certs: [
+      {
+        name: 'Certified Kubernetes Administrator (CKA)',
+        org: 'Cloud Native Computing Foundation',
+        issuedAt: '2023-11-18',
+        expiresAt: '2026-11-18',
+      },
+    ],
     lang: { name: 'Tiếng Anh', level: 'TOEIC 850' },
     portfolioTitle: 'Multi-Region EKS GitOps Terraform',
     portfolioDesc: 'Hạ tầng AWS EKS đa vùng tự động hóa với ArgoCD & Terraform.',
@@ -1554,7 +1703,7 @@ async function main(): Promise<void> {
       ngayNop: daysAgo(2),
       fileCvUrl: candQuan.uv.cvUrl,
       chiTiet:
-        '<p>Kính gửi anh Lê Hùng Cường, em có 3 năm kinh nghiệm ReactJS/Next.js và tối ưu Web Performance tại Tiki, rất mong được đồng hành cùng đội ngũ Super App MoMo.</p>',
+        '<p>Kính gửi anh Lê Hùng Cường, em có 4 năm kinh nghiệm ReactJS/Next.js và tối ưu Web Performance tại Tiki, rất mong được đồng hành cùng đội ngũ Super App MoMo.</p>',
       aiMatchScore: 91,
       aiAnalyzedAt: daysAgo(1),
       aiAnalysisJson: buildAiAnalysisJson({
@@ -1919,15 +2068,15 @@ async function main(): Promise<void> {
         noiDung:
           'Chúc mừng Nguyễn Văn Minh! Hồ sơ CodeGym Đà Nẵng (MST: 0401915847) đã sẵn sàng để đăng tin và sử dụng các tính năng nhà tuyển dụng.',
         trangThai: 'CHUA_DOC',
-        duongDan: '/employer/dashboard',
+        duongDan: '/employer-dashboard',
         maTaiKhoan: tkHRCodeGym.maTaiKhoan,
       },
       {
         tieuDe: '📩 Ứng viên mới ứng tuyển vào MoMo',
         noiDung:
-          'Ứng viên Nguyễn Minh Quân và Trần Thảo Vy vừa nộp hồ sơ cho các vị trí Engineering tại MoMo.',
+          'Ứng viên Lê Hùng Cường (lehcun1099@gmail.com) và Trần Thảo Vy vừa nộp hồ sơ cho các vị trí Engineering tại MoMo.',
         trangThai: 'CHUA_DOC',
-        duongDan: '/employer/applications',
+        duongDan: '/applications',
         maTaiKhoan: tkHRCuong.maTaiKhoan,
       },
       {
@@ -1978,8 +2127,10 @@ async function main(): Promise<void> {
 
   console.log('');
   console.log('🎉 SEED THÀNH CÔNG!');
-  console.log('   - 7 Công ty CDN: CodeGym Đà Nẵng (User mới), FPT Software, VNG, MoMo, Shopee Vietnam, NAB, Viettel Solutions');
-  console.log('   - 7 Nhà tuyển dụng OWNER (hr@codegym.com giữ nguyên mật khẩu thật; các tài khoản khác: 123456)');
+  console.log('   - 7 Công ty CDN: CodeGym Đà Nẵng, FPT Software, VNG, MoMo (Diamond + Spotlight), Shopee Vietnam, NAB, Viettel Solutions');
+  console.log('   - Tài khoản Demo Ứng viên (100% CV): lehcun1099@gmail.com | Mật khẩu: 123456');
+  console.log('   - Tài khoản Demo Nhà tuyển dụng (MoMo OWNER): lehcuong2907@gmail.com | Mật khẩu: 123456');
+  console.log('   - Tài khoản Admin: admin@viecngon.vn | Mật khẩu: 123456');
   console.log('   - 16 Tin tuyển dụng với ngày đăng mới & hạn hiển thị 90 ngày tới');
 }
 

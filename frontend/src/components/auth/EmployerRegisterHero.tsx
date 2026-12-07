@@ -8,6 +8,7 @@ import {
   Video,
   ShieldCheck,
 } from "lucide-react";
+import { BRAND_CONFIG } from "@/constants/brand";
 
 const MATCHED_SKILLS = [
   "Next.js",
@@ -139,7 +140,7 @@ export default function EmployerRegisterHero() {
         </span>
         <span className="inline-flex items-center gap-1.5 font-medium">
           <CheckCircle2 size={14} className="text-success-text" />
-          Hỗ trợ doanh nghiệp: love@viecngon.vn
+          Hỗ trợ doanh nghiệp: {BRAND_CONFIG.supportEmail}
         </span>
       </div>
     </div>

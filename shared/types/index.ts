@@ -86,6 +86,7 @@ export interface SignupPayload {
   password: string;
   soDienThoai?: string;
   role: "UNGVIEN" | "NHATUYENDUNG";
+  acceptedPrivacyPolicy?: boolean;
 }
 
 export interface RegisterResponse {
@@ -127,6 +128,7 @@ export interface RegisterEmployerPayload {
   companySize?: string;
   taxCode: string;
   businessLicenseUrl: string;
+  acceptedPrivacyPolicy?: boolean;
 }
 
 export interface RegisterEmployerResponse {
@@ -701,6 +703,18 @@ export interface CandidateAccountInfo {
   email: string;
   userName: string;
   phoneNumber: string | null;
+  provider?: string;
+}
+
+export interface DeleteCandidateAccountPayload {
+  password?: string;
+  confirmPhrase?: string;
+  reason?: string;
+}
+
+export interface DeleteCandidateAccountResponse {
+  message: string;
+  deletedAt: string;
 }
 
 export interface CandidateProfileResponse {
@@ -715,6 +729,8 @@ export interface CandidateProfileResponse {
   cvUrl: string | null;
   personalLink?: string | null;
   openToWork?: boolean;
+  privacyConsentAt?: string | null;
+  aiDataConsentAt?: string | null;
   address: string | null;
 
   // Hybrid CV fields
@@ -972,6 +988,7 @@ export interface EmployerKybStatusResponse {
 export interface ResubmitKybPayload {
   taxCode: string;
   businessLicenseUrl: string;
+  acceptedPrivacyPolicy?: boolean;
 }
 
 export interface UpdateRecruiterPayload {

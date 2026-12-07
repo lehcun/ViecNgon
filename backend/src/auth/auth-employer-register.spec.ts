@@ -178,7 +178,9 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
       const response = (err as BadRequestException).getResponse() as {
         fieldErrors?: Record<string, string>;
       };
-      expect(response.fieldErrors?.companyName).toContain('love@viecngon.vn');
+      expect(response.fieldErrors?.companyName).toContain(
+        'support@viecngo.id.vn',
+      );
     }
   });
 

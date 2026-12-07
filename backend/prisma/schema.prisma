@@ -21,6 +21,8 @@ model TaiKhoan {
   vaiTro              String    @db.VarChar(20)
   trangThai           String    @db.VarChar(20)
   emailVerifiedAt     DateTime?
+  privacyConsentAt    DateTime?
+  aiDataConsentAt     DateTime?
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
   ngayTao             DateTime  @default(now())

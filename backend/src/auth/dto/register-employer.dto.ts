@@ -1,4 +1,6 @@
 import {
+  Equals,
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsOptional,
@@ -98,4 +100,14 @@ export class RegisterEmployerDto {
   @IsString()
   @MaxLength(100)
   websiteTrap?: string;
+
+  @IsBoolean({
+    message:
+      'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật dữ liệu cá nhân.',
+  })
+  @Equals(true, {
+    message:
+      'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật dữ liệu cá nhân.',
+  })
+  acceptedPrivacyPolicy?: boolean;
 }

@@ -54,8 +54,8 @@ export default function PublicAdminDropdown() {
         type="button"
         className={`flex items-center gap-3 cursor-pointer select-none group text-left border rounded-full px-1.5 py-1.5 pr-4 transition-all duration-200 ${
           isOpen
-            ? "border-border-default bg-surface-card shadow-sm"
-            : "border-transparent bg-surface-subtle hover:bg-surface-page"
+            ? "border-white/30 bg-white/15 shadow-sm"
+            : "border-white/15 bg-white/10 hover:bg-white/15"
         }`}
         onClick={() => setIsOpen(!isOpen)}
       >
@@ -78,21 +78,21 @@ export default function PublicAdminDropdown() {
 
         <div className="flex flex-col">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-sm font-bold text-text-primary leading-tight line-clamp-1 max-w-40">
+            <span className="text-sm font-bold text-white leading-tight line-clamp-1 max-w-40">
               {displayName}
             </span>
             <ChevronDown
               size={16}
-              className={`text-text-muted transition-transform duration-200 ${
+              className={`text-slate-300 transition-transform duration-200 ${
                 isOpen ? "rotate-180" : ""
               }`}
             />
           </div>
           <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-[11px] font-semibold text-primary tracking-wide">
+            <span className="text-[11px] font-semibold text-primary-disabled tracking-wide">
               Quản trị viên
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            <span className="h-1.5 w-1.5 rounded-full bg-primary-disabled" />
           </div>
         </div>
       </button>

@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import type { SitemapSlugItem } from "@viecngon/types";
+import { BRAND_CONFIG } from "@/constants/brand";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://viecngo.id.vn";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || BRAND_CONFIG.siteUrl;
 
 async function fetchSlugs(path: string): Promise<SitemapSlugItem[]> {
   try {
@@ -26,6 +27,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/companies`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE_URL}/employer`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE_URL}/portfolio`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/privacy`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
   ];
 
   const [jobSlugs, companySlugs] = await Promise.all([

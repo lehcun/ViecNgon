@@ -206,6 +206,7 @@ export default function EmployerRegistrationPage() {
         website: step2.website.trim() || undefined,
         companyModel: step2.companyModel || undefined,
         companySize: step2.companySize || undefined,
+        acceptedPrivacyPolicy: step2.agreed,
       });
 
       toast.success(

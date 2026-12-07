@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Phone, Mail, MapPin } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
+import { BRAND_CONFIG } from "@/constants/brand";
 
 export default function Footer() {
   return (
@@ -110,11 +111,11 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone size={16} className="text-primary-disabled shrink-0" />
-                <span>Hotline: 1900 1234</span>
+                <span>Hotline: {BRAND_CONFIG.hotline}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail size={16} className="text-primary-disabled shrink-0" />
-                <span>support@viecngon.vn</span>
+                <span>{BRAND_CONFIG.supportEmail}</span>
               </li>
             </ul>
           </div>
@@ -124,8 +125,16 @@ export default function Footer() {
       {/* Dòng bản quyền */}
       <div className="relative z-10 border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
-          <p>© 2026 ViecNgon. Bảo lưu mọi quyền.</p>
-          <p>Nền tảng Tuyển dụng IT thông minh tại Việt Nam</p>
+          <p>© 2026 {BRAND_CONFIG.name}. Bảo lưu mọi quyền.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/terms" className="hover:text-white transition-colors">
+              Điều khoản sử dụng
+            </Link>
+            <Link href="/privacy" className="hover:text-white transition-colors">
+              Chính sách bảo mật
+            </Link>
+            <span>Nền tảng Tuyển dụng IT tại Việt Nam</span>
+          </div>
         </div>
       </div>
 

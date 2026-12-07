@@ -32,6 +32,7 @@ export const useSignup = () => {
             password: data.password,
             soDienThoai: data.soDienThoai,
             websiteTrap: data.websiteTrap || "",
+            acceptedPrivacyPolicy: Boolean(data.acceptedPrivacyPolicy),
           }),
           credentials: "include",
         },

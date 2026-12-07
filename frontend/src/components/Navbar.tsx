@@ -12,6 +12,7 @@ import { Clock, Headphones, LogOut, Menu, X } from "lucide-react";
 import LogoViecNgon from "./LogoViecNgon";
 import PublicEmployerDropdown from "./employer/PublicEmployerDropdown";
 import PublicAdminDropdown from "./admin/PublicAdminDropdown";
+import { BRAND_CONFIG } from "@/constants/brand";
 import { cn } from "@/lib/utils";
 
 interface NavbarProps {
@@ -53,10 +54,9 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isMobileMenuOpen]);
 
-  const isLightHeader = variant === "app" || (variant === "public" && isScrolled);
-  const textColor = isLightHeader ? "text-text-secondary" : "text-slate-200";
-  const hoverColor = isLightHeader ? "hover:text-primary" : "hover:text-white";
-  const logoTextColor = isLightHeader ? "text-text-primary" : "text-white";
+  const textColor = "text-slate-200";
+  const hoverColor = "hover:text-white";
+  const logoTextColor = "text-white";
   const isEmployer = user?.role === "NHATUYENDUNG";
   const isPendingEmployer = isEmployer && user?.status === "CHUAKICHHOAT";
   const isAdmin = user?.role === "ADMIN";
@@ -65,19 +65,21 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
     pathname === "/" &&
     isScrolled &&
     !isPendingEmployer;
-  const needsSolidDarkTop =
-    variant === "public" && pathname.startsWith("/jobs/");
+  const hasDarkHeroTop =
+    variant === "public" &&
+    (pathname === "/" ||
+      pathname === "/jobs" ||
+      pathname === "/companies" ||
+      pathname.startsWith("/company/") ||
+      pathname.startsWith("/huong-dan/"));
 
-  const navBackground =
-    variant === "dark"
+  const navBackground = isFloatingPill
+    ? "bg-transparent border-b border-transparent"
+    : variant === "dark" || variant === "app" || !hasDarkHeroTop
       ? "bg-primary-dark border-b border-white/10 shadow-xs"
-      : isFloatingPill
-        ? "bg-transparent border-b border-transparent"
-        : isLightHeader
-          ? "bg-surface-card/95 backdrop-blur-md shadow-xs border-b border-border-default"
-          : needsSolidDarkTop
-            ? "bg-primary-dark border-b border-white/10 shadow-xs"
-            : "bg-transparent border-b border-transparent";
+      : isScrolled
+        ? "bg-primary-dark/95 backdrop-blur-md border-b border-white/10 shadow-md"
+        : "bg-transparent border-b border-transparent";
 
   // Trang /portfolio sử dụng PortfolioFloatingHeader riêng đồng bộ tông tối
   if (variant === "public" && pathname === "/portfolio") {
@@ -96,7 +98,7 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
         className={cn(
           "mx-auto h-16 flex items-center justify-between gap-4 border transition-all duration-300",
           isFloatingPill
-            ? "max-w-6xl px-4 sm:px-6 rounded-2xl bg-surface-card/92 backdrop-blur-md border-border-default shadow-md"
+            ? "max-w-6xl px-4 sm:px-6 rounded-2xl bg-primary-dark/92 backdrop-blur-md border-white/15 shadow-lg shadow-black/25"
             : "max-w-7xl px-4 sm:px-6 lg:px-8 rounded-none bg-transparent border-transparent shadow-none",
         )}
       >
@@ -116,9 +118,7 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
                   className={cn(
                     "transition-colors whitespace-nowrap py-1",
                     active
-                      ? isLightHeader
-                        ? "text-primary font-semibold"
-                        : "text-white font-semibold"
+                      ? "text-white font-semibold"
                       : cn(textColor, hoverColor),
                   )}
                 >
@@ -136,19 +136,14 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
               href="/employer"
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(
-                "hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors whitespace-nowrap",
-                isLightHeader
-                  ? "border-border-default text-text-secondary hover:text-primary hover:border-primary/40 hover:bg-primary-light/50"
-                  : "border-white/25 text-slate-100 hover:bg-white/10",
-              )}
+              className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors whitespace-nowrap border-white/25 text-slate-100 hover:bg-white/10"
             >
               Nhà tuyển dụng
             </Link>
           )}
 
           {isCheckingAuth ? (
-            <div className="h-9 w-28 bg-surface-subtle animate-pulse rounded-lg" />
+            <div className="h-9 w-28 bg-white/15 animate-pulse rounded-lg" />
           ) : isAuthenticated && user ? (
             <div className="flex items-center gap-3">
               {!isEmployer && !isAdmin && <NotificationDropdown />}
@@ -186,12 +181,7 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
-                className={cn(
-                  "inline-flex items-center justify-center h-9 px-4 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap",
-                  isLightHeader
-                    ? "bg-primary text-white hover:bg-primary-hover"
-                    : "bg-white text-primary hover:bg-primary-light",
-                )}
+                className="inline-flex items-center justify-center h-9 px-4 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap bg-white text-primary hover:bg-primary-light"
               >
                 Đăng nhập
               </Link>
@@ -204,12 +194,7 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
             aria-label={isMobileMenuOpen ? "Đóng menu" : "Mở menu"}
             aria-expanded={isMobileMenuOpen}
             onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-            className={cn(
-              "md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors",
-              isLightHeader
-                ? "border-border-default text-text-primary hover:bg-surface-muted"
-                : "border-white/25 text-white hover:bg-white/10",
-            )}
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors border-white/25 text-white hover:bg-white/10"
           >
             {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
@@ -225,7 +210,7 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
           />
           <nav
             aria-label="Menu điều hướng di động"
-            className="relative bg-surface-card border-b border-border-default shadow-xl p-4 space-y-1.5"
+            className="relative bg-primary-dark border-b border-white/10 shadow-2xl p-4 space-y-1.5"
           >
             {NAV_LINKS.map((item) => {
               const active =
@@ -239,8 +224,8 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
                   className={cn(
                     "block px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors",
                     active
-                      ? "bg-primary-light text-primary font-semibold"
-                      : "text-text-secondary hover:bg-surface-muted hover:text-text-primary",
+                      ? "bg-primary text-white font-semibold"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white",
                   )}
                 >
                   {item.label}
@@ -248,11 +233,11 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
               );
             })}
             {!isCheckingAuth && !isAuthenticated && (
-              <div className="pt-2 mt-2 border-t border-border-default flex flex-col gap-2">
+              <div className="pt-2 mt-2 border-t border-white/10 flex flex-col gap-2">
                 <Link
                   href="/employer"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-3.5 py-2.5 rounded-lg text-sm font-medium text-text-secondary hover:bg-surface-muted"
+                  className="block px-3.5 py-2.5 rounded-lg text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white"
                 >
                   Dành cho Nhà tuyển dụng
                 </Link>
@@ -278,11 +263,13 @@ export default function Navbar({ variant = "public" }: NavbarProps) {
 
             <div className="flex items-center gap-3 shrink-0">
               <a
-                href="mailto:love@viecngon.vn?subject=H%E1%BB%97%20tr%E1%BB%A3%20k%C3%ADch%20ho%E1%BA%A1t%20t%C3%A0i%20kho%E1%BA%A3n%20Nh%C3%A0%20tuy%E1%BB%83n%20d%E1%BB%A5ng"
+                href={`mailto:${BRAND_CONFIG.supportEmail}?subject=H%E1%BB%97%20tr%E1%BB%A3%20k%C3%ADch%20ho%E1%BA%A1t%20t%C3%A0i%20kho%E1%BA%A3n%20Nh%C3%A0%20tuy%E1%BB%83n%20d%E1%BB%A5ng`}
                 className="inline-flex items-center gap-1.5 font-semibold text-warning-text hover:underline"
               >
                 <Headphones size={13} />
-                <span>Hỗ trợ: love@viecngon.vn · 1900 6868</span>
+                <span>
+                  Hỗ trợ: {BRAND_CONFIG.supportEmail} · {BRAND_CONFIG.hotline}
+                </span>
               </a>
             </div>
           </div>

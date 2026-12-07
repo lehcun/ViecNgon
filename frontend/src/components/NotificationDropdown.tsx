@@ -132,16 +132,16 @@ export default function NotificationDropdown() {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Thông báo"
-        className="relative p-2 text-slate-600 hover:text-primary hover:bg-slate-100 rounded-full transition-all focus:outline-none cursor-pointer"
+        className="relative p-2 text-slate-200 hover:text-white hover:bg-white/10 rounded-full transition-all focus:outline-none cursor-pointer"
       >
         <Bell
           size={20}
-          className={unreadCount > 0 ? "text-primary" : ""}
+          className={unreadCount > 0 ? "text-white" : ""}
         />
 
         {/* Badge đếm số CHUA_DOC (ẩn nếu = 0) */}
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 w-4 h-4 flex items-center justify-center bg-rose-500 text-white text-[10px] font-bold rounded-full border-2 border-white shadow-sm">
+          <span className="absolute top-0 right-0 w-4 h-4 flex items-center justify-center bg-danger text-white text-[10px] font-bold rounded-full border-2 border-primary-dark shadow-sm">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}

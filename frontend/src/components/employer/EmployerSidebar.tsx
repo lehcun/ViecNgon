@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
+import { BRAND_CONFIG } from "@/constants/brand";
 import { useEmployerNotifications } from "@/hooks/recruiter/useEmployerNotifications";
 
 export const EMPLOYER_MENU_ITEMS = [
@@ -103,10 +104,10 @@ export default function EmployerSidebar() {
             Cần tư vấn đăng tin hoặc đẩy tin VIP?
           </p>
           <a
-            href="mailto:love@viecngon.vn"
+            href={`mailto:${BRAND_CONFIG.supportEmail}`}
             className="text-xs font-semibold text-primary-disabled hover:text-white hover:underline block"
           >
-            love@viecngon.vn
+            {BRAND_CONFIG.supportEmail}
           </a>
         </div>
       </div>
