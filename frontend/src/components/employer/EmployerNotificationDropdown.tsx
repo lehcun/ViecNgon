@@ -53,7 +53,9 @@ export default function EmployerNotificationDropdown() {
     const category = classifyEmployerNotification(notif);
     const { href } = resolveEmployerNotificationTarget(notif, category);
     setIsOpen(false);
-    router.push(href);
+    if (href) {
+      router.push(href);
+    }
   };
 
   const renderCategoryIcon = (notif: NotificationItemResponse) => {

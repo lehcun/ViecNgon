@@ -21,7 +21,6 @@ import {
   calculateProfileCompletion,
   MIN_PROFILE_COMPLETION_FOR_CV,
 } from "@/lib/candidate-completion";
-import { validateUrl } from "@/lib/validation";
 import { useAuthStore } from "@/store/authStore";
 
 export default function ApplyJobPage() {
@@ -36,14 +35,12 @@ export default function ApplyJobPage() {
   const { mutate, isPending } = useApplyJob(slug);
 
   const [manualCvOption, setManualCvOption] = useState<
-    "existing" | "upload" | "new" | null
+    "existing" | "upload" | null
   >(null);
   const [manualSelectedCvId, setManualSelectedCvId] = useState<string | null>(
     null,
   );
   const [coverLetter, setCoverLetter] = useState("");
-  const [cvUrl, setCvUrl] = useState("");
-  const [cvUrlError, setCvUrlError] = useState("");
   const [identityConfirmed, setIdentityConfirmed] = useState(false);
 
   const libraryCvs: UploadedCvItem[] =
@@ -85,7 +82,7 @@ export default function ApplyJobPage() {
       ? manualCvOption
       : canUseExistingCv
         ? "existing"
-        : "new";
+        : "upload";
   const requiresIdentityConfirm =
     cvOption === "existing" &&
     selectedCv?.identityCheck?.status === "MISMATCH";
@@ -115,7 +112,6 @@ export default function ApplyJobPage() {
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
-    setCvUrlError("");
 
     if (cvOption === "upload") {
       toast.error(
@@ -129,22 +125,8 @@ export default function ApplyJobPage() {
       return;
     }
 
-    if (cvOption === "new") {
-      const urlErr = validateUrl(cvUrl, {
-        required: true,
-        label: "liên kết CV",
-        maxLength: 255,
-      });
-      if (urlErr) {
-        setCvUrlError(urlErr);
-        return;
-      }
-    }
-
-    const finalCvUrl =
-      cvOption === "existing" ? selectedCv?.fileUrl : cvUrl.trim();
-    if (!finalCvUrl) {
-      toast.error("Vui lòng cung cấp CV để ứng tuyển!");
+    if (!selectedCv?.id) {
+      toast.error("Vui lòng chọn CV từ Thư viện CV để ứng tuyển!");
       return;
     }
 
@@ -153,9 +135,7 @@ export default function ApplyJobPage() {
         maCongViec: job.id,
         coverLetter: coverLetter.trim() || undefined,
         chiTiet: coverLetter.trim() || undefined,
-        maCvFile:
-          cvOption === "existing" ? selectedCv?.id || undefined : undefined,
-        fileCvUrl: finalCvUrl,
+        maCvFile: selectedCv.id,
       },
       {
         onSuccess: () => {
@@ -252,10 +232,6 @@ export default function ApplyJobPage() {
                   setManualCvOption(opt);
                   setIdentityConfirmed(false);
                 }}
-                cvUrl={cvUrl}
-                onChangeCvUrl={setCvUrl}
-                cvUrlError={cvUrlError}
-                onChangeCvUrlError={setCvUrlError}
                 profileCompletion={profileCompletion}
                 isEligibleForGeneratedCv={isEligibleForGeneratedCv}
                 identityConfirmed={identityConfirmed}

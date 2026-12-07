@@ -12,6 +12,7 @@ import {
   Building2,
   CreditCard,
   Megaphone,
+  Settings,
   ShieldCheck,
 } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
@@ -30,6 +31,11 @@ export const EMPLOYER_MENU_ITEMS = [
     name: "Đội ngũ & Phân quyền",
     href: "/employer-permissions",
     icon: ShieldCheck,
+  },
+  {
+    name: "Cài đặt tài khoản",
+    href: "/employer-settings",
+    icon: Settings,
   },
 ];
 

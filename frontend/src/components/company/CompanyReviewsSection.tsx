@@ -104,21 +104,22 @@ export default function CompanyReviewsSection({
       {/* 1. Khối Đánh giá chung */}
       <CompanyReviewsSummaryCard reviews={publishedReviews} />
 
-      {/* 2. Section mời viết đánh giá hoặc thông báo đã đánh giá */}
-      {hasReviewed ? (
-        <div className="bg-surface-card rounded-xl border border-success-border p-4 flex items-center gap-3 text-sm text-success-text">
-          <CheckCircle2 size={18} className="shrink-0" />
-          <span className="font-medium">
-            Bạn đã gửi đánh giá ẩn danh cho {companyName}. Cảm ơn đóng góp của
-            bạn cho cộng đồng kỹ sư IT!
-          </span>
-        </div>
-      ) : (
-        <CompanyReviewCtaCard
-          companyName={companyName}
-          onStartReview={handleStartReview}
-        />
-      )}
+      {/* 2. Section mời viết đánh giá hoặc thông báo đã đánh giá (chỉ Ứng viên / Khách) */}
+      {!(isAuthenticated && user?.role && user.role !== "UNGVIEN") &&
+        (hasReviewed ? (
+          <div className="bg-surface-card rounded-xl border border-success-border p-4 flex items-center gap-3 text-sm text-success-text">
+            <CheckCircle2 size={18} className="shrink-0" />
+            <span className="font-medium">
+              Bạn đã gửi đánh giá ẩn danh cho {companyName}. Cảm ơn đóng góp
+              của bạn cho cộng đồng kỹ sư IT!
+            </span>
+          </div>
+        ) : (
+          <CompanyReviewCtaCard
+            companyName={companyName}
+            onStartReview={handleStartReview}
+          />
+        ))}
 
       {/* 3. Danh sách bài đánh giá */}
       <section className="bg-surface-card rounded-xl border border-border-default p-6 shadow-xs space-y-5">

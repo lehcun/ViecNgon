@@ -88,6 +88,11 @@ const routeAccessRules = [
     loginUrl: "/employer/login",
   },
   {
+    prefix: "/employer-settings",
+    allowedRoles: ["NHATUYENDUNG"],
+    loginUrl: "/employer/login",
+  },
+  {
     prefix: "/employer-notifications",
     allowedRoles: ["NHATUYENDUNG"],
     loginUrl: "/employer/login",
@@ -164,6 +169,22 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/admin/dashboard", request.url));
   }
 
+  // 0.1. TRANG NHẬN LỜI MỜI HR (/employer/accept-invite): Luôn công khai (tránh trùng prefix /employer)
+  if (normalizedPath === "/employer/accept-invite") {
+    return NextResponse.next();
+  }
+
+  // 0.2. TRANG CHỜ DUYỆT KYB NTD (/employer/pending-approval)
+  if (normalizedPath === "/employer/pending-approval") {
+    if (!isTokenValid || userRole !== "NHATUYENDUNG") {
+      return NextResponse.redirect(new URL("/employer/login", request.url));
+    }
+    if (!isPendingEmployer) {
+      return NextResponse.redirect(new URL("/employer-dashboard", request.url));
+    }
+    return NextResponse.next();
+  }
+
   // 1. NẾU LÀ TRANG AUTH CÔNG KHAI (Login, Register, Forgot Password...)
   const isAuthPage = authRoutes.some(
     (authPath) =>
@@ -172,10 +193,10 @@ export function middleware(request: NextRequest) {
 
   if (isAuthPage) {
     // 1.1. Nếu người dùng ĐÃ ĐĂNG NHẬP VỚI TOKEN HỢP LỆ -> Chuyển hướng về Dashboard tương ứng
-    // (Riêng NTD chưa kích hoạt chỉ duyệt web như khách vãng lai nên đưa về trang chủ '/')
+    // (Riêng NTD chưa kích hoạt được điều hướng tới trang theo dõi KYB)
     if (isTokenValid && userRole) {
       const redirectTo = isPendingEmployer
-        ? "/"
+        ? "/employer/pending-approval"
         : ROLE_DASHBOARD_MAP[userRole] || "/";
       return NextResponse.redirect(new URL(redirectTo, request.url));
     }
@@ -230,9 +251,11 @@ export function middleware(request: NextRequest) {
         return response;
       }
 
-      // 3.1b. Nhà tuyển dụng chưa được Admin kích hoạt chỉ được xem trang công khai như khách vãng lai
+      // 3.1b. Nhà tuyển dụng chưa được Admin kích hoạt chỉ được vào màn hình chờ duyệt KYB
       if (isPendingEmployer) {
-        return NextResponse.redirect(new URL("/", request.url));
+        return NextResponse.redirect(
+          new URL("/employer/pending-approval", request.url),
+        );
       }
 
       // 3.2. Nếu có token nhưng ROLE KHÔNG ĐƯỢC PHÉP truy cập trang này

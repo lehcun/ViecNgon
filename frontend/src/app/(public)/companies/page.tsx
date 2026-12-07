@@ -261,12 +261,15 @@ function CompaniesDirectoryContent() {
                           <h2 className="font-bold text-base text-text-primary group-hover:text-primary transition-colors line-clamp-1">
                             {company.tenCongTy}
                           </h2>
-                          {company.verified && (
-                            <ShieldCheck
-                              size={15}
-                              className="text-success shrink-0"
-                              aria-label="Đã xác thực"
-                            />
+                          {(company.isVerified || company.verified) && (
+                            <span
+                              title="Doanh nghiệp đã xác thực"
+                              aria-label="Doanh nghiệp đã xác thực"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-success-soft text-success-text border border-success-border text-[10px] font-semibold shrink-0"
+                            >
+                              <ShieldCheck size={12} />
+                              <span>Đã xác thực</span>
+                            </span>
                           )}
                         </div>
                         <p className="text-xs text-text-muted mt-1 line-clamp-1">

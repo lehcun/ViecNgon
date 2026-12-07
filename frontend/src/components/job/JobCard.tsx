@@ -15,6 +15,7 @@ import { JobDetailResponse, JobPromotionBadge } from "@viecngon/types";
 import { formatRelativeTimeVN } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { SaveJobButton } from "@/components/job/SaveJobButton";
+import { VerifiedCompanyBadge } from "@/components/ui/VerifiedCompanyBadge";
 import { cn } from "@/lib/utils";
 
 interface JobCardProps {
@@ -193,9 +194,12 @@ export default function JobCard({
         {/* Logo + Tên công ty */}
         <div className="flex items-center gap-2.5 mt-3">
           <CompanyLogo src={company?.logo} name={company?.name} size="sm" />
-          <p className="text-sm font-medium text-text-secondary truncate">
-            {company?.name || "Doanh nghiệp công nghệ"}
-          </p>
+          <div className="min-w-0 flex items-center gap-2 flex-wrap">
+            <p className="text-sm font-medium text-text-secondary truncate">
+              {company?.name || "Doanh nghiệp công nghệ"}
+            </p>
+            {company?.isVerified && <VerifiedCompanyBadge compact />}
+          </div>
         </div>
 
         {/* Mức lương + Lưu việc */}

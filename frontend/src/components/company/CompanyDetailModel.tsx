@@ -18,6 +18,7 @@ import { CompanyDetailJobsTab } from "./CompanyDetailJobsTab";
 import { CompanyDetailPostsTab } from "./CompanyDetailPostsTab";
 import { CompanyDetailSidebar } from "./CompanyDetailSidebar";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
+import { VerifiedCompanyBadge } from "@/components/ui/VerifiedCompanyBadge";
 import {
   DetailPaneSkeleton,
   ErrorState,
@@ -37,6 +38,8 @@ export default function CompanyDetailModel() {
 
   const { user, isAuthenticated } = useAuthStore();
   const isCandidate = isAuthenticated && user?.role === "UNGVIEN";
+  const isNonCandidateRole =
+    isAuthenticated && Boolean(user?.role && user.role !== "UNGVIEN");
 
   const { company, isLoading, isError, refetch } = useCompanyDetail(slug);
   const { data: followStatus } = useCompanyFollow(company?.id, isCandidate);
@@ -121,9 +124,12 @@ export default function CompanyDetailModel() {
           <div className="flex items-start sm:items-center gap-5 min-w-0">
             <CompanyLogo src={company.logo} name={company.name} size="xl" />
             <div className="min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 tracking-tight">
-                {company.name}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2.5 mb-2">
+                <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                  {company.name}
+                </h1>
+                {company.isVerified && <VerifiedCompanyBadge darkBg />}
+              </div>
               <div className="flex flex-wrap items-center gap-4 text-sm text-slate-300">
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin size={15} className="text-primary-disabled shrink-0" />
@@ -144,15 +150,17 @@ export default function CompanyDetailModel() {
                 >
                   Xem việc làm đang tuyển
                 </button>
-                <button
-                  type="button"
-                  onClick={handleToggleFollow}
-                  disabled={isTogglingFollow}
-                  className="h-9 inline-flex items-center gap-1.5 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/25 text-sm font-semibold rounded-lg transition-colors"
-                >
-                  {isFollowing ? <Check size={15} /> : <Bell size={15} />}
-                  <span>{isFollowing ? "Đang theo dõi" : "Theo dõi"}</span>
-                </button>
+                {!(isAuthenticated && user?.role && user.role !== "UNGVIEN") && (
+                  <button
+                    type="button"
+                    onClick={handleToggleFollow}
+                    disabled={isTogglingFollow}
+                    className="h-9 inline-flex items-center gap-1.5 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/25 text-sm font-semibold rounded-lg transition-colors"
+                  >
+                    {isFollowing ? <Check size={15} /> : <Bell size={15} />}
+                    <span>{isFollowing ? "Đang theo dõi" : "Theo dõi"}</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -237,29 +245,31 @@ export default function CompanyDetailModel() {
             })}
           </nav>
 
-          <div className="hidden sm:flex items-center gap-2.5 py-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("reviews")}
-              className="h-9 px-3.5 rounded-lg text-xs font-semibold border border-border-default text-text-primary hover:bg-surface-muted transition-colors"
-            >
-              Viết đánh giá
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleFollow}
-              disabled={isTogglingFollow}
-              className={cn(
-                "h-9 px-3.5 rounded-lg text-xs font-semibold border transition-colors inline-flex items-center gap-1.5",
-                isFollowing
-                  ? "bg-primary text-white border-primary"
-                  : "bg-surface-card text-primary border-primary hover:bg-primary-light",
-              )}
-            >
-              {isFollowing ? <Check size={14} /> : <Bell size={14} />}
-              <span>{isFollowing ? "Đang theo dõi" : "Theo dõi"}</span>
-            </button>
-          </div>
+          {!isNonCandidateRole && (
+            <div className="hidden sm:flex items-center gap-2.5 py-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("reviews")}
+                className="h-9 px-3.5 rounded-lg text-xs font-semibold border border-border-default text-text-primary hover:bg-surface-muted transition-colors"
+              >
+                Viết đánh giá
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleFollow}
+                disabled={isTogglingFollow}
+                className={cn(
+                  "h-9 px-3.5 rounded-lg text-xs font-semibold border transition-colors inline-flex items-center gap-1.5",
+                  isFollowing
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface-card text-primary border-primary hover:bg-primary-light",
+                )}
+              >
+                {isFollowing ? <Check size={14} /> : <Bell size={14} />}
+                <span>{isFollowing ? "Đang theo dõi" : "Theo dõi"}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -303,6 +313,7 @@ export default function CompanyDetailModel() {
               followerCount={followerCount}
               onViewReviews={() => setActiveTab("reviews")}
               onToggleFollow={handleToggleFollow}
+              hideFollowCta={isNonCandidateRole}
             />
           </div>
         </div>

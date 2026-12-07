@@ -450,7 +450,6 @@ test.describe("Luồng B: Hành trình Ứng viên & Thư viện CV", () => {
     await expect.poll(() => applyBody).toMatchObject({
       maCongViec: "job-101",
       maCvFile: "cv-upload-1",
-      fileCvUrl: "https://cdn.viecngon.vn/cv/uploaded.pdf",
     });
 
     // Now test withdraw & 2-way interview response on /my-jobs/applied

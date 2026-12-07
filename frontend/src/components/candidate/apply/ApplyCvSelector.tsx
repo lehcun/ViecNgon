@@ -2,15 +2,13 @@
 
 import React, { useRef } from "react";
 import Link from "next/link";
-import { AlertTriangle, Eye, Link2, Loader2, Lock, Upload } from "lucide-react";
+import { AlertTriangle, Eye, Loader2, Lock, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import type { UploadedCvItem } from "@viecngon/types";
-import { FieldError, getFieldA11yProps, getInputClassName } from "@/components/ui/FormField";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useUploadLibraryCv } from "@/hooks/candidate/useCvLibrary";
 import { MIN_PROFILE_COMPLETION_FOR_CV } from "@/lib/candidate-completion";
 import { formatDateVN } from "@/lib/formatters";
-import { validateUrl } from "@/lib/validation";
 
 const MAX_CV_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_CV_LIBRARY_COUNT = 5;
@@ -19,12 +17,8 @@ export interface ApplyCvSelectorProps {
   libraryCvs: UploadedCvItem[];
   selectedCvId: string | null;
   onSelectCvId: (id: string) => void;
-  cvOption: "existing" | "upload" | "new";
-  onChangeCvOption: (opt: "existing" | "upload" | "new") => void;
-  cvUrl: string;
-  onChangeCvUrl: (val: string) => void;
-  cvUrlError: string;
-  onChangeCvUrlError: (err: string) => void;
+  cvOption: "existing" | "upload";
+  onChangeCvOption: (opt: "existing" | "upload") => void;
   profileCompletion: number;
   isEligibleForGeneratedCv: boolean;
   identityConfirmed?: boolean;
@@ -44,10 +38,6 @@ export function ApplyCvSelector({
   onSelectCvId,
   cvOption,
   onChangeCvOption,
-  cvUrl,
-  onChangeCvUrl,
-  cvUrlError,
-  onChangeCvUrlError,
   profileCompletion,
   isEligibleForGeneratedCv,
   identityConfirmed = false,
@@ -110,7 +100,6 @@ export function ApplyCvSelector({
       const uploaded = await uploadCv(formData);
       onSelectCvId(uploaded.fileId);
       onChangeCvOption("existing");
-      onChangeCvUrlError("");
     } catch {
       // Toast shown by hook
     }
@@ -147,7 +136,6 @@ export function ApplyCvSelector({
               checked={cvOption === "existing"}
               onChange={() => {
                 onChangeCvOption("existing");
-                onChangeCvUrlError("");
               }}
               disabled={!canUseExisting}
               className="w-4 h-4 text-primary focus:ring-primary border-border-default"
@@ -184,7 +172,6 @@ export function ApplyCvSelector({
                         onChange={() => {
                           onSelectCvId(cv.id);
                           onChangeCvOption("existing");
-                          onChangeCvUrlError("");
                         }}
                         className="w-3.5 h-3.5 text-primary border-border-default"
                       />
@@ -300,7 +287,7 @@ export function ApplyCvSelector({
             </div>
           ) : (
             <p className="ml-7 text-xs text-text-muted">
-              Thư viện CV chưa có file nào. Hãy tải CV PDF mới hoặc dùng liên kết bên dưới.
+              Thư viện CV chưa có file nào. Hãy tải lên CV PDF mới bên dưới hoặc tạo CV từ mẫu ViecNgon.
             </p>
           )}
         </div>
@@ -321,7 +308,6 @@ export function ApplyCvSelector({
               checked={cvOption === "upload"}
               onChange={() => {
                 onChangeCvOption("upload");
-                onChangeCvUrlError("");
               }}
               className="w-4 h-4 text-primary focus:ring-primary border-border-default"
             />
@@ -374,69 +360,6 @@ export function ApplyCvSelector({
                   </span>
                 </div>
               )}
-            </div>
-          )}
-        </div>
-
-        {/* Option C: Nhập liên kết CV ngoài */}
-        <div
-          className={`relative flex flex-col p-4 border rounded-xl transition-all ${
-            cvOption === "new"
-              ? "border-primary bg-primary-light/30 shadow-xs"
-              : "border-border-default hover:border-primary/50"
-          }`}
-        >
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="radio"
-              name="cvOption"
-              value="new"
-              checked={cvOption === "new"}
-              onChange={() => onChangeCvOption("new")}
-              className="w-4 h-4 text-primary focus:ring-primary border-border-default"
-            />
-            <span className="font-semibold text-text-main text-sm">
-              Nhập liên kết CV khác (Google Drive / Notion / Portfolio)
-            </span>
-          </label>
-
-          {cvOption === "new" && (
-            <div className="ml-7 mt-3">
-              <div className="relative flex items-center">
-                <Link2
-                  size={16}
-                  className="absolute left-3 text-text-muted pointer-events-none"
-                />
-                <input
-                  id="cvUrl"
-                  name="cvUrl"
-                  type="url"
-                  required
-                  placeholder="https://drive.google.com/... hoặc đường dẫn CV"
-                  value={cvUrl}
-                  onChange={(e) => {
-                    onChangeCvUrl(e.target.value);
-                    if (cvUrlError) onChangeCvUrlError("");
-                  }}
-                  onBlur={() => {
-                    const err = validateUrl(cvUrl, {
-                      required: true,
-                      label: "liên kết CV",
-                      maxLength: 255,
-                    });
-                    onChangeCvUrlError(err);
-                  }}
-                  className={getInputClassName({
-                    hasError: Boolean(cvUrlError),
-                    className: "h-10 pl-9 pr-3",
-                  })}
-                  {...getFieldA11yProps("cvUrl", cvUrlError)}
-                />
-              </div>
-              <FieldError id="cvUrl-error" message={cvUrlError} />
-              <p className="text-xs text-text-muted mt-1.5">
-                Đảm bảo liên kết ở chế độ công khai để nhà tuyển dụng có thể xem.
-              </p>
             </div>
           )}
         </div>

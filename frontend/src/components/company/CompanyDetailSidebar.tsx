@@ -27,6 +27,7 @@ interface CompanyDetailSidebarProps {
   followerCount: number;
   onViewReviews: () => void;
   onToggleFollow: () => void;
+  hideFollowCta?: boolean;
 }
 
 export function CompanyDetailSidebar({
@@ -38,6 +39,7 @@ export function CompanyDetailSidebar({
   followerCount,
   onViewReviews,
   onToggleFollow,
+  hideFollowCta = false,
 }: CompanyDetailSidebarProps) {
   return (
     <>
@@ -113,35 +115,37 @@ export function CompanyDetailSidebar({
         </div>
       )}
 
-      <div className="rounded-xl border border-primary-subtle bg-linear-to-br from-primary-light/85 via-surface-card to-primary-light/40 p-6 shadow-2xs">
-        <h3 className="text-base font-bold text-text-primary leading-snug mb-2">
-          Nhận thông báo việc làm qua email từ{" "}
-          <span className="text-primary">{companyName}</span>
-        </h3>
-        <p className="text-xs sm:text-sm text-text-secondary leading-relaxed mb-4">
-          Nhận thông báo qua email khi công ty này đăng việc làm mới phù hợp với
-          hồ sơ của bạn.
-        </p>
-        <button
-          type="button"
-          onClick={onToggleFollow}
-          disabled={isTogglingFollow}
-          className={cn(
-            "w-full h-10 rounded-lg text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors border",
-            isFollowing
-              ? "bg-primary text-white border-primary hover:bg-primary-hover"
-              : "bg-surface-card text-primary border-primary hover:bg-primary hover:text-white",
-          )}
-        >
-          {isFollowing ? <Check size={16} /> : <Mail size={16} />}
-          <span>{isFollowing ? "Đang theo dõi" : "Theo dõi"}</span>
-        </button>
-        {followerCount > 0 && (
-          <p className="mt-2.5 text-center text-xs text-text-muted tabular-nums">
-            {followerCount.toLocaleString("vi-VN")} người đang theo dõi
+      {!hideFollowCta && (
+        <div className="rounded-xl border border-primary-subtle bg-linear-to-br from-primary-light/85 via-surface-card to-primary-light/40 p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-text-primary leading-snug mb-2">
+            Nhận thông báo việc làm qua email từ{" "}
+            <span className="text-primary">{companyName}</span>
+          </h3>
+          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed mb-4">
+            Nhận thông báo qua email khi công ty này đăng việc làm mới phù hợp
+            với hồ sơ của bạn.
           </p>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={onToggleFollow}
+            disabled={isTogglingFollow}
+            className={cn(
+              "w-full h-10 rounded-lg text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors border",
+              isFollowing
+                ? "bg-primary text-white border-primary hover:bg-primary-hover"
+                : "bg-surface-card text-primary border-primary hover:bg-primary hover:text-white",
+            )}
+          >
+            {isFollowing ? <Check size={16} /> : <Mail size={16} />}
+            <span>{isFollowing ? "Đang theo dõi" : "Theo dõi"}</span>
+          </button>
+          {followerCount > 0 && (
+            <p className="mt-2.5 text-center text-xs text-text-muted tabular-nums">
+              {followerCount.toLocaleString("vi-VN")} người đang theo dõi
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }

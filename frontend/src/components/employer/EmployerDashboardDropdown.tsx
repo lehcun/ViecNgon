@@ -240,6 +240,14 @@ export default function EmployerDashboardDropdown() {
                 <ShieldCheck size={18} className="text-slate-400" />
                 Đội ngũ &amp; Phân quyền HR
               </Link>
+              <Link
+                href="/employer-settings"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-600 hover:text-primary hover:bg-primary-light rounded-lg transition-colors"
+              >
+                <Settings size={18} className="text-slate-400" />
+                Cài đặt tài khoản HR
+              </Link>
             </div>
 
             <div className="h-px bg-slate-100 mx-4 my-1"></div>

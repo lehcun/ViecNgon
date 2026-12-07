@@ -28,6 +28,10 @@ export function SaveJobButton({
   const { data: savedIds } = useSavedJobIds();
   const { mutate: toggleSave, isPending, variables } = useToggleSaveJob();
 
+  if (isAuthenticated && user?.role && user.role !== "UNGVIEN") {
+    return null;
+  }
+
   const isSaved = Boolean(savedIds?.includes(jobId));
   const isTogglingThis = isPending && variables === jobId;
 

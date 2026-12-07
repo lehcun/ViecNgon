@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import {
   ExternalLink,
+  Eye,
   MapPin,
   Briefcase,
   Award,
@@ -16,12 +17,16 @@ import {
 import { JobDetailResponse } from "@viecngon/types";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { EmptyState } from "@/components/ui/StateViews";
+import { useAuthStore } from "@/store/authStore";
 
 interface JobDetailPreviewPaneProps {
   job: JobDetailResponse | null;
 }
 
 export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps) {
+  const { isAuthenticated, user } = useAuthStore();
+  const isNonCandidateRole =
+    isAuthenticated && Boolean(user?.role && user.role !== "UNGVIEN");
   if (!job) {
     return (
       <EmptyState
@@ -62,7 +67,15 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
 
       {/* 2. Hành động chính */}
       <div className="flex items-center gap-3 py-4 border-b border-border-default">
-        {job.isApplied ? (
+        {isNonCandidateRole ? (
+          <div className="flex-1 h-10 inline-flex items-center justify-center gap-2 px-4 bg-surface-subtle text-text-secondary text-xs sm:text-sm font-semibold rounded-lg border border-border-default">
+            <Eye size={15} className="shrink-0 text-text-muted" />
+            <span>
+              Chế độ xem trước (Tài khoản{" "}
+              {user?.role === "ADMIN" ? "Admin" : "NTD"})
+            </span>
+          </div>
+        ) : job.isApplied ? (
           <div className="flex-1 h-10 inline-flex items-center justify-center gap-2 px-4 bg-success-light text-success-text text-sm font-semibold rounded-lg border border-success-border">
             <CheckCircle2 size={16} className="shrink-0" />
             <span>

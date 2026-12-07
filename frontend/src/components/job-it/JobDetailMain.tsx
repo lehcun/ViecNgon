@@ -36,7 +36,9 @@ export default function JobDetailMain({
   isLoading = false,
 }: JobDetailMainProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const isNonCandidateRole =
+    isAuthenticated && Boolean(user?.role && user.role !== "UNGVIEN");
 
   const { relatedJobs, isLoading: isRelatedLoading } = useRelatedJobs(
     job?.slug || job?.id || "",
@@ -70,6 +72,7 @@ export default function JobDetailMain({
 
   // 3. HANDLERS
   const handleApplyClick = () => {
+    if (isNonCandidateRole) return;
     const applyPath = `/job-it/${job.slug}/job_applications`;
     if (!isAuthenticated) {
       toast.error("Vui lòng đăng nhập để ứng tuyển công việc này!");
@@ -149,7 +152,16 @@ export default function JobDetailMain({
 
           {/* Nút Ứng tuyển & Lưu tin */}
           <div className="flex items-center gap-3 mt-6">
-            {job.isApplied ? (
+            {isNonCandidateRole ? (
+              <div className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-surface-subtle text-text-secondary border border-border-default text-sm font-semibold">
+                <Eye size={18} className="shrink-0 text-text-muted" />
+                <span>
+                  Chế độ xem trước · Tài khoản{" "}
+                  {user?.role === "ADMIN" ? "Quản trị viên" : "Nhà tuyển dụng"}{" "}
+                  không thể ứng tuyển
+                </span>
+              </div>
+            ) : job.isApplied ? (
               <div className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-base border border-emerald-200">
                 <CheckCircle size={20} className="text-emerald-600 shrink-0" />
                 <span>

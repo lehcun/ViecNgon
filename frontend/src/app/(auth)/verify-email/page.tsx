@@ -17,6 +17,7 @@ import {
   parseApiError,
   validateEmail,
 } from "@/lib/validation";
+import { useAuthStore } from "@/store/authStore";
 
 function VerifyEmailSkeleton() {
   return (
@@ -38,6 +39,7 @@ function VerifyEmailContent() {
 
   const verifyMutation = useVerifyEmail();
   const resendMutation = useResendVerification();
+  const currentUser = useAuthStore((s) => s.user);
   const triggeredTokenRef = useRef<string | null>(null);
 
   const [resendEmail, setResendEmail] = useState("");
@@ -95,6 +97,9 @@ function VerifyEmailContent() {
   }
 
   if (verifyMutation.isSuccess) {
+    const isEmployerVerified =
+      currentUser?.role === "NHATUYENDUNG" ||
+      (verifyMutation.data?.message ?? "").includes("KYB");
     return (
       <div className="w-full max-w-md bg-surface-card border border-border-default rounded-2xl p-8 shadow-xs text-center">
         <div className="w-14 h-14 rounded-2xl bg-success-light border border-success-border text-success-text flex items-center justify-center mx-auto mb-5">
@@ -108,10 +113,14 @@ function VerifyEmailContent() {
             "Tài khoản ViecNgon của bạn đã được kích hoạt. Bạn có thể đăng nhập ngay bây giờ."}
         </p>
         <Link
-          href="/login"
+          href={isEmployerVerified ? "/employer/pending-approval" : "/login"}
           className="w-full inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold transition-colors"
         >
-          <span>Đăng nhập ngay</span>
+          <span>
+            {isEmployerVerified
+              ? "Theo dõi tiến độ duyệt KYB"
+              : "Đăng nhập ngay"}
+          </span>
           <ArrowRight size={16} />
         </Link>
       </div>

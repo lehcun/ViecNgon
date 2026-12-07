@@ -30,6 +30,15 @@ export function classifyEmployerNotification(
   }
 
   if (
+    text.includes("kyb") ||
+    text.includes("xác thực doanh nghiệp") ||
+    text.includes("giấy phép kinh doanh") ||
+    text.includes("mã số thuế")
+  ) {
+    return "SYSTEM";
+  }
+
+  if (
     text.includes("bàn giao") ||
     text.includes("phân quyền") ||
     text.includes("quản trị viên") ||
@@ -79,17 +88,26 @@ export function classifyEmployerNotification(
 export function resolveEmployerNotificationTarget(
   item: NotificationItemResponse,
   category: EmployerNotificationCategory,
-): { href: string; ctaLabel: string } {
+): { href: string | null; ctaLabel: string | null } {
   const text = `${item.title ?? ""} ${item.content ?? ""}`.toLowerCase();
   const rawUrl = item.actionUrl?.trim();
 
-  const fallbackByCategory: Record<EmployerNotificationCategory, string> = {
+  if (category === "SYSTEM") {
+    if (rawUrl && rawUrl.startsWith("/")) {
+      return { href: rawUrl, ctaLabel: "Xem chi tiết →" };
+    }
+    return { href: null, ctaLabel: null };
+  }
+
+  const fallbackByCategory: Record<
+    Exclude<EmployerNotificationCategory, "SYSTEM">,
+    string
+  > = {
     CANDIDATE: "/applications",
     INTERVIEW: "/applications?quick=interviews",
     JOB: "/employer-jobs",
     CAMPAIGN: "/campaigns",
     PERMISSION: "/employer-permissions",
-    SYSTEM: "/employer-dashboard",
   };
 
   const href =
@@ -110,10 +128,7 @@ export function resolveEmployerNotificationTarget(
     }
     return { href, ctaLabel: "Xem tin đăng →" };
   }
-  if (category === "PERMISSION") {
-    return { href, ctaLabel: "Xem phân quyền →" };
-  }
-  return { href, ctaLabel: "Xem chi tiết →" };
+  return { href, ctaLabel: "Xem phân quyền →" };
 }
 
 export function extractAiScoreBadge(

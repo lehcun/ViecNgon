@@ -203,6 +203,7 @@ export default function AdminUserDetailDrawer({
               </div>
 
               <AdminUserDetailProfiles
+                userId={detail.maTaiKhoan}
                 candidateProfile={detail.candidateProfile}
                 recruiterProfile={detail.recruiterProfile}
               />

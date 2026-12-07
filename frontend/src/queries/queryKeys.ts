@@ -160,7 +160,10 @@ export const recruiterKeys = {
   companyProfile: () => [...recruiterKeys.all, "company-profile"] as const,
   companyHrs: () => [...recruiterKeys.all, "company-hrs"] as const,
   teamOverview: () => [...recruiterKeys.all, "team-overview"] as const,
+  kybStatus: () => [...recruiterKeys.all, "kyb-status"] as const,
   spotlightBanner: () => [...recruiterKeys.all, "spotlight-banner"] as const,
+  teamInvitePreview: (token: string) =>
+    ["auth", "team-invite", token] as const,
 };
 
 export const candidateKeys = {

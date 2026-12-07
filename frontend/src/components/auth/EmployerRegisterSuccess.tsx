@@ -57,11 +57,17 @@ export default function EmployerRegisterSuccess({
 
       <div className="flex flex-col sm:flex-row gap-3">
         <Link
-          href="/employer/login"
+          href="/employer/pending-approval"
           className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold transition-colors"
         >
-          <span>Đến trang Đăng nhập NTD</span>
+          <span>Theo dõi tiến độ duyệt KYB</span>
           <ArrowRight size={15} />
+        </Link>
+        <Link
+          href="/employer/login"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-border-default bg-surface-card hover:bg-surface-muted text-text-primary text-sm font-semibold transition-colors"
+        >
+          <span>Đăng nhập NTD</span>
         </Link>
         <Link
           href="/"

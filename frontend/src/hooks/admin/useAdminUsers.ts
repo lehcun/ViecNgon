@@ -14,6 +14,7 @@ import type {
   AdminUsersListResponse,
   DeleteAdminUserPayload,
   DeleteAdminUserResponse,
+  ModerateKybPayload,
   UpdateAdminUserRolePayload,
   UpdateAdminUserStatusPayload,
 } from "@viecngon/types";
@@ -207,6 +208,39 @@ export function useDeleteAdminUser() {
     },
     onError: (error) => {
       toast.error(error.message || "Không thể xóa tài khoản người dùng.");
+    },
+  });
+}
+
+export function useModerateAdminKyb() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    AdminUserActionResponse,
+    Error,
+    { userId: string; payload: ModerateKybPayload }
+  >({
+    mutationFn: ({ userId, payload }) =>
+      requestAdminUsersApi<AdminUserActionResponse>(
+        `/admin/users/${userId}/kyb`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        },
+        "Không thể cập nhật trạng thái xác thực KYB.",
+      ),
+    onSuccess: (data, variables) => {
+      toast.success(data.message);
+      void queryClient.invalidateQueries({ queryKey: adminUserKeys.all });
+      void queryClient.invalidateQueries({
+        queryKey: adminUserKeys.detail(variables.userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: adminDashboardKeys.metrics(),
+      });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Không thể xử lý hồ sơ KYB.");
     },
   });
 }

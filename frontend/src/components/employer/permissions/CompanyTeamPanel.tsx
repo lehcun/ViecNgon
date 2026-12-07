@@ -12,11 +12,17 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import type { AccountStatus } from "@viecngon/types";
+import type { AccountStatus, CompanyTeamMemberWorkload } from "@viecngon/types";
 import { useCompanyTeamOverview } from "@/hooks/recruiter/useCompanyTeamOverview";
 import { EmployerRoleBadge } from "@/components/employer/dashboard/EmployerRoleBadge";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState, ErrorState, MetricCardSkeleton } from "@/components/ui/StateViews";
+import { DeactivateHrModal } from "./DeactivateHrModal";
+import { InviteHrModal } from "./InviteHrModal";
+import { TeamInvitesList } from "./TeamInvitesList";
+import { TeamMemberRowActions } from "./TeamMemberRowActions";
+import { TeamSeatQuotaBanner } from "./TeamSeatQuotaBanner";
+import { TransferOwnerModal } from "./TransferOwnerModal";
 
 interface CompanyTeamPanelProps {
   isOwner: boolean;
@@ -38,10 +44,25 @@ export function CompanyTeamPanel({
 }: CompanyTeamPanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | AccountStatus>("ALL");
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] =
+    useState<CompanyTeamMemberWorkload | null>(null);
+  const [transferOwnerTarget, setTransferOwnerTarget] =
+    useState<CompanyTeamMemberWorkload | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useCompanyTeamOverview({
     enabled: isOwner,
   });
+
+  const activeHandoverCandidates = useMemo(
+    () =>
+      (data?.members ?? []).filter(
+        (m) =>
+          m.accountStatus === "HOATDONG" &&
+          m.maNTD !== deactivateTarget?.maNTD,
+      ),
+    [data?.members, deactivateTarget?.maNTD],
+  );
 
   const filteredMembers = useMemo(() => {
     const members = data?.members ?? [];
@@ -145,6 +166,17 @@ export function CompanyTeamPanel({
 
   return (
     <div className="space-y-5">
+      {data.seatQuota && (
+        <TeamSeatQuotaBanner
+          quota={data.seatQuota}
+          onOpenInvite={() => setIsInviteOpen(true)}
+        />
+      )}
+
+      {(data.pendingInvites ?? []).length > 0 && (
+        <TeamInvitesList invites={data.pendingInvites ?? []} />
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
@@ -255,13 +287,18 @@ export function CompanyTeamPanel({
                             {member.hoTen.charAt(0)}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-bold text-text-primary truncate">
                                 {member.hoTen}
                               </span>
                               {member.isCurrentUser && (
                                 <span className="px-1.5 py-0.5 rounded bg-surface-muted text-text-secondary text-[10px] font-bold">
                                   Bạn
+                                </span>
+                              )}
+                              {member.isCorporateEmail && (
+                                <span className="px-1.5 py-0.5 rounded bg-info-light text-info-text border border-info-border text-[10px] font-semibold">
+                                  Email DN
                                 </span>
                               )}
                             </div>
@@ -313,24 +350,12 @@ export function CompanyTeamPanel({
                         {member.todayInterviewsCount}
                       </td>
                       <td className="py-4 px-5 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <Link
-                            href={jobsHref}
-                            aria-label="Xem tin"
-                            title="Xem tin tuyển dụng"
-                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-surface-muted text-text-secondary hover:text-text-primary hover:bg-surface-subtle border border-border-default transition-colors"
-                          >
-                            <Briefcase size={16} />
-                          </Link>
-                          <Link
-                            href={appsHref}
-                            aria-label="Ứng viên"
-                            title="Xem hồ sơ ứng viên"
-                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-primary-light text-primary hover:bg-primary/15 border border-primary-subtle transition-colors"
-                          >
-                            <Users size={16} />
-                          </Link>
-                        </div>
+                        <TeamMemberRowActions
+                          member={member}
+                          ownersCount={data.summary.ownersCount}
+                          onRequestDeactivate={setDeactivateTarget}
+                          onRequestTransferOwner={setTransferOwnerTarget}
+                        />
                       </td>
                     </tr>
                   );
@@ -340,6 +365,24 @@ export function CompanyTeamPanel({
           </div>
         )}
       </div>
+
+      <InviteHrModal
+        isOpen={isInviteOpen}
+        onClose={() => setIsInviteOpen(false)}
+      />
+
+      <DeactivateHrModal
+        key={deactivateTarget?.maNTD ?? "closed"}
+        member={deactivateTarget}
+        handoverCandidates={activeHandoverCandidates}
+        onClose={() => setDeactivateTarget(null)}
+      />
+
+      <TransferOwnerModal
+        key={transferOwnerTarget?.maNTD ?? "transfer-closed"}
+        member={transferOwnerTarget}
+        onClose={() => setTransferOwnerTarget(null)}
+      />
     </div>
   );
 }

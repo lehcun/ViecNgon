@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   Briefcase,
@@ -8,21 +9,30 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  Loader2,
   MapPin,
   ShieldAlert,
   ShieldCheck,
+  XCircle,
 } from "lucide-react";
 import type { AdminUserDetailResponse } from "@viecngon/types";
+import { useModerateAdminKyb } from "@/hooks/admin/useAdminUsers";
 
 interface AdminUserDetailProfilesProps {
+  userId?: string;
   candidateProfile?: AdminUserDetailResponse["candidateProfile"];
   recruiterProfile?: AdminUserDetailResponse["recruiterProfile"];
 }
 
 export default function AdminUserDetailProfiles({
+  userId,
   candidateProfile,
   recruiterProfile,
 }: AdminUserDetailProfilesProps) {
+  const { mutate: moderateKyb, isPending: isModeratingKyb } =
+    useModerateAdminKyb();
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
   return (
     <>
       {candidateProfile && (
@@ -170,23 +180,51 @@ export default function AdminUserDetailProfiles({
                 <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Xác thực doanh nghiệp (KYB)
                 </span>
-                {recruiterProfile.trangThaiXacThuc === "DA_XAC_THUC" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-success-soft text-success-text border border-success-border">
-                    <ShieldCheck size={12} />
-                    Đã xác thực
-                  </span>
-                ) : recruiterProfile.trangThaiXacThuc === "TU_CHOI" ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-danger-soft text-danger-text border border-danger-border">
-                    <ShieldAlert size={12} />
-                    Từ chối KYB
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-light text-warning-text border border-warning-border">
-                    <Clock size={12} />
-                    Chờ duyệt KYB
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {recruiterProfile.isCorporateEmail && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-info-light text-info-text border border-info-border">
+                      Email doanh nghiệp
+                    </span>
+                  )}
+                  {recruiterProfile.trangThaiXacThuc === "DA_XAC_THUC" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-success-soft text-success-text border border-success-border">
+                      <ShieldCheck size={12} />
+                      Đã xác thực
+                    </span>
+                  ) : recruiterProfile.trangThaiXacThuc === "TU_CHOI" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-danger-soft text-danger-text border border-danger-border">
+                      <ShieldAlert size={12} />
+                      Từ chối KYB
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-light text-warning-text border border-warning-border">
+                      <Clock size={12} />
+                      Chờ duyệt KYB
+                    </span>
+                  )}
+                </div>
               </div>
+              {recruiterProfile.emailVerified !== undefined && (
+                <p className="text-xs">
+                  <span className="text-text-muted">Xác thực Email:</span>{" "}
+                  <strong
+                    className={
+                      recruiterProfile.emailVerified
+                        ? "text-success-text"
+                        : "text-warning-text"
+                    }
+                  >
+                    {recruiterProfile.emailVerified
+                      ? "Đã xác nhận"
+                      : "Chưa xác nhận"}
+                  </strong>
+                </p>
+              )}
+              {recruiterProfile.lyDoTuChoiKyb && (
+                <p className="text-xs text-danger-text bg-danger-soft border border-danger-border rounded-lg px-2.5 py-1.5">
+                  Lý do từ chối gần nhất: {recruiterProfile.lyDoTuChoiKyb}
+                </p>
+              )}
               <p>
                 <span className="text-text-muted">Mã số thuế (MST):</span>{" "}
                 <strong className="text-text-primary tabular-nums">
@@ -208,6 +246,74 @@ export default function AdminUserDetailProfiles({
                 <p className="text-xs text-text-muted">
                   Chưa tải lên Giấy phép kinh doanh
                 </p>
+              )}
+
+              {userId && recruiterProfile.trangThaiXacThuc !== "DA_XAC_THUC" && (
+                <div className="pt-2 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isModeratingKyb}
+                      onClick={() =>
+                        moderateKyb({ userId, payload: { action: "APPROVE" } })
+                      }
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-success hover:bg-success-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {isModeratingKyb ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <ShieldCheck size={13} />
+                      )}
+                      <span>Duyệt KYB &amp; Kích hoạt</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isModeratingKyb}
+                      onClick={() => setShowRejectBox((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-danger-border bg-danger-soft hover:bg-danger-light text-danger-text text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <XCircle size={13} />
+                      <span>Từ chối KYB</span>
+                    </button>
+                  </div>
+
+                  {showRejectBox && (
+                    <div className="space-y-2 pt-1">
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="Nhập lý do từ chối KYB (bắt buộc để doanh nghiệp bổ sung)..."
+                        className="w-full rounded-lg border border-border-default bg-surface-page p-2 text-xs text-text-primary focus:outline-none focus:border-primary resize-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={isModeratingKyb || !rejectReason.trim()}
+                        onClick={() =>
+                          moderateKyb(
+                            {
+                              userId,
+                              payload: {
+                                action: "REJECT",
+                                reason: rejectReason.trim(),
+                              },
+                            },
+                            {
+                              onSuccess: () => {
+                                setShowRejectBox(false);
+                                setRejectReason("");
+                              },
+                            },
+                          )
+                        }
+                        className="h-8 px-3 rounded-lg bg-danger hover:bg-danger-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Xác nhận từ chối KYB
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>

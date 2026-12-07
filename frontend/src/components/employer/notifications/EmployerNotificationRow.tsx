@@ -93,6 +93,17 @@ export function EmployerNotificationRow({
   const aiScore = extractAiScoreBadge(item);
   const meetUrl = extractMeetUrl(item);
   const { icon: Icon, boxClass } = getCategoryVisual(category, item.title);
+  const isClickable = Boolean(href || isUnread);
+
+  const handleRowActivate = () => {
+    if (href) {
+      onNavigate(item, href);
+      return;
+    }
+    if (isUnread) {
+      onMarkAsRead(item.id);
+    }
+  };
 
   return (
     <div
@@ -103,16 +114,22 @@ export function EmployerNotificationRow({
       }`}
     >
       <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onNavigate(item, href)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onNavigate(item, href);
-          }
-        }}
-        className="flex items-start gap-3.5 min-w-0 flex-1 cursor-pointer text-left"
+        role={isClickable ? "button" : undefined}
+        tabIndex={isClickable ? 0 : undefined}
+        onClick={isClickable ? handleRowActivate : undefined}
+        onKeyDown={
+          isClickable
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleRowActivate();
+                }
+              }
+            : undefined
+        }
+        className={`flex items-start gap-3.5 min-w-0 flex-1 text-left ${
+          isClickable ? "cursor-pointer" : "cursor-default"
+        }`}
       >
         <div
           className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${boxClass}`}
@@ -134,32 +151,36 @@ export function EmployerNotificationRow({
             {item.content}
           </p>
 
-          <div className="flex flex-wrap items-center gap-2.5 mt-2.5">
-            {aiScore !== null && (
-              <StatusBadge
-                type="custom"
-                tone={getAiScoreTone(aiScore)}
-                label={`AI Match ${aiScore}%`}
-                icon={<Sparkles size={11} />}
-                className="tabular-nums"
-              />
-            )}
-            {meetUrl && (
-              <a
-                href={meetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-muted text-text-primary hover:bg-surface-subtle border border-border-default transition-colors"
-              >
-                <ExternalLink size={11} />
-                <span>Mở Google Meet</span>
-              </a>
-            )}
-            <span className="text-xs font-semibold text-primary group-hover:underline">
-              {ctaLabel}
-            </span>
-          </div>
+          {(aiScore !== null || meetUrl || ctaLabel) && (
+            <div className="flex flex-wrap items-center gap-2.5 mt-2.5">
+              {aiScore !== null && (
+                <StatusBadge
+                  type="custom"
+                  tone={getAiScoreTone(aiScore)}
+                  label={`AI Match ${aiScore}%`}
+                  icon={<Sparkles size={11} />}
+                  className="tabular-nums"
+                />
+              )}
+              {meetUrl && (
+                <a
+                  href={meetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-muted text-text-primary hover:bg-surface-subtle border border-border-default transition-colors"
+                >
+                  <ExternalLink size={11} />
+                  <span>Mở Google Meet</span>
+                </a>
+              )}
+              {ctaLabel && (
+                <span className="text-xs font-semibold text-primary group-hover:underline">
+                  {ctaLabel}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
