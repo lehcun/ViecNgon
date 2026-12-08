@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ExternalLink,
   Eye,
@@ -14,9 +15,15 @@ import {
   Globe,
   Users,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { JobDetailResponse } from "@viecngon/types";
+import {
+  CompanyApplicationLockBanner,
+  ReapplyCooldownBanner,
+} from "@/components/job/CompanyApplicationLockBanner";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { EmptyState } from "@/components/ui/StateViews";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useAuthStore } from "@/store/authStore";
 
 interface JobDetailPreviewPaneProps {
@@ -24,9 +31,11 @@ interface JobDetailPreviewPaneProps {
 }
 
 export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps) {
+  const router = useRouter();
   const { isAuthenticated, user } = useAuthStore();
   const isNonCandidateRole =
     isAuthenticated && Boolean(user?.role && user.role !== "UNGVIEN");
+
   if (!job) {
     return (
       <EmptyState
@@ -38,6 +47,17 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
   }
 
   const company = job.company;
+
+  const handleApplyClick = () => {
+    if (isNonCandidateRole) return;
+    const applyPath = `/job-it/${job.slug}/job_applications`;
+    if (!isAuthenticated) {
+      toast.error("Vui lòng đăng nhập để ứng tuyển công việc này!");
+      router.push(`/login?callbackUrl=${encodeURIComponent(applyPath)}`);
+      return;
+    }
+    router.push(applyPath);
+  };
 
   return (
     <div className="bg-surface-card rounded-xl border border-border-default p-6 shadow-xs max-h-[calc(100vh-6.5rem)] overflow-y-auto overscroll-contain">
@@ -66,7 +86,15 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
       </div>
 
       {/* 2. Hành động chính */}
-      <div className="flex items-center gap-3 py-4 border-b border-border-default">
+      <div
+        className={`flex gap-3 py-4 border-b border-border-default ${
+          !isNonCandidateRole &&
+          ((job.isApplied && Boolean(job.reapplyEligibleAt)) ||
+            (!job.isApplied && Boolean(job.companyApplicationLock)))
+            ? "items-start"
+            : "items-center"
+        }`}
+      >
         {isNonCandidateRole ? (
           <div className="flex-1 h-10 inline-flex items-center justify-center gap-2 px-4 bg-surface-subtle text-text-secondary text-xs sm:text-sm font-semibold rounded-lg border border-border-default">
             <Eye size={15} className="shrink-0 text-text-muted" />
@@ -75,22 +103,42 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
               {user?.role === "ADMIN" ? "Admin" : "NTD"})
             </span>
           </div>
+        ) : job.isApplied && job.reapplyEligibleAt ? (
+          <ReapplyCooldownBanner
+            status={job.applicationStatus}
+            applicationId={job.applicationId}
+            eligibleAt={job.reapplyEligibleAt}
+            variant="inline"
+          />
         ) : job.isApplied ? (
-          <div className="flex-1 h-10 inline-flex items-center justify-center gap-2 px-4 bg-success-light text-success-text text-sm font-semibold rounded-lg border border-success-border">
-            <CheckCircle2 size={16} className="shrink-0" />
-            <span>
-              Đã ứng tuyển{" "}
-              {job.applicationStatus ? `(${job.applicationStatus})` : ""}
-            </span>
-          </div>
-        ) : (
           <Link
-            href={`/job-it/${job.slug}/job_applications`}
-            className="flex-1 h-10 inline-flex items-center justify-center gap-2 px-4 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-lg transition-colors"
+            href={
+              job.applicationId
+                ? `/my-jobs/applied?applicationId=${encodeURIComponent(job.applicationId)}`
+                : "/my-jobs/applied"
+            }
+            className="flex-1 min-h-10 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 bg-success-light text-success-text text-sm font-semibold rounded-lg border border-success-border hover:opacity-90 transition-opacity"
+          >
+            <CheckCircle2 size={16} className="shrink-0" />
+            <span>Đã ứng tuyển</span>
+            {job.applicationStatus && (
+              <StatusBadge type="application" status={job.applicationStatus} />
+            )}
+          </Link>
+        ) : job.companyApplicationLock ? (
+          <CompanyApplicationLockBanner
+            lock={job.companyApplicationLock}
+            variant="inline"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={handleApplyClick}
+            className="flex-1 h-10 inline-flex items-center justify-center gap-2 px-4 bg-primary hover:bg-primary-hover text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
           >
             <Send size={16} />
-            <span>Ứng tuyển ngay</span>
-          </Link>
+            <span>{job.canReapply ? "Ứng tuyển lại" : "Ứng tuyển ngay"}</span>
+          </button>
         )}
 
         <Link

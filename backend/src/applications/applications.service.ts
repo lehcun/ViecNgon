@@ -32,6 +32,7 @@ import { RespondInterviewDto } from './dto/respond-interview.dto';
 import { AiMatchService } from 'src/ai/ai-match.service';
 import type { CandidateProfilePayload } from 'src/candidate/candidate.mapper';
 import {
+  assertCanApplyToCompany,
   assertCanReapply,
   buildCvSnapshot,
   type CandidateCvSource,
@@ -91,6 +92,7 @@ export class ApplicationsService {
         nhaTuyenDung: {
           select: {
             maTaiKhoan: true,
+            maCongTy: true,
             hoTen: true,
             taiKhoan: { select: { email: true, tenNguoiDung: true } },
           },
@@ -117,6 +119,12 @@ export class ApplicationsService {
 
     // 3. Kiểm tra lịch sử ứng tuyển (chặn trùng khi đang mở, cho nộp lại sau 30 ngày nếu bị loại/đã rút)
     await assertCanReapply(this.prisma, candidate.maUngVien, maCongViec);
+    await assertCanApplyToCompany(
+      this.prisma,
+      candidate.maUngVien,
+      job.nhaTuyenDung?.maCongTy,
+      maCongViec,
+    );
 
     // 4. Xác định CV hợp lệ trong Thư viện CV (miễn >=70% khi nộp bằng file PDF UPLOAD) & chụp snapshot
     if (!process.env.JEST_WORKER_ID && Array.isArray(candidate.danhSachFileCv)) {

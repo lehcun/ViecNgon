@@ -438,6 +438,22 @@ export type JobPromotionBadge =
   | "DIAMOND"
   | "HEADHUNT";
 
+export type CompanyApplicationLockReason =
+  | 'ACTIVE_APPLICATION'
+  | 'RECENTLY_HIRED'
+  | 'RECENTLY_REJECTED';
+
+export interface CompanyApplicationLock {
+  reason: CompanyApplicationLockReason;
+  applicationId: string;
+  jobId: string;
+  jobTitle: string;
+  jobSlug?: string | null;
+  status: string;
+  eligibleAt?: string | null;
+  message: string;
+}
+
 export interface JobDetailResponse {
   id: string;
   title: string;
@@ -462,6 +478,10 @@ export interface JobDetailResponse {
   branch?: JobBranchSummary | null;
   isApplied?: boolean;
   applicationStatus?: string | null;
+  applicationId?: string | null;
+  canReapply?: boolean;
+  reapplyEligibleAt?: string | null;
+  companyApplicationLock?: CompanyApplicationLock | null;
   priorityLevel?: number;
   promotionBadge?: JobPromotionBadge | null;
   highlights?: string[];

@@ -5,6 +5,7 @@ import type {
   JobWithRelations,
   SitemapSlugItem,
 } from '@viecngon/types';
+import { resolveCandidateJobApplicationStates } from 'src/applications/company-application-lock.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { JobSortBy, SearchJobsDto } from './dto/search-jobs.dto';
@@ -14,6 +15,7 @@ import { formatJobData } from './job.mapper';
 export async function getPublicJobs(
   prisma: PrismaService,
   filters: SearchJobsDto | GetJobsFilterDto,
+  userId?: string,
 ) {
   const page = Math.max(1, Number(filters.page) || 1);
   const limit = Math.max(1, Number((filters as SearchJobsDto).limit) || 10);
@@ -51,9 +53,23 @@ export async function getPublicJobs(
     prisma.congViec.count({ where: whereCondition }),
   ]);
 
+  const appStates = await resolveCandidateJobApplicationStates(
+    prisma,
+    userId,
+    jobs.map((job) => ({
+      maCongViec: job.maCongViec,
+      maCongTy: job.nhaTuyenDung?.maCongTy,
+    })),
+  );
+
   const totalPages = Math.ceil(total / limit) || 1;
   return {
-    data: jobs.map((job) => formatJobData(job as unknown as JobWithRelations)),
+    data: jobs.map((job) =>
+      formatJobData(
+        job as unknown as JobWithRelations,
+        appStates.get(job.maCongViec),
+      ),
+    ),
     meta: { total, page, limit, totalPages },
     total,
     page,
@@ -86,26 +102,13 @@ export async function getPublicJobDetail(
   });
   job.luotXem += 1;
 
-  let applicationInfo: { isApplied: boolean; status?: string | null } = {
-    isApplied: false,
-    status: null,
-  };
-  if (userId) {
-    const candidate = await prisma.ungVien.findUnique({
-      where: { maTaiKhoan: userId },
-      select: { maUngVien: true },
-    });
-    if (candidate) {
-      const applied = await prisma.donXinViec.findFirst({
-        where: { maCongViec: job.maCongViec, maUngVien: candidate.maUngVien },
-        select: { trangThai: true },
-      });
-      if (applied) {
-        applicationInfo = { isApplied: true, status: applied.trangThai };
-      }
-    }
-  }
-  return formatJobData(job, applicationInfo);
+  const appStates = await resolveCandidateJobApplicationStates(prisma, userId, [
+    {
+      maCongViec: job.maCongViec,
+      maCongTy: job.nhaTuyenDung?.maCongTy,
+    },
+  ]);
+  return formatJobData(job, appStates.get(job.maCongViec));
 }
 
 export async function getPublicRelatedJobs(

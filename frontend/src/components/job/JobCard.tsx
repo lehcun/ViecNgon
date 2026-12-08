@@ -10,9 +10,12 @@ import {
   CircleDollarSign,
   Flame,
   Crown,
+  CheckCircle2,
+  AlertTriangle,
+  Award,
 } from "lucide-react";
 import { JobDetailResponse, JobPromotionBadge } from "@viecngon/types";
-import { formatRelativeTimeVN } from "@/lib/formatters";
+import { formatDateVN, formatRelativeTimeVN } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { SaveJobButton } from "@/components/job/SaveJobButton";
 import { VerifiedCompanyBadge } from "@/components/ui/VerifiedCompanyBadge";
@@ -210,6 +213,59 @@ export default function JobCard({
           </div>
           <SaveJobButton jobId={job.id} size="sm" className="shrink-0" />
         </div>
+
+        {/* Trạng thái ứng tuyển / cooldown / khóa cùng công ty */}
+        {job.isApplied && job.reapplyEligibleAt ? (
+          <div className="mt-2.5">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border",
+                job.applicationStatus === "DA_RUT"
+                  ? "bg-surface-muted text-text-secondary border-border-default"
+                  : "bg-danger-light text-danger-text border-danger-border",
+              )}
+            >
+              <Clock size={12} className="shrink-0" />
+              <span>Chờ nộp lại từ {formatDateVN(job.reapplyEligibleAt)}</span>
+            </span>
+          </div>
+        ) : job.isApplied ? (
+          <div className="mt-2.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-light text-success-text border border-success-border">
+              <CheckCircle2 size={12} className="shrink-0" />
+              <span>Đã ứng tuyển</span>
+            </span>
+          </div>
+        ) : job.companyApplicationLock ? (
+          <div className="mt-2.5">
+            {job.companyApplicationLock.reason === "RECENTLY_HIRED" ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-info-light text-info-text border border-info-border">
+                <Award size={12} className="shrink-0" />
+                <span>Đã trúng tuyển gần đây</span>
+              </span>
+            ) : job.companyApplicationLock.reason === "RECENTLY_REJECTED" ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-light text-danger-text border border-danger-border">
+                <Clock size={12} className="shrink-0" />
+                <span>
+                  Chờ nộp lại từ{" "}
+                  {formatDateVN(job.companyApplicationLock.eligibleAt)}
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-light text-warning-text border border-warning-border">
+                <AlertTriangle size={12} className="shrink-0" />
+                <span>Đang có đơn tại công ty này</span>
+              </span>
+            )}
+          </div>
+        ) : job.canReapply ? (
+          <div className="mt-2.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-light text-primary border border-primary-subtle">
+              <Clock size={12} className="shrink-0" />
+              <span>Có thể ứng tuyển lại</span>
+            </span>
+          </div>
+        ) : null}
 
         {/* Đường ngăn nét đứt + Metadata (Cấp bậc, Hình thức, Thành phố) */}
         <div className="mt-3.5 pt-3 border-t border-dashed border-border-default space-y-1.5 text-xs text-text-secondary">

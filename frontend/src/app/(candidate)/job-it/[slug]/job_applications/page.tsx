@@ -11,6 +11,10 @@ import {
   isCvSelectable,
 } from "@/components/candidate/apply/ApplyCvSelector";
 import AiMatchBadge from "@/components/job/AiMatchBadge";
+import {
+  CompanyApplicationLockBanner,
+  ReapplyCooldownBanner,
+} from "@/components/job/CompanyApplicationLockBanner";
 import LogoViecNgon from "@/components/LogoViecNgon";
 import { Button } from "@/components/ui/Button";
 import { DetailPaneSkeleton, ErrorState } from "@/components/ui/StateViews";
@@ -183,7 +187,14 @@ export default function ApplyJobPage() {
 
           <AiMatchBadge jobId={job.id} />
 
-          {job.isApplied ? (
+          {job.isApplied && job.reapplyEligibleAt ? (
+            <ReapplyCooldownBanner
+              status={job.applicationStatus}
+              applicationId={job.applicationId}
+              eligibleAt={job.reapplyEligibleAt}
+              variant="card"
+            />
+          ) : job.isApplied ? (
             <div className="p-6 rounded-xl bg-success-light border border-success-border text-center space-y-4 mt-4">
               <CheckCircle size={40} className="mx-auto text-success-text" />
               <div className="space-y-1.5">
@@ -218,6 +229,11 @@ export default function ApplyJobPage() {
                 </Link>
               </div>
             </div>
+          ) : job.companyApplicationLock ? (
+            <CompanyApplicationLockBanner
+              lock={job.companyApplicationLock}
+              variant="card"
+            />
           ) : (
             <form className="space-y-7 mt-4" onSubmit={handleApply} noValidate>
               <ApplyCvSelector

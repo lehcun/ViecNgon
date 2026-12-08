@@ -278,8 +278,8 @@ export class JobService {
     return this.getJobDetail(slug, userId);
   }
 
-  async getJobs(filters: SearchJobsDto | GetJobsFilterDto) {
-    return getPublicJobs(this.prisma, filters);
+  async getJobs(filters: SearchJobsDto | GetJobsFilterDto, userId?: string) {
+    return getPublicJobs(this.prisma, filters, userId);
   }
 
   async getJobDetail(

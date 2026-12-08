@@ -79,11 +79,13 @@ describe('ApplicationsService', () => {
       ngayHetHan: null,
       nhaTuyenDung: {
         maTaiKhoan: 'hr-tk-1',
+        maCongTy: 'ct-1',
         hoTen: 'HR Test',
         taiKhoan: { email: 'hr@corp.vn', tenNguoiDung: 'HR Test' },
       },
     });
     prisma.donXinViec.findFirst.mockResolvedValue(null);
+    prisma.donXinViec.findMany.mockResolvedValue([]);
 
     await expect(
       service.createApplication(
@@ -154,11 +156,13 @@ describe('ApplicationsService', () => {
       ngayHetHan: null,
       nhaTuyenDung: {
         maTaiKhoan: 'hr-tk-1',
+        maCongTy: 'ct-1',
         hoTen: 'HR Test',
         taiKhoan: { email: 'hr@corp.vn', tenNguoiDung: 'HR Test' },
       },
     });
     prisma.donXinViec.findFirst.mockResolvedValue(null);
+    prisma.donXinViec.findMany.mockResolvedValue([]);
     prisma.donXinViec.create.mockResolvedValue({
       maDon: 'don-sys',
       fileCvUrl: 'https://cdn/system-cv.pdf',
@@ -205,6 +209,93 @@ describe('ApplicationsService', () => {
         'tk-1',
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('chặn nộp đơn sang vị trí khác cùng công ty khi đã có đơn đang xử lý hoặc vừa trúng tuyển trong 90 ngày', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({
+      maUngVien: 'uv-1',
+      tenUngVien: 'Nguyễn A',
+      taiKhoan: { tenNguoiDung: 'Nguyễn A', sdt: '0901234567' },
+      danhSachFileCv: [
+        {
+          maFileCv: 'cv-upload-1',
+          tenFile: 'my-upload.pdf',
+          fileUrl: 'https://cdn/my-upload.pdf',
+          loaiFile: 'UPLOAD',
+          ngayTaiLen: new Date('2026-12-02'),
+        },
+      ],
+    });
+    prisma.congViec.findUnique.mockResolvedValue({
+      maCongViec: 'job-b',
+      tenCongViec: 'Frontend React',
+      trangThai: 'DA_DUYET',
+      deletedAt: null,
+      ngayHetHan: null,
+      nhaTuyenDung: {
+        maTaiKhoan: 'hr-tk-2',
+        maCongTy: 'ct-1',
+        hoTen: 'HR 2',
+        taiKhoan: { email: 'hr2@corp.vn', tenNguoiDung: 'HR 2' },
+      },
+    });
+    prisma.donXinViec.findFirst.mockResolvedValue(null);
+    prisma.donXinViec.findMany.mockResolvedValueOnce([
+      {
+        maDon: 'don-a',
+        maCongViec: 'job-a',
+        trangThai: 'DANG_XEM_XET',
+        ngayNop: new Date('2026-12-01'),
+        ngayCapNhat: new Date('2026-12-02'),
+        congViec: { tenCongViec: 'Backend NestJS', slug: 'backend-nestjs' },
+      },
+    ]);
+
+    await expect(
+      service.createApplication(
+        { maCongViec: 'job-b', maCvFile: 'cv-upload-1' },
+        'tk-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.donXinViec.create).not.toHaveBeenCalled();
+
+    prisma.donXinViec.findMany.mockResolvedValueOnce([
+      {
+        maDon: 'don-hired',
+        maCongViec: 'job-c',
+        trangThai: 'DUOC_NHAN',
+        ngayNop: new Date(),
+        ngayCapNhat: new Date(),
+        congViec: { tenCongViec: 'QA Lead', slug: 'qa-lead' },
+      },
+    ]);
+
+    await expect(
+      service.createApplication(
+        { maCongViec: 'job-b', maCvFile: 'cv-upload-1' },
+        'tk-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.donXinViec.create).not.toHaveBeenCalled();
+
+    prisma.donXinViec.findMany.mockResolvedValueOnce([
+      {
+        maDon: 'don-rejected',
+        maCongViec: 'job-d',
+        trangThai: 'BI_LOAI',
+        ngayNop: new Date(),
+        ngayCapNhat: new Date(),
+        congViec: { tenCongViec: 'Backend Dev', slug: 'backend-dev' },
+      },
+    ]);
+
+    await expect(
+      service.createApplication(
+        { maCongViec: 'job-b', maCvFile: 'cv-upload-1' },
+        'tk-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.donXinViec.create).not.toHaveBeenCalled();
   });
 
   describe('updateApplicationStatus', () => {

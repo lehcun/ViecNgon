@@ -37,6 +37,8 @@ export function useWithdrawApplication() {
     },
     onSuccess: () => {
       toast.success("Đã rút đơn ứng tuyển");
+      void queryClient.invalidateQueries({ queryKey: ["jobDetail"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
       void queryClient.invalidateQueries({
         queryKey: candidateKeys.appliedJobs(),
       });

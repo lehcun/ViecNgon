@@ -28,7 +28,6 @@ export function VerifiedCompanyBadge({
       )}
     >
       <BadgeCheck size={compact ? 12 : 14} className="shrink-0" />
-      <span>Doanh nghiệp đã xác thực</span>
     </span>
   );
 }

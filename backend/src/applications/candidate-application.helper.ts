@@ -16,6 +16,12 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { normalizeApplicationStatus } from './application-status.helper';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 
+export {
+  assertCanApplyToCompany,
+  findCompanyApplicationLock,
+  resolveCandidateJobApplicationStates,
+} from './company-application-lock.helper';
+
 const REAPPLY_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 
 function formatDdMmYyyy(date: Date): string {

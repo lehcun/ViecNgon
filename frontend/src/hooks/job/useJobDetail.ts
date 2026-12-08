@@ -110,6 +110,7 @@ export const useApplyJob = (jobSlugOrId?: string) => {
         void queryClient.invalidateQueries({ queryKey: ["jobDetail", jobSlugOrId] });
       }
       void queryClient.invalidateQueries({ queryKey: ["jobDetail"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
       void queryClient.invalidateQueries({
         queryKey: candidateKeys.appliedJobs(),
       });

@@ -19,8 +19,13 @@ import {
 import { JobDetailResponse } from "@viecngon/types";
 import { formatDateVN } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
+import {
+  CompanyApplicationLockBanner,
+  ReapplyCooldownBanner,
+} from "@/components/job/CompanyApplicationLockBanner";
 import { SaveJobButton } from "@/components/job/SaveJobButton";
 import { DetailPaneSkeleton, ErrorState } from "@/components/ui/StateViews";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useAuthStore } from "@/store/authStore";
 import { useRelatedJobs } from "@/hooks/job/useJobDetail";
 import JobDetailRelatedSection from "./JobDetailRelatedSection";
@@ -151,7 +156,15 @@ export default function JobDetailMain({
           </div>
 
           {/* Nút Ứng tuyển & Lưu tin */}
-          <div className="flex items-center gap-3 mt-6">
+          <div
+            className={`flex gap-3 mt-6 ${
+              !isNonCandidateRole &&
+              ((job.isApplied && Boolean(job.reapplyEligibleAt)) ||
+                (!job.isApplied && Boolean(job.companyApplicationLock)))
+                ? "items-start"
+                : "items-center"
+            }`}
+          >
             {isNonCandidateRole ? (
               <div className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-surface-subtle text-text-secondary border border-border-default text-sm font-semibold">
                 <Eye size={18} className="shrink-0 text-text-muted" />
@@ -161,13 +174,33 @@ export default function JobDetailMain({
                   không thể ứng tuyển
                 </span>
               </div>
+            ) : job.isApplied && job.reapplyEligibleAt ? (
+              <ReapplyCooldownBanner
+                status={job.applicationStatus}
+                applicationId={job.applicationId}
+                eligibleAt={job.reapplyEligibleAt}
+                variant="inline"
+              />
             ) : job.isApplied ? (
-              <div className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-base border border-emerald-200">
-                <CheckCircle size={20} className="text-emerald-600 shrink-0" />
-                <span>
-                  Đã ứng tuyển {job.applicationStatus ? `(${job.applicationStatus})` : ""}
-                </span>
-              </div>
+              <Link
+                href={
+                  job.applicationId
+                    ? `/my-jobs/applied?applicationId=${encodeURIComponent(job.applicationId)}`
+                    : "/my-jobs/applied"
+                }
+                className="flex-1 inline-flex flex-wrap items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-success-light text-success-text font-bold text-base border border-success-border hover:opacity-90 transition-opacity"
+              >
+                <CheckCircle size={20} className="shrink-0" />
+                <span>Đã ứng tuyển</span>
+                {job.applicationStatus && (
+                  <StatusBadge type="application" status={job.applicationStatus} />
+                )}
+              </Link>
+            ) : job.companyApplicationLock ? (
+              <CompanyApplicationLockBanner
+                lock={job.companyApplicationLock}
+                variant="inline"
+              />
             ) : (
               <button
                 type="button"
@@ -175,7 +208,7 @@ export default function JobDetailMain({
                 className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-base shadow-md shadow-primary/25 transition-all active:scale-[0.98] cursor-pointer"
               >
                 <Send size={18} />
-                <span>Ứng tuyển ngay</span>
+                <span>{job.canReapply ? "Ứng tuyển lại" : "Ứng tuyển ngay"}</span>
               </button>
             )}
 

@@ -70,8 +70,9 @@ export class JobController {
    * Endpoint: GET /jobs và GET /job
    */
   @Get()
-  async getJobs(@Query() query: SearchJobsDto) {
-    return this.jobService.getJobs(query);
+  async getJobs(@Query() query: SearchJobsDto, @Req() req?: Request) {
+    const userId = req ? this.extractUserIdFromCookie(req) : undefined;
+    return this.jobService.getJobs(query, userId);
   }
 
   /**

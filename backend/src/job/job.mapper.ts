@@ -1,6 +1,7 @@
 import slugify from 'slugify';
 import { Prisma } from '@prisma/client';
 import type {
+  CompanyApplicationLock,
   CongViecKyNangData,
   EmployerJobDetailResponse,
   EmployerJobListItem,
@@ -34,7 +35,14 @@ export function buildUniqueJobSlug(title: string): string {
 
 export function formatJobData(
   job: JobWithRelations,
-  applicationInfo?: { isApplied: boolean; status?: string | null },
+  applicationInfo?: {
+    isApplied: boolean;
+    status?: string | null;
+    applicationId?: string | null;
+    canReapply?: boolean;
+    reapplyEligibleAt?: string | null;
+    companyApplicationLock?: CompanyApplicationLock | null;
+  },
 ): JobDetailResponse {
   const min = job.mucLuongToiThieu ? Number(job.mucLuongToiThieu) : 0;
   const max = job.mucLuongToiDa ? Number(job.mucLuongToiDa) : 0;
@@ -80,6 +88,10 @@ export function formatJobData(
       : null,
     isApplied: applicationInfo?.isApplied ?? false,
     applicationStatus: applicationInfo?.status ?? null,
+    applicationId: applicationInfo?.applicationId ?? null,
+    canReapply: applicationInfo?.canReapply ?? false,
+    reapplyEligibleAt: applicationInfo?.reapplyEligibleAt ?? null,
+    companyApplicationLock: applicationInfo?.companyApplicationLock ?? null,
     priorityLevel: job.doUuTien ?? 0,
     promotionBadge: normalizePromotionBadge(job.nhanQuangCao, job.doUuTien),
     highlights:
