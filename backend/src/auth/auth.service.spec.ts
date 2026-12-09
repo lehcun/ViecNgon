@@ -363,7 +363,7 @@ describe('AuthService', () => {
       lockedUntil: null,
       deletedAt: null,
     });
-    prisma.taiKhoan.update.mockResolvedValue({ maTaiKhoan: 'tk-1' });
+    prisma.taiKhoan.update.mockResolvedValue({ failedLoginAttempts: 3 });
 
     try {
       await service.login({
@@ -380,7 +380,7 @@ describe('AuthService', () => {
     }
     expect(prisma.taiKhoan.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { failedLoginAttempts: 3, lockedUntil: null },
+        data: { failedLoginAttempts: { increment: 1 } },
       }),
     );
   });
@@ -399,7 +399,9 @@ describe('AuthService', () => {
       lockedUntil: null,
       deletedAt: null,
     });
-    prisma.taiKhoan.update.mockResolvedValue({ maTaiKhoan: 'tk-1' });
+    prisma.taiKhoan.update
+      .mockResolvedValueOnce({ failedLoginAttempts: 5 })
+      .mockResolvedValueOnce({ maTaiKhoan: 'tk-1' });
 
     try {
       await service.login({
@@ -437,7 +439,7 @@ describe('AuthService', () => {
         password: 'CorrectPass123!',
       }),
     ).rejects.toThrow(HttpException);
-    expect(prisma.taiKhoan.update).toHaveBeenCalledTimes(1);
+    expect(prisma.taiKhoan.update).toHaveBeenCalledTimes(2);
   });
 
   it('login đúng sau các lần sai sẽ reset failedLoginAttempts và lockedUntil về 0/null', async () => {
@@ -465,5 +467,47 @@ describe('AuthService', () => {
       where: { maTaiKhoan: 'tk-1' },
       data: { failedLoginAttempts: 0, lockedUntil: null },
     });
+  });
+
+  it('googleLogin giữ nguyên provider LOCAL khi liên kết Google cho tài khoản đã có mật khẩu', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        sub: 'google-sub-1',
+        email: 'local@viecngon.vn',
+        email_verified: true,
+      }),
+    } as Response);
+
+    prisma.taiKhoan.findUnique.mockResolvedValue({
+      maTaiKhoan: 'tk-local',
+      email: 'local@viecngon.vn',
+      tenNguoiDung: 'Local User',
+      matKhau: 'hashed-pw',
+      googleId: null,
+      provider: 'LOCAL',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      deletedAt: null,
+    });
+    prisma.taiKhoan.update.mockResolvedValue({
+      maTaiKhoan: 'tk-local',
+      email: 'local@viecngon.vn',
+      tenNguoiDung: 'Local User',
+      matKhau: 'hashed-pw',
+      googleId: 'google-sub-1',
+      provider: 'LOCAL',
+      vaiTro: 'UNGVIEN',
+      trangThai: 'HOATDONG',
+      deletedAt: null,
+    });
+
+    await service.googleLogin({ accessToken: 'google-access-token' });
+
+    expect(prisma.taiKhoan.update).toHaveBeenCalledWith({
+      where: { maTaiKhoan: 'tk-local' },
+      data: { googleId: 'google-sub-1' },
+    });
+    fetchSpy.mockRestore();
   });
 });

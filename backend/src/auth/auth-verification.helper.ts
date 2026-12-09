@@ -7,19 +7,11 @@ import {
 import { MailerService } from '@nestjs-modules/mailer';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { getFrontendBaseUrl, hashResetToken } from './auth.helper';
+import { escapeHtml, getFrontendBaseUrl, hashResetToken } from './auth.helper';
 
 export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 giờ
 export const EMAIL_VERIFICATION_COOLDOWN_SECONDS = 60;
 export const EMAIL_VERIFICATION_DAILY_LIMIT = 5;
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export function buildVerifyEmailHtml(params: {
   displayName: string;

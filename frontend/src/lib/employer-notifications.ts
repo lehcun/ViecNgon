@@ -85,6 +85,16 @@ export function classifyEmployerNotification(
   return "SYSTEM";
 }
 
+function isSafeInternalPath(path?: string | null): path is string {
+  if (!path) return false;
+  const trimmed = path.trim();
+  return (
+    trimmed.startsWith("/") &&
+    !trimmed.startsWith("//") &&
+    !trimmed.includes("://")
+  );
+}
+
 export function resolveEmployerNotificationTarget(
   item: NotificationItemResponse,
   category: EmployerNotificationCategory,
@@ -93,7 +103,7 @@ export function resolveEmployerNotificationTarget(
   const rawUrl = item.actionUrl?.trim();
 
   if (category === "SYSTEM") {
-    if (rawUrl && rawUrl.startsWith("/")) {
+    if (isSafeInternalPath(rawUrl)) {
       return { href: rawUrl, ctaLabel: "Xem chi tiết →" };
     }
     return { href: null, ctaLabel: null };
@@ -110,8 +120,9 @@ export function resolveEmployerNotificationTarget(
     PERMISSION: "/employer-permissions",
   };
 
-  const href =
-    rawUrl && rawUrl.startsWith("/") ? rawUrl : fallbackByCategory[category];
+  const href = isSafeInternalPath(rawUrl)
+    ? rawUrl
+    : fallbackByCategory[category];
 
   if (category === "CANDIDATE") {
     return { href, ctaLabel: "Xem hồ sơ →" };

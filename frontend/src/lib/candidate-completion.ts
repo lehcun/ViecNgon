@@ -1,4 +1,5 @@
 import type { CandidateProfileResponse } from "@viecngon/types";
+import { stripHtmlTags } from "./formatters";
 
 export const MIN_PROFILE_COMPLETION_FOR_CV = 70;
 
@@ -19,20 +20,7 @@ export interface ProfileCompletionSuggestion {
 }
 
 function stripHtmlText(raw?: string | null): string {
-  if (!raw) return "";
-  let result = "";
-  let inTag = false;
-  for (const ch of raw) {
-    if (ch === "<") {
-      inTag = true;
-      result += " ";
-    } else if (ch === ">") {
-      inTag = false;
-    } else if (!inTag) {
-      result += ch;
-    }
-  }
-  return result.replaceAll("&nbsp;", " ").replace(/\s+/g, " ").trim();
+  return stripHtmlTags(raw).replaceAll("&nbsp;", " ").replace(/\s+/g, " ").trim();
 }
 
 export function calculateProfileCompletion(

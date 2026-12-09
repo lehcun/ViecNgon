@@ -76,34 +76,44 @@ export class AuthController {
       throw new UnauthorizedException('Chưa đăng nhập');
     }
 
+    let payload: JwtPayload;
     try {
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+      payload = await this.jwtService.verifyAsync<JwtPayload>(token);
       if (!payload?.sub) {
         throw new UnauthorizedException('Token không hợp lệ');
       }
-      const user = await this.authService.getMeProfile(payload.sub);
-
-      // Đồng bộ lại cookie JWT nếu Admin vừa kích hoạt tài khoản hoặc thay đổi vai trò
-      if (user.status !== payload.status || user.role !== payload.role) {
-        const refreshedToken = await this.jwtService.signAsync({
-          sub: user.id,
-          role: user.role,
-          status: user.status,
-          name: user.name,
-          email: user.email,
-        });
-        res.cookie('access_token', refreshedToken, getAuthCookieOptions());
-      }
-
-      return {
-        ...user,
-        exp: payload.exp,
-        iat: payload.iat,
-      };
     } catch {
       res.clearCookie('access_token', getBaseAuthCookieOptions());
       throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn');
     }
+
+    let user: Awaited<ReturnType<AuthService['getMeProfile']>>;
+    try {
+      user = await this.authService.getMeProfile(payload.sub);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) {
+        res.clearCookie('access_token', getBaseAuthCookieOptions());
+      }
+      throw err;
+    }
+
+    // Đồng bộ lại cookie JWT nếu Admin vừa kích hoạt tài khoản hoặc thay đổi vai trò
+    if (user.status !== payload.status || user.role !== payload.role) {
+      const refreshedToken = await this.jwtService.signAsync({
+        sub: user.id,
+        role: user.role,
+        status: user.status,
+        name: user.name,
+        email: user.email,
+      });
+      res.cookie('access_token', refreshedToken, getAuthCookieOptions());
+    }
+
+    return {
+      ...user,
+      exp: payload.exp,
+      iat: payload.iat,
+    };
   }
 
   // Đăng xuất
@@ -126,7 +136,7 @@ export class AuthController {
 
     res.cookie('access_token', access_token, getAuthCookieOptions());
 
-    return { message: 'Đăng nhập thành công', user, access_token };
+    return { message: 'Đăng nhập thành công', user };
   }
 
   // Đăng ký cho Ứng viên (gửi OTP 6 số tới email trước khi tạo tài khoản)
@@ -150,7 +160,6 @@ export class AuthController {
     return {
       message: 'Xác thực email và đăng ký tài khoản thành công!',
       user,
-      access_token,
     };
   }
 
@@ -221,6 +230,7 @@ export class AuthController {
           const payload =
             await this.jwtService.verifyAsync<JwtPayload>(accessToken);
           if (payload?.sub && payload?.role === 'NHATUYENDUNG') {
+            await this.authService.assertActiveEmployerAccount(payload.sub);
             authorized = true;
           }
         } catch {

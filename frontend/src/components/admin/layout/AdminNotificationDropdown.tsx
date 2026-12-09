@@ -13,9 +13,9 @@ import {
   UserPlus,
 } from "lucide-react";
 import type { NotificationItemResponse } from "@viecngon/types";
+import { formatRelativeTimeVN } from "@/lib/formatters";
 import {
   classifyAdminNotification,
-  formatRelativeTimeVi,
   useAdminNotificationMutations,
   useAdminNotificationsList,
   useAdminUnreadNotificationCount,
@@ -206,7 +206,7 @@ export default function AdminNotificationDropdown() {
                         {notif.content}
                       </p>
                       <p className="text-[10px] text-text-placeholder mt-1.5 font-medium">
-                        {formatRelativeTimeVi(notif.createdAt)}
+                        {formatRelativeTimeVN(notif.createdAt) || "—"}
                       </p>
                     </div>
                   </button>

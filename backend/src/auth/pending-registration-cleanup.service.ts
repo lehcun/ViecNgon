@@ -36,18 +36,27 @@ export class PendingRegistrationCleanupService
   async cleanupExpired(): Promise<number> {
     try {
       const cutoff = new Date(Date.now() - EXPIRED_RETENTION_MS);
-      const res = await this.prisma.pendingRegistration.deleteMany({
-        where: { expiresAt: { lt: cutoff } },
-      });
-      if (res.count > 0) {
+      const [pendingRes, verifyRes, resetRes] = await Promise.all([
+        this.prisma.pendingRegistration.deleteMany({
+          where: { expiresAt: { lt: cutoff } },
+        }),
+        this.prisma.emailVerificationToken.deleteMany({
+          where: { expiresAt: { lt: cutoff } },
+        }),
+        this.prisma.passwordResetToken.deleteMany({
+          where: { expiresAt: { lt: cutoff } },
+        }),
+      ]);
+      const total = pendingRes.count + verifyRes.count + resetRes.count;
+      if (total > 0) {
         this.logger.log(
-          `Đã dọn ${res.count} phiên đăng ký tạm hết hạn khỏi PENDING_REGISTRATION.`,
+          `Đã dọn ${pendingRes.count} phiên đăng ký tạm, ${verifyRes.count} token xác thực email và ${resetRes.count} token đặt lại mật khẩu hết hạn.`,
         );
       }
-      return res.count;
+      return pendingRes.count;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
-      this.logger.warn(`Không thể dọn PENDING_REGISTRATION hết hạn: ${msg}`);
+      this.logger.warn(`Không thể dọn dữ liệu auth hết hạn: ${msg}`);
       return 0;
     }
   }

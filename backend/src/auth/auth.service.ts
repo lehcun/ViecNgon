@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { AuditLogService } from '../audit/audit-log.service';
@@ -73,6 +74,14 @@ import type {
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto';
 
+function isUniqueConstraintError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: string }).code === 'P2002'
+  );
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -86,6 +95,7 @@ export class AuthService {
   private async findExistingAccountByEmailOrCanonical(
     email: string,
     canonicalEmail: string,
+    client: PrismaService | Prisma.TransactionClient = this.prisma,
   ) {
     const orClauses: Array<{ email?: string; canonicalEmail?: string }> = [
       { email },
@@ -94,7 +104,7 @@ export class AuthService {
     if (canonicalEmail !== email) {
       orClauses.push({ email: canonicalEmail });
     }
-    return this.prisma.taiKhoan.findFirst({
+    return client.taiKhoan.findFirst({
       where: { OR: orClauses },
     });
   }
@@ -107,41 +117,55 @@ export class AuthService {
     const picture = googlePayload.picture || null;
     const googleId = googlePayload.sub;
 
-    const existingUser = await this.findExistingAccountByEmailOrCanonical(
-      email,
-      canonicalEmail,
-    );
-    if (existingUser) {
-      throw new BadRequestException(
-        'Email này đã được đăng ký trên hệ thống. Vui lòng bấm Đăng nhập!',
-      );
-    }
+    let newUser;
+    try {
+      newUser = await this.prisma.$transaction(
+        async (tx) => {
+          const existingUser = await this.findExistingAccountByEmailOrCanonical(
+            email,
+            canonicalEmail,
+            tx,
+          );
+          if (existingUser) {
+            throw new BadRequestException(
+              'Email này đã được đăng ký trên hệ thống. Vui lòng bấm Đăng nhập!',
+            );
+          }
 
-    const newUser = await this.prisma.$transaction(async (tx) => {
-      const account = await tx.taiKhoan.create({
-        data: {
-          email,
-          canonicalEmail,
-          tenNguoiDung: name,
-          matKhau: '',
-          googleId,
-          provider: 'GOOGLE',
-          vaiTro: 'UNGVIEN',
-          trangThai: 'HOATDONG',
-          emailVerifiedAt: new Date(),
+          const account = await tx.taiKhoan.create({
+            data: {
+              email,
+              canonicalEmail,
+              tenNguoiDung: name,
+              matKhau: '',
+              googleId,
+              provider: 'GOOGLE',
+              vaiTro: 'UNGVIEN',
+              trangThai: 'HOATDONG',
+              emailVerifiedAt: new Date(),
+            },
+          });
+          await tx.ungVien.create({
+            data: {
+              maTaiKhoan: account.maTaiKhoan,
+              tenUngVien: name,
+              avatarUrl: picture,
+              chuyenMon: 'Chưa cập nhật',
+              cvUrl: '',
+            },
+          });
+          return account;
         },
-      });
-      await tx.ungVien.create({
-        data: {
-          maTaiKhoan: account.maTaiKhoan,
-          tenUngVien: name,
-          avatarUrl: picture,
-          chuyenMon: 'Chưa cập nhật',
-          cvUrl: '',
-        },
-      });
-      return account;
-    });
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        throw new BadRequestException(
+          'Email này đã được đăng ký trên hệ thống. Vui lòng bấm Đăng nhập!',
+        );
+      }
+      throw err;
+    }
 
     const payload = {
       sub: newUser.maTaiKhoan,
@@ -177,7 +201,7 @@ export class AuthService {
 
   async googleLogin(dto: GoogleAuthDto) {
     const googlePayload = await fetchGoogleUserInfo(dto.accessToken);
-    const email = googlePayload.email;
+    const email = normalizeRegistrationEmail(googlePayload.email);
     const googleId = googlePayload.sub;
 
     let user = await this.prisma.taiKhoan.findUnique({ where: { email } });
@@ -199,7 +223,7 @@ export class AuthService {
     if (!user.googleId) {
       user = await this.prisma.taiKhoan.update({
         where: { maTaiKhoan: user.maTaiKhoan },
-        data: { googleId, provider: 'GOOGLE' },
+        data: user.matKhau ? { googleId } : { googleId, provider: 'GOOGLE' },
       });
     }
     if (user.trangThai === 'CHUAKICHHOAT') {
@@ -252,7 +276,7 @@ export class AuthService {
         email: 'Email chưa tồn tại. Vui lòng đăng ký tài khoản!',
       });
     }
-    if (!user.matKhau || user.provider === 'GOOGLE') {
+    if (!user.matKhau) {
       throw fieldBadRequest({
         email: 'Mail này đã được dùng để đăng ký bằng google',
       });
@@ -265,17 +289,23 @@ export class AuthService {
       user.matKhau,
     );
     if (!isPasswordValid) {
-      const baseAttempts =
-        user.lockedUntil && user.lockedUntil.getTime() <= Date.now()
-          ? 0
-          : (user.failedLoginAttempts ?? 0);
-      const nextAttempts = baseAttempts + 1;
+      const lockoutExpired = Boolean(
+        user.lockedUntil && user.lockedUntil.getTime() <= Date.now(),
+      );
+      const updatedAttempts = await this.prisma.taiKhoan.update({
+        where: { maTaiKhoan: user.maTaiKhoan },
+        data: lockoutExpired
+          ? { failedLoginAttempts: 1, lockedUntil: null }
+          : { failedLoginAttempts: { increment: 1 } },
+        select: { failedLoginAttempts: true },
+      });
+      const nextAttempts = updatedAttempts.failedLoginAttempts;
 
       if (nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
         const lockedUntil = new Date(Date.now() + LOGIN_LOCKOUT_DURATION_MS);
         await this.prisma.taiKhoan.update({
           where: { maTaiKhoan: user.maTaiKhoan },
-          data: { failedLoginAttempts: nextAttempts, lockedUntil },
+          data: { lockedUntil },
         });
         void this.auditLog?.record({
           action: 'ACCOUNT_LOCKED',
@@ -302,10 +332,6 @@ export class AuthService {
         );
       }
 
-      await this.prisma.taiKhoan.update({
-        where: { maTaiKhoan: user.maTaiKhoan },
-        data: { failedLoginAttempts: nextAttempts, lockedUntil: null },
-      });
       void this.auditLog?.record({
         action: 'LOGIN_FAILED',
         module: 'AUTH',
@@ -505,51 +531,57 @@ export class AuthService {
       .trim()
       .slice(0, 100);
 
-    const newUser = await this.prisma.$transaction(async (tx) => {
-      const duplicate = await tx.taiKhoan.findFirst({
-        where: {
-          OR: [
-            { email: pending.email },
-            { canonicalEmail },
-            ...(canonicalEmail !== pending.email
-              ? [{ email: canonicalEmail }]
-              : []),
-          ],
+    let newUser;
+    try {
+      newUser = await this.prisma.$transaction(
+        async (tx) => {
+          const duplicate = await this.findExistingAccountByEmailOrCanonical(
+            pending.email,
+            canonicalEmail,
+            tx,
+          );
+          if (duplicate) {
+            throw fieldBadRequest({
+              email: 'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng!',
+            });
+          }
+
+          const account = await tx.taiKhoan.create({
+            data: {
+              email: pending.email,
+              canonicalEmail,
+              matKhau: parsedPayload.passwordHash,
+              tenNguoiDung: displayName,
+              vaiTro: 'UNGVIEN',
+              trangThai: 'HOATDONG',
+              emailVerifiedAt: now,
+              privacyConsentAt:
+                parsedPayload.acceptedPrivacyPolicy === false ? null : now,
+            },
+          });
+          await tx.ungVien.create({
+            data: {
+              maTaiKhoan: account.maTaiKhoan,
+              tenUngVien: displayName,
+              chuyenMon: 'Chưa cập nhật',
+              cvUrl: '',
+            },
+          });
+          await tx.pendingRegistration.deleteMany({
+            where: { maPending: pending.maPending },
+          });
+          return account;
         },
-        select: { maTaiKhoan: true },
-      });
-      if (duplicate) {
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
         throw fieldBadRequest({
           email: 'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng!',
         });
       }
-
-      const account = await tx.taiKhoan.create({
-        data: {
-          email: pending.email,
-          canonicalEmail,
-          matKhau: parsedPayload.passwordHash,
-          tenNguoiDung: displayName,
-          vaiTro: 'UNGVIEN',
-          trangThai: 'HOATDONG',
-          emailVerifiedAt: now,
-          privacyConsentAt:
-            parsedPayload.acceptedPrivacyPolicy === false ? null : now,
-        },
-      });
-      await tx.ungVien.create({
-        data: {
-          maTaiKhoan: account.maTaiKhoan,
-          tenUngVien: displayName,
-          chuyenMon: 'Chưa cập nhật',
-          cvUrl: '',
-        },
-      });
-      await tx.pendingRegistration.deleteMany({
-        where: { maPending: pending.maPending },
-      });
-      return account;
-    });
+      throw err;
+    }
 
     const payload = {
       sub: newUser.maTaiKhoan,
@@ -842,148 +874,163 @@ export class AuthService {
     const taxCode = signupDto.taxCode.trim().slice(0, 20);
     const businessLicenseUrl = signupDto.businessLicenseUrl.trim().slice(0, 255);
 
-    const existingUser = await this.findExistingAccountByEmailOrCanonical(
-      email,
-      canonicalEmail,
-    );
-    if (existingUser) {
-      throw fieldBadRequest({
-        email:
-          'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng trên hệ thống!',
-      });
-    }
-
     if (!companyName) {
       throw fieldBadRequest({
         companyName: 'Vui lòng nhập tên công ty của bạn!',
       });
     }
-    const existingCompany = await this.prisma.congTy.findFirst({
-      where: {
-        deletedAt: null,
-        OR: [{ tenCongTy: companyName }, { maSoThue: taxCode }],
-      },
-      select: { maCongTy: true, maSoThue: true },
-    });
-    if (existingCompany) {
-      throw fieldBadRequest(
-        existingCompany.maSoThue === taxCode
-          ? {
-              taxCode:
-                'Mã số thuế này đã được đăng ký bởi một doanh nghiệp trên ViecNgon.',
-            }
-          : {
-              companyName:
-                `Doanh nghiệp này đã có tài khoản trên ViecNgon. Để cấp thêm tài khoản HR cho công ty, vui lòng liên hệ quản trị viên ViecNgon (${BRAND_CONSTANTS.SUPPORT_EMAIL}).`,
-            },
-      );
-    }
 
     const hashedPassword = await bcrypt.hash(signupDto.password, 10);
     const now = new Date();
-    const created = await this.prisma.$transaction(async (tx) => {
-      const account = await tx.taiKhoan.create({
-        data: {
-          email,
-          canonicalEmail,
-          matKhau: hashedPassword,
-          tenNguoiDung: name,
-          sdt: phone,
-          vaiTro: 'NHATUYENDUNG',
-          trangThai: 'CHUAKICHHOAT',
-          emailVerifiedAt: now,
-          privacyConsentAt:
-            signupDto.acceptedPrivacyPolicy === false ? null : now,
-        },
-      });
+    let created;
+    try {
+      created = await this.prisma.$transaction(
+        async (tx) => {
+          const existingUser = await this.findExistingAccountByEmailOrCanonical(
+            email,
+            canonicalEmail,
+            tx,
+          );
+          if (existingUser) {
+            throw fieldBadRequest({
+              email:
+                'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng trên hệ thống!',
+            });
+          }
 
-      let slug = buildCompanySlug(companyName);
-      const slugCollision = await tx.congTy.findUnique({
-        where: { slug },
-        select: { maCongTy: true },
-      });
-      if (slugCollision) {
-        slug = `${slug.slice(0, 188)}-${randomBytes(3).toString('hex')}`;
-      }
-      const newCompany = await tx.congTy.create({
-        data: {
-          tenCongTy: companyName,
-          slug,
-          thanhPho: location,
-          diaChi: address,
-          website,
-          moHinhCongTy: companyModel,
-          quyMo: companySize,
-          maSoThue: taxCode,
-          giayPhepKdUrl: businessLicenseUrl,
-          trangThaiXacThuc: 'CHO_XAC_THUC',
+          const existingCompany = await tx.congTy.findFirst({
+            where: {
+              deletedAt: null,
+              OR: [{ tenCongTy: companyName }, { maSoThue: taxCode }],
+            },
+            select: { maCongTy: true, maSoThue: true },
+          });
+          if (existingCompany) {
+            throw fieldBadRequest(
+              existingCompany.maSoThue === taxCode
+                ? {
+                    taxCode:
+                      'Mã số thuế này đã được đăng ký bởi một doanh nghiệp trên ViecNgon.',
+                  }
+                : {
+                    companyName: `Doanh nghiệp này đã có tài khoản trên ViecNgon. Để cấp thêm tài khoản HR cho công ty, vui lòng liên hệ quản trị viên ViecNgon (${BRAND_CONSTANTS.SUPPORT_EMAIL}).`,
+                  },
+            );
+          }
+
+          const account = await tx.taiKhoan.create({
+            data: {
+              email,
+              canonicalEmail,
+              matKhau: hashedPassword,
+              tenNguoiDung: name,
+              sdt: phone,
+              vaiTro: 'NHATUYENDUNG',
+              trangThai: 'CHUAKICHHOAT',
+              emailVerifiedAt: now,
+              privacyConsentAt:
+                signupDto.acceptedPrivacyPolicy === false ? null : now,
+            },
+          });
+
+          let slug = buildCompanySlug(companyName);
+          const slugCollision = await tx.congTy.findUnique({
+            where: { slug },
+            select: { maCongTy: true },
+          });
+          if (slugCollision) {
+            slug = `${slug.slice(0, 188)}-${randomBytes(3).toString('hex')}`;
+          }
+          const newCompany = await tx.congTy.create({
+            data: {
+              tenCongTy: companyName,
+              slug,
+              thanhPho: location,
+              diaChi: address,
+              website,
+              moHinhCongTy: companyModel,
+              quyMo: companySize,
+              maSoThue: taxCode,
+              giayPhepKdUrl: businessLicenseUrl,
+              trangThaiXacThuc: 'CHO_XAC_THUC',
+            },
+          });
+          const targetCompanyId = newCompany.maCongTy;
+          const resolvedCompanyName = newCompany.tenCongTy;
+          const resolvedCompanySlug = newCompany.slug;
+          if (location) {
+            await tx.chiNhanh.create({
+              data: {
+                maCongTy: targetCompanyId,
+                thanhPho: location,
+                diaChi: address || location,
+              },
+            });
+          }
+
+          await tx.nhaTuyenDung.create({
+            data: {
+              maTaiKhoan: account.maTaiKhoan,
+              maCongTy: targetCompanyId,
+              hoTen: name,
+              chucVu: title,
+              soDienThoai: phone,
+              vaiTroTrongCongTy: 'OWNER',
+            },
+          });
+
+          const activeAdmins = await tx.taiKhoan.findMany({
+            where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
+            select: { maTaiKhoan: true },
+          });
+          if (activeAdmins.length > 0) {
+            const companyLabel = resolvedCompanyName || 'Doanh nghiệp mới';
+            const tieuDe = truncateAuthText(
+              `Nhà tuyển dụng mới chờ duyệt KYB: ${companyLabel}`,
+              255,
+            );
+            const detailParts = [
+              `MST: ${taxCode}`,
+              `Người đại diện: ${name}${title ? ` (${title})` : ''}`,
+              `Email: ${email}`,
+              phone ? `SĐT: ${phone}` : null,
+              location ? `Địa điểm: ${location}` : null,
+            ]
+              .filter(Boolean)
+              .join(' • ');
+            const noiDung = `Doanh nghiệp ${companyLabel} vừa đăng ký tài khoản Nhà tuyển dụng (${detailParts}) và đã đính kèm GPKD chờ Quản trị viên xác thực tại trang Quản lý người dùng.`;
+
+            await tx.thongBao.createMany({
+              data: activeAdmins.map((admin) => ({
+                maTaiKhoan: admin.maTaiKhoan,
+                tieuDe,
+                noiDung,
+                trangThai: 'CHUA_DOC',
+              })),
+            });
+          }
+
+          await tx.pendingRegistration.deleteMany({
+            where: { canonicalEmail, vaiTro: 'NHATUYENDUNG' },
+          });
+
+          return {
+            account,
+            companyName: resolvedCompanyName,
+            companySlug: resolvedCompanySlug,
+          };
         },
-      });
-      const targetCompanyId = newCompany.maCongTy;
-      const resolvedCompanyName = newCompany.tenCongTy;
-      const resolvedCompanySlug = newCompany.slug;
-      if (location) {
-        await tx.chiNhanh.create({
-          data: {
-            maCongTy: targetCompanyId,
-            thanhPho: location,
-            diaChi: address || location,
-          },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        throw fieldBadRequest({
+          email:
+            'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng trên hệ thống!',
         });
       }
-
-      await tx.nhaTuyenDung.create({
-        data: {
-          maTaiKhoan: account.maTaiKhoan,
-          maCongTy: targetCompanyId,
-          hoTen: name,
-          chucVu: title,
-          soDienThoai: phone,
-          vaiTroTrongCongTy: 'OWNER',
-        },
-      });
-
-      const activeAdmins = await tx.taiKhoan.findMany({
-        where: { vaiTro: 'ADMIN', trangThai: 'HOATDONG', deletedAt: null },
-        select: { maTaiKhoan: true },
-      });
-      if (activeAdmins.length > 0) {
-        const companyLabel = resolvedCompanyName || 'Doanh nghiệp mới';
-        const tieuDe = truncateAuthText(
-          `Nhà tuyển dụng mới chờ duyệt KYB: ${companyLabel}`,
-          255,
-        );
-        const detailParts = [
-          `MST: ${taxCode}`,
-          `Người đại diện: ${name}${title ? ` (${title})` : ''}`,
-          `Email: ${email}`,
-          phone ? `SĐT: ${phone}` : null,
-          location ? `Địa điểm: ${location}` : null,
-        ]
-          .filter(Boolean)
-          .join(' • ');
-        const noiDung = `Doanh nghiệp ${companyLabel} vừa đăng ký tài khoản Nhà tuyển dụng (${detailParts}) và đã đính kèm GPKD chờ Quản trị viên xác thực tại trang Quản lý người dùng.`;
-
-        await tx.thongBao.createMany({
-          data: activeAdmins.map((admin) => ({
-            maTaiKhoan: admin.maTaiKhoan,
-            tieuDe,
-            noiDung,
-            trangThai: 'CHUA_DOC',
-          })),
-        });
-      }
-
-      await tx.pendingRegistration.deleteMany({
-        where: { canonicalEmail, vaiTro: 'NHATUYENDUNG' },
-      });
-
-      return {
-        account,
-        companyName: resolvedCompanyName,
-        companySlug: resolvedCompanySlug,
-      };
-    });
+      throw err;
+    }
 
     await sendEmployerPendingEmailHelper(
       this.mailerService,
@@ -1126,6 +1173,23 @@ export class AuthService {
       this.logger,
       dto,
     );
+  }
+
+  async assertActiveEmployerAccount(maTaiKhoan: string): Promise<void> {
+    const account = await this.prisma.taiKhoan.findUnique({
+      where: { maTaiKhoan },
+      select: { vaiTro: true, trangThai: true, deletedAt: true },
+    });
+    if (
+      !account ||
+      account.deletedAt ||
+      account.vaiTro !== 'NHATUYENDUNG' ||
+      normalizeAccountStatus(account.trangThai) === 'KHOA'
+    ) {
+      throw new UnauthorizedException(
+        'Tài khoản đã bị khóa hoặc không có quyền thực hiện thao tác này.',
+      );
+    }
   }
 
   async resetPassword(dto: ResetPasswordDto) {

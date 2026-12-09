@@ -7,6 +7,7 @@ import {
 import { MailerService } from '@nestjs-modules/mailer';
 import { createHash, randomInt, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { escapeHtml } from './auth.helper';
 import { getJwtSecret } from './jwt-secret.util';
 
 export const OTP_TTL_MS = 15 * 60 * 1000;
@@ -17,14 +18,6 @@ export const OTP_MAX_ATTEMPTS = 5;
 export const EMPLOYER_VERIFIED_TOKEN_TTL_SECONDS = 30 * 60;
 
 export type PendingRole = 'UNGVIEN' | 'NHATUYENDUNG';
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export function generateNumericOtp(): string {
   return randomInt(100000, 1000000).toString();
@@ -248,16 +241,18 @@ export async function verifyPendingRegistrationOtp(params: {
 
   const isMatch = verifyOtpHash(pending.otpHash, canonicalEmail, role, otp.trim());
   if (!isMatch) {
-    const nextAttempts = pending.attempts + 1;
-    const exhausted = nextAttempts >= OTP_MAX_ATTEMPTS;
-    await prisma.pendingRegistration.update({
+    const updated = await prisma.pendingRegistration.update({
       where: { maPending: pending.maPending },
-      data: {
-        attempts: nextAttempts,
-        ...(exhausted ? { expiresAt: now } : {}),
-      },
+      data: { attempts: { increment: 1 } },
+      select: { attempts: true },
     });
+    const nextAttempts = updated.attempts;
+    const exhausted = nextAttempts >= OTP_MAX_ATTEMPTS;
     if (exhausted) {
+      await prisma.pendingRegistration.update({
+        where: { maPending: pending.maPending },
+        data: { expiresAt: now },
+      });
       throw new BadRequestException(
         'Bạn đã nhập sai OTP quá 5 lần. Mã hiện tại đã bị hủy, vui lòng bấm "Gửi lại mã".',
       );
