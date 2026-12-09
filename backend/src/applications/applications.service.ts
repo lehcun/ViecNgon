@@ -610,6 +610,17 @@ export class ApplicationsService {
       },
     });
 
+    void this.auditLog?.record({
+      action: 'HR_SEND_CANDIDATE_EMAIL',
+      module: 'APPLICATION',
+      entityType: 'APPLICATION',
+      entityId: maDon,
+      actorId: employerAccountId,
+      actorRole: 'NHATUYENDUNG',
+      summary: `HR gửi email "${subject.slice(0, 120)}" tới ứng viên của đơn ${maDon}.`,
+      metadata: { maDon, maUngVien: application.maUngVien },
+    });
+
     return { message: 'Đã gửi email và tạo thông báo thành công!' };
   }
 

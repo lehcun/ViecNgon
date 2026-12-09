@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -128,6 +129,16 @@ export class CampaignService {
   async purchasePackage(maTaiKhoan: string, maGoi: string) {
     const hr = await getEmployerContext(this.prisma, maTaiKhoan);
     assertEmployerOwner(hr, 'mua gói dịch vụ quảng cáo cho công ty');
+
+    const company = await this.prisma.congTy.findUnique({
+      where: { maCongTy: hr.maCongTy },
+      select: { trangThaiXacThuc: true, lyDoDinhChi: true },
+    });
+    if (company?.trangThaiXacThuc === 'BI_DINH_CHI') {
+      throw new ForbiddenException(
+        `Doanh nghiệp hiện đang bị tạm đình chỉ hoạt động (${company.lyDoDinhChi || 'vi phạm chính sách'}), không thể mua gói dịch vụ mới.`,
+      );
+    }
 
     const pkg = await this.prisma.goiQuangCao.findUnique({
       where: { maGoi },

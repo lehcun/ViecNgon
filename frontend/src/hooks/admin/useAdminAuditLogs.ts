@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AdminAuditCleanupPayload,
+  AdminAuditCleanupResponse,
   AdminAuditLogListResponse,
   AdminAuditLogQueryParams,
   AuditLogExportFormat,
@@ -65,11 +67,18 @@ export function useAdminAuditLogs(params: AdminAuditLogQueryParams) {
   });
 }
 
+export interface ExportAuditLogsResult {
+  filename: string;
+  truncated: boolean;
+  totalMatching: number;
+  maxRows: number;
+}
+
 export function useExportAdminAuditLogs() {
   const queryClient = useQueryClient();
 
   return useMutation<
-    string,
+    ExportAuditLogsResult,
     Error,
     { params: AdminAuditLogQueryParams; format: AuditLogExportFormat }
   >({
@@ -94,6 +103,12 @@ export function useExportAdminAuditLogs() {
         throw new Error(body?.message || "Xuất file nhật ký thất bại.");
       }
 
+      const truncated = res.headers.get("x-export-truncated") === "true";
+      const totalMatching = Number(
+        res.headers.get("x-export-total-count") || "0",
+      );
+      const maxRows = Number(res.headers.get("x-export-max-rows") || "10000");
+
       const blob = await res.blob();
       const filename = parseDownloadFilename(
         res.headers.get("content-disposition"),
@@ -109,10 +124,50 @@ export function useExportAdminAuditLogs() {
       link.remove();
       window.URL.revokeObjectURL(url);
 
-      return filename;
+      return { filename, truncated, totalMatching, maxRows };
     },
-    onSuccess: (filename) => {
-      toast.success(`Đã tải xuống ${filename}`);
+    onSuccess: (result) => {
+      if (result.truncated) {
+        toast(
+          `Đã tải ${result.filename} (${result.maxRows.toLocaleString("vi-VN")}/${result.totalMatching.toLocaleString("vi-VN")} dòng). Vui lòng thu hẹp bộ lọc ngày để xuất hết dữ liệu.`,
+          { duration: 6000 },
+        );
+      } else {
+        toast.success(`Đã tải xuống ${result.filename}`);
+      }
+      void queryClient.invalidateQueries({ queryKey: adminAuditLogKeys.all });
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
+}
+
+export function useCleanupAdminAuditLogs() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    AdminAuditCleanupResponse,
+    Error,
+    AdminAuditCleanupPayload
+  >({
+    mutationFn: async (payload) => {
+      const res = await fetch(`${API_BASE_URL}/admin/audit-logs/cleanup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(
+          body?.message || "Không thể dọn dẹp nhật ký hoạt động cũ.",
+        );
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast.success(data.message);
       void queryClient.invalidateQueries({ queryKey: adminAuditLogKeys.all });
     },
     onError: (err) => {

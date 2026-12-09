@@ -587,4 +587,16 @@ export async function setupAdminDashboardMocks(page: Page) {
         ]),
       }),
   );
+
+  await page.route("http://localhost:3001/admin/companies**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [],
+        pagination: { page: 1, limit: 12, total: 0, totalPages: 1 },
+        summary: { all: 0, pending: 0, verified: 0, rejected: 0, suspended: 0 },
+      }),
+    }),
+  );
 }

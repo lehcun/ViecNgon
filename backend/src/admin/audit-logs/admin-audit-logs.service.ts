@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
+  AdminAuditCleanupResponse,
   AdminAuditLogItem,
   AdminAuditLogListResponse,
   AdminAuditLogSummary,
@@ -176,7 +177,14 @@ export class AdminAuditLogsService {
     query: QueryAdminAuditLogsDto,
     format: AuditLogExportFormat,
     adminUser?: { id?: string; email?: string },
-  ): Promise<{ buffer: Buffer; filename: string; contentType: string }> {
+  ): Promise<{
+    buffer: Buffer;
+    filename: string;
+    contentType: string;
+    truncated: boolean;
+    totalMatching: number;
+    maxRows: number;
+  }> {
     const where = this.buildWhere(query);
     const [rows, summary] = await Promise.all([
       this.prisma.nhatKyHoatDong.findMany({
@@ -188,6 +196,8 @@ export class AdminAuditLogsService {
     ]);
 
     const items = rows.map(mapAuditRow);
+    const totalMatching = summary.total;
+    const truncated = totalMatching > AUDIT_EXPORT_MAX_ROWS;
     const now = new Date();
     const stamp = `${now.getFullYear()}${`0${now.getMonth() + 1}`.slice(-2)}${`0${now.getDate()}`.slice(-2)}-${`0${now.getHours()}`.slice(-2)}${`0${now.getMinutes()}`.slice(-2)}`;
 
@@ -215,10 +225,12 @@ export class AdminAuditLogsService {
       actorId: adminUser?.id,
       actorEmail: adminUser?.email,
       actorRole: 'ADMIN',
-      summary: `Admin xuất ${items.length} bản ghi nhật ký hệ thống (${format.toUpperCase()}).`,
+      summary: `Admin xuất ${items.length}/${totalMatching} bản ghi nhật ký hệ thống (${format.toUpperCase()}).`,
       metadata: {
         format,
         exportedRows: items.length,
+        totalMatching,
+        truncated,
         filterSummary,
       },
     });
@@ -228,6 +240,9 @@ export class AdminAuditLogsService {
         buffer: buildAuditLogsCsvBuffer(items),
         filename: `viecngon-audit-logs-${stamp}.csv`,
         contentType: 'text/csv; charset=utf-8',
+        truncated,
+        totalMatching,
+        maxRows: AUDIT_EXPORT_MAX_ROWS,
       };
     }
 
@@ -243,6 +258,56 @@ export class AdminAuditLogsService {
       filename: `viecngon-audit-logs-${stamp}.xlsx`,
       contentType:
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      truncated,
+      totalMatching,
+      maxRows: AUDIT_EXPORT_MAX_ROWS,
+    };
+  }
+
+  async cleanupOldLogs(
+    retentionDays = 180,
+    adminUser?: { id?: string; email?: string; isScheduled?: boolean },
+  ): Promise<AdminAuditCleanupResponse> {
+    const safeDays = Math.floor(Number(retentionDays));
+    if (Number.isNaN(safeDays) || safeDays < 30 || safeDays > 3650) {
+      throw new BadRequestException(
+        'Thời gian lưu trữ nhật ký phải nằm trong khoảng 30 đến 3650 ngày.',
+      );
+    }
+
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - safeDays);
+
+    const deleted = await this.prisma.nhatKyHoatDong.deleteMany({
+      where: { ngayTao: { lt: cutoff } },
+    });
+
+    const isScheduled = Boolean(adminUser?.isScheduled);
+    if (!isScheduled || deleted.count > 0) {
+      void this.auditLog.record({
+        action: isScheduled
+          ? 'SYSTEM_AUDIT_RETENTION_CLEANUP'
+          : 'ADMIN_CLEANUP_AUDIT_LOGS',
+        module: 'SYSTEM',
+        entityType: 'AUDIT_LOG',
+        actorId: adminUser?.id,
+        actorEmail: adminUser?.email,
+        actorRole: isScheduled ? 'SYSTEM' : 'ADMIN',
+        severity: deleted.count > 0 ? 'WARN' : 'INFO',
+        summary: `${isScheduled ? 'Hệ thống tự động' : 'Admin'} dọn ${deleted.count} bản ghi Audit Log cũ hơn ${safeDays} ngày.`,
+        metadata: {
+          retentionDays: safeDays,
+          cutoffDate: cutoff.toISOString(),
+          deletedCount: deleted.count,
+        },
+      });
+    }
+
+    return {
+      deletedCount: deleted.count,
+      retentionDays: safeDays,
+      cutoffDate: cutoff.toISOString(),
+      message: `Đã dọn ${deleted.count.toLocaleString('vi-VN')} bản ghi nhật ký cũ hơn ${safeDays} ngày.`,
     };
   }
 }

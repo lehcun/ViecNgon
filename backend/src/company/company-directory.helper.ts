@@ -46,6 +46,7 @@ export async function getCompanyDirectoryHelper(
 
   const andConditions: Prisma.CongTyWhereInput[] = [
     { deletedAt: null },
+    { trangThaiXacThuc: { not: 'BI_DINH_CHI' } },
     {
       OR: [
         { trangThaiXacThuc: 'DA_XAC_THUC' },
@@ -195,6 +196,7 @@ export async function getCompanySitemapSlugsHelper(
   const companies = await prisma.congTy.findMany({
     where: {
       deletedAt: null,
+      trangThaiXacThuc: { not: 'BI_DINH_CHI' },
       OR: [
         { trangThaiXacThuc: 'DA_XAC_THUC' },
         {

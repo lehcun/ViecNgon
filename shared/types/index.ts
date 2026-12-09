@@ -1041,7 +1041,11 @@ export interface RecruiterProfileResponse {
   };
 }
 
-export type CompanyKybStatus = "CHO_XAC_THUC" | "DA_XAC_THUC" | "TU_CHOI";
+export type CompanyKybStatus =
+  | "CHO_XAC_THUC"
+  | "DA_XAC_THUC"
+  | "TU_CHOI"
+  | "BI_DINH_CHI";
 
 export interface EmployerKybStatusResponse {
   accountStatus: AccountStatus;
@@ -1366,6 +1370,7 @@ export * from "./employer-dashboard.types";
 export * from "./employer-team.types";
 export * from "./admin-dashboard.types";
 export * from "./admin-users.types";
+export * from "./admin-companies.types";
 export * from "./admin-jobs.types";
 export * from "./admin-packages.types";
 export * from "./admin-skills.types";

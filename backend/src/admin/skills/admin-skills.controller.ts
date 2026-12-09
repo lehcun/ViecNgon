@@ -15,6 +15,7 @@ import type {
 } from '@viecngon/types';
 import { AdminOnly } from '../../auth/decorators/admin-only.decorator';
 import { AdminSkillsService } from './admin-skills.service';
+import { CreateAdminSkillAliasDto } from './dto/create-admin-skill-alias.dto';
 import { CreateAdminSkillDto } from './dto/create-admin-skill.dto';
 import { MergeAdminSkillDto } from './dto/merge-admin-skill.dto';
 import { QueryAdminSkillsDto } from './dto/query-admin-skills.dto';
@@ -43,6 +44,27 @@ export class AdminSkillsController {
     @Body() dto: UpdateAdminSkillDto,
   ): Promise<AdminSkillActionResponse> {
     return this.adminSkillsService.update(id, dto);
+  }
+
+  @Patch(':id/approve')
+  approve(@Param('id') id: string): Promise<AdminSkillActionResponse> {
+    return this.adminSkillsService.approve(id);
+  }
+
+  @Post(':id/aliases')
+  addAlias(
+    @Param('id') id: string,
+    @Body() dto: CreateAdminSkillAliasDto,
+  ): Promise<AdminSkillActionResponse> {
+    return this.adminSkillsService.addAlias(id, dto);
+  }
+
+  @Delete(':id/aliases/:aliasId')
+  removeAlias(
+    @Param('id') id: string,
+    @Param('aliasId') aliasId: string,
+  ): Promise<AdminSkillActionResponse> {
+    return this.adminSkillsService.removeAlias(id, aliasId);
   }
 
   @Post(':id/merge')

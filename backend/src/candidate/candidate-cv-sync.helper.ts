@@ -201,16 +201,33 @@ export async function applyParsedCvToCandidate(
     }
 
     if (uniqueSkillsMap.size > 0) {
-      const allSkills = await tx.kyNang.findMany();
+      const [allSkills, allAliases] = await Promise.all([
+        tx.kyNang.findMany({
+          select: { maKyNang: true, tenKyNang: true },
+        }),
+        tx.skillAlias.findMany({
+          select: { tenAlias: true, maKyNang: true },
+        }),
+      ]);
       const skillLookup = new Map<string, string>(
         allSkills.map((s) => [s.tenKyNang.trim().toLowerCase(), s.maKyNang]),
       );
+      for (const alias of allAliases) {
+        const aliasKey = alias.tenAlias.trim().toLowerCase();
+        if (!skillLookup.has(aliasKey)) {
+          skillLookup.set(aliasKey, alias.maKyNang);
+        }
+      }
 
       for (const [key, skillItem] of uniqueSkillsMap.entries()) {
         let maKyNang = skillLookup.get(key);
         if (!maKyNang) {
           const createdSkill = await tx.kyNang.create({
-            data: { tenKyNang: skillItem.name },
+            data: {
+              tenKyNang: skillItem.name,
+              trangThai: 'CHO_DUYET',
+              nguonTao: 'AI_PARSER',
+            },
           });
           maKyNang = createdSkill.maKyNang;
           skillLookup.set(key, maKyNang);

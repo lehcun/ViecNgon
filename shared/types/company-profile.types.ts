@@ -70,6 +70,8 @@ export interface CompanyInfo {
   giaiThuong: string | null;
   /** Ảnh từng section hiển thị trên trang chi tiết công ty */
   sectionImages: CompanySectionImages;
+  trangThaiXacThuc?: string;
+  lyDoDinhChi?: string | null;
 }
 
 /** Thông tin Nhà tuyển dụng / HR đang phụ trách (Bảng NHATUYENDUNG & TAIKHOAN) */

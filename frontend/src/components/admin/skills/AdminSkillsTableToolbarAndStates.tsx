@@ -1,7 +1,11 @@
 "use client";
 
 import { AlertCircle, Code2, Plus, RefreshCw, RotateCcw, Search } from "lucide-react";
-import type { AdminSkillSortBy, AdminSkillUsageFilter } from "@viecngon/types";
+import type {
+  AdminSkillSortBy,
+  AdminSkillStatusFilter,
+  AdminSkillUsageFilter,
+} from "@viecngon/types";
 
 export function FixedSkillsColGroup() {
   return (
@@ -18,32 +22,76 @@ export function FixedSkillsColGroup() {
 interface AdminSkillsTableToolbarProps {
   searchText: string;
   usageFilter: AdminSkillUsageFilter;
+  statusFilter: AdminSkillStatusFilter;
+  pendingCount: number;
   sortBy: AdminSkillSortBy;
   hasActiveFilters: boolean;
   isFetching: boolean;
   onSearchChange: (value: string) => void;
   onUsageFilterChange: (value: AdminSkillUsageFilter) => void;
+  onStatusFilterChange: (value: AdminSkillStatusFilter) => void;
   onSortByChange: (value: AdminSkillSortBy) => void;
   onResetFilters: () => void;
   onRetry: () => void;
   onRequestCreate: () => void;
 }
 
+const STATUS_TABS: Array<{ key: AdminSkillStatusFilter; label: string }> = [
+  { key: "ALL", label: "Tất cả" },
+  { key: "DA_DUYET", label: "Đã duyệt chuẩn" },
+  { key: "CHO_DUYET", label: "Chờ duyệt (AI)" },
+];
+
 export function AdminSkillsTableToolbar({
   searchText,
   usageFilter,
+  statusFilter,
+  pendingCount,
   sortBy,
   hasActiveFilters,
   isFetching,
   onSearchChange,
   onUsageFilterChange,
+  onStatusFilterChange,
   onSortByChange,
   onResetFilters,
   onRetry,
   onRequestCreate,
 }: AdminSkillsTableToolbarProps) {
   return (
-    <div className="p-4 border-b border-border-default flex flex-col xl:flex-row gap-3 xl:items-center xl:justify-between">
+    <div className="p-4 border-b border-border-default space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {STATUS_TABS.map((tab) => {
+          const isActive = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => onStatusFilterChange(tab.key)}
+              className={`inline-flex items-center gap-2 h-8 px-3 rounded-lg text-xs font-semibold transition-colors ${
+                isActive
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-surface-page text-text-secondary hover:bg-surface-muted border border-border-default"
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.key === "CHO_DUYET" && pendingCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-warning-soft text-warning-text"
+                  }`}
+                >
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col xl:flex-row gap-3 xl:items-center xl:justify-between">
       <div className="relative w-full xl:w-80 shrink-0">
         <Search
           size={16}
@@ -113,6 +161,7 @@ export function AdminSkillsTableToolbar({
           <Plus size={16} />
           Thêm kỹ năng
         </button>
+      </div>
       </div>
     </div>
   );

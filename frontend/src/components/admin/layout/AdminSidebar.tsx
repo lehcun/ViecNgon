@@ -6,18 +6,18 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  Building2,
   Briefcase,
   MessageSquareQuote,
   Package,
   Code2,
   Bell,
   ScrollText,
-  ShieldAlert,
-  Settings,
   HelpCircle,
 } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
 import { useAdminMetrics } from "@/hooks/admin/useAdminDashboard";
+import { useAdminCompanies } from "@/hooks/admin/useAdminCompanies";
 import { useAdminUnreadNotificationCount } from "@/hooks/admin/useAdminNotifications";
 import { useAdminReviews } from "@/hooks/admin/useAdminReviews";
 
@@ -39,6 +39,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/admin/users",
     icon: Users,
     badgeVariant: "default",
+  },
+  {
+    label: "Doanh nghiệp & KYB",
+    href: "/admin/companies",
+    icon: Building2,
+    badgeVariant: "danger",
   },
   {
     label: "Kiểm duyệt tin đăng",
@@ -78,6 +84,10 @@ const NAV_ITEMS: NavItem[] = [
 export default function AdminSidebar() {
   const pathname = usePathname();
   const { data: metrics } = useAdminMetrics();
+  const { data: companiesSummary } = useAdminCompanies({
+    kybStatus: "CHO_XAC_THUC",
+    limit: 1,
+  });
   const { data: unreadData } = useAdminUnreadNotificationCount();
   const { data: reviewsSummary } = useAdminReviews({ tab: "CHO_DUYET" });
 
@@ -86,6 +96,10 @@ export default function AdminSidebar() {
       return metrics?.totalUsers?.count !== undefined
         ? metrics.totalUsers.count.toLocaleString("vi-VN")
         : undefined;
+    }
+    if (item.href === "/admin/companies") {
+      const pendingCompanies = companiesSummary?.summary?.pending ?? 0;
+      return pendingCompanies > 0 ? pendingCompanies : undefined;
     }
     if (item.href === "/admin/jobs") {
       return metrics?.pendingJobs?.count && metrics.pendingJobs.count > 0

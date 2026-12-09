@@ -1,10 +1,19 @@
 "use client";
 
 import React from "react";
-import { ChevronLeft, ChevronRight, Code2, GitMerge, Pencil, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  GitMerge,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import type {
   AdminSkillItem,
   AdminSkillSortBy,
+  AdminSkillStatusFilter,
   AdminSkillUsageFilter,
 } from "@viecngon/types";
 import {
@@ -27,21 +36,26 @@ interface AdminSkillsTableProps {
     total: number;
     inUse: number;
     unused: number;
+    pending: number;
   };
   searchText: string;
   usageFilter: AdminSkillUsageFilter;
+  statusFilter: AdminSkillStatusFilter;
   sortBy: AdminSkillSortBy;
   isLoading: boolean;
   isFetching: boolean;
+  isApproving?: boolean;
   isError: boolean;
   errorMessage?: string;
   onSearchChange: (value: string) => void;
   onUsageFilterChange: (value: AdminSkillUsageFilter) => void;
+  onStatusFilterChange: (value: AdminSkillStatusFilter) => void;
   onSortByChange: (value: AdminSkillSortBy) => void;
   onResetFilters: () => void;
   onPageChange: (nextPage: number) => void;
   onRetry: () => void;
   onRequestCreate: () => void;
+  onApprove: (skill: AdminSkillItem) => void;
   onRequestEdit: (skill: AdminSkillItem) => void;
   onRequestMerge: (skill: AdminSkillItem) => void;
   onRequestDelete: (skill: AdminSkillItem) => void;
@@ -53,18 +67,22 @@ export default function AdminSkillsTable({
   summary,
   searchText,
   usageFilter,
+  statusFilter,
   sortBy,
   isLoading,
   isFetching,
+  isApproving,
   isError,
   errorMessage,
   onSearchChange,
   onUsageFilterChange,
+  onStatusFilterChange,
   onSortByChange,
   onResetFilters,
   onPageChange,
   onRetry,
   onRequestCreate,
+  onApprove,
   onRequestEdit,
   onRequestMerge,
   onRequestDelete,
@@ -72,6 +90,7 @@ export default function AdminSkillsTable({
   const hasActiveFilters =
     Boolean(searchText.trim()) ||
     usageFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
     sortBy !== "tenKyNang";
 
   const currentPage = pagination?.page ?? 1;
@@ -82,11 +101,14 @@ export default function AdminSkillsTable({
       <AdminSkillsTableToolbar
         searchText={searchText}
         usageFilter={usageFilter}
+        statusFilter={statusFilter}
+        pendingCount={summary?.pending ?? 0}
         sortBy={sortBy}
         hasActiveFilters={hasActiveFilters}
         isFetching={isFetching}
         onSearchChange={onSearchChange}
         onUsageFilterChange={onUsageFilterChange}
+        onStatusFilterChange={onStatusFilterChange}
         onSortByChange={onSortByChange}
         onResetFilters={onResetFilters}
         onRetry={onRetry}
@@ -117,22 +139,38 @@ export default function AdminSkillsTable({
             <tbody className="divide-y divide-border-default text-sm">
               {items.map((skill) => {
                 const isInUse = skill.totalUsage > 0;
+                const isPending = skill.trangThai === "CHO_DUYET";
                 return (
                   <tr
                     key={skill.maKyNang}
-                    className="h-[60px] hover:bg-surface-page/80 transition-colors"
+                    className="min-h-16 hover:bg-surface-page/80 transition-colors"
                   >
-                    <td className="px-4">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-7 h-7 rounded-md bg-primary-light text-primary flex items-center justify-center shrink-0">
+                    <td className="py-2.5 px-4">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span className="w-7 h-7 rounded-md bg-primary-light text-primary flex items-center justify-center shrink-0 mt-0.5">
                           <Code2 size={14} />
                         </span>
-                        <span
-                          className="font-semibold text-text-primary truncate"
-                          title={skill.tenKyNang}
-                        >
-                          {skill.tenKyNang}
-                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className="font-semibold text-text-primary truncate"
+                              title={skill.tenKyNang}
+                            >
+                              {skill.tenKyNang}
+                            </span>
+                            {isPending && (
+                              <span className="px-1.5 py-0.5 rounded bg-warning-soft text-warning-text border border-warning-border text-[10px] font-semibold">
+                                Chờ duyệt ({skill.nguonTao})
+                              </span>
+                            )}
+                          </div>
+                          {skill.aliases.length > 0 && (
+                            <p className="text-[11px] text-text-muted truncate mt-0.5">
+                              Alias:{" "}
+                              {skill.aliases.map((a) => a.tenAlias).join(", ")}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </td>
 
@@ -163,6 +201,19 @@ export default function AdminSkillsTable({
 
                     <td className="px-4 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        {isPending && (
+                          <button
+                            type="button"
+                            disabled={isApproving}
+                            onClick={() => onApprove(skill)}
+                            title="Duyệt thành kỹ năng chuẩn"
+                            aria-label={`Duyệt chuẩn ${skill.tenKyNang}`}
+                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-success text-white hover:opacity-90 text-xs font-semibold disabled:opacity-50"
+                          >
+                            <CheckCircle2 size={13} />
+                            Duyệt
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onRequestEdit(skill)}

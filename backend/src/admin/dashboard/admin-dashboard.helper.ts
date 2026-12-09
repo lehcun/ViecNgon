@@ -216,6 +216,44 @@ export function buildApplicationStatsResponse(
     },
   ];
 
+  const now = new Date();
+  let currPeriodCount = 0;
+  let prevPeriodCount = 0;
+
+  for (const app of applications) {
+    const d = new Date(app.ngayNop);
+    if (Number.isNaN(d.getTime())) continue;
+
+    if (period === 'yearly') {
+      if (d.getFullYear() === now.getFullYear()) currPeriodCount++;
+      else if (d.getFullYear() === now.getFullYear() - 1) prevPeriodCount++;
+    } else if (period === 'quarterly') {
+      const currQ = Math.floor(now.getMonth() / 3);
+      const appQ = Math.floor(d.getMonth() / 3);
+      if (d.getFullYear() === now.getFullYear() && appQ === currQ) {
+        currPeriodCount++;
+      } else if (
+        (currQ > 0 &&
+          d.getFullYear() === now.getFullYear() &&
+          appQ === currQ - 1) ||
+        (currQ === 0 && d.getFullYear() === now.getFullYear() - 1 && appQ === 3)
+      ) {
+        prevPeriodCount++;
+      }
+    } else {
+      const currMonth = now.getMonth();
+      const prevDate = new Date(now.getFullYear(), currMonth - 1, 1);
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === currMonth) {
+        currPeriodCount++;
+      } else if (
+        d.getFullYear() === prevDate.getFullYear() &&
+        d.getMonth() === prevDate.getMonth()
+      ) {
+        prevPeriodCount++;
+      }
+    }
+  }
+
   const reviewedCount = totalApplications - statusBuckets.CHO_DUYET;
   const interviewOrHigherCount =
     statusBuckets.PHONG_VAN + statusBuckets.TRUNG_TUYEN;
@@ -223,7 +261,7 @@ export function buildApplicationStatsResponse(
   return {
     period,
     totalApplications,
-    changePercentage: 18,
+    changePercentage: calcDashboardGrowth(currPeriodCount, prevPeriodCount),
     averageResponseRate: calcPct(reviewedCount),
     interviewRate: calcPct(interviewOrHigherCount),
     hiredRate: calcPct(statusBuckets.TRUNG_TUYEN),

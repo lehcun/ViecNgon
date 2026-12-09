@@ -12,6 +12,13 @@ describe('AdminSkillsService', () => {
       update: jest.Mock;
       delete: jest.Mock;
     };
+    skillAlias: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      updateMany: jest.Mock;
+      delete: jest.Mock;
+    };
     ungVienKyNang: {
       findMany: jest.Mock;
       createMany: jest.Mock;
@@ -30,6 +37,13 @@ describe('AdminSkillsService', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
+      },
+      skillAlias: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+        updateMany: jest.fn(),
         delete: jest.fn(),
       },
       ungVienKyNang: {
@@ -66,7 +80,12 @@ describe('AdminSkillsService', () => {
 
     expect(res.items).toHaveLength(1);
     expect(res.items[0].tenKyNang).toBe('COBOL');
-    expect(res.summary).toEqual({ total: 1, inUse: 0, unused: 1 });
+    expect(res.summary).toEqual({
+      total: 1,
+      inUse: 0,
+      unused: 1,
+      pending: 0,
+    });
   });
 
   it('chặn thêm kỹ năng trùng tên không phân biệt hoa thường', async () => {
@@ -86,6 +105,15 @@ describe('AdminSkillsService', () => {
       .mockResolvedValueOnce({
         maKyNang: 'sk-dst',
         tenKyNang: 'ReactJS',
+        trangThai: 'DA_DUYET',
+        nguonTao: 'ADMIN',
+        aliases: [
+          {
+            maAlias: 'al-1',
+            tenAlias: 'React.js',
+            ngayTao: new Date('2026-12-09T00:00:00Z'),
+          },
+        ],
         _count: { congViecKyNangs: 2, ungViens: 2 },
       });
 
@@ -137,5 +165,46 @@ describe('AdminSkillsService', () => {
     expect(prismaMock.kyNang.delete).toHaveBeenCalledWith({
       where: { maKyNang: 'sk-unused' },
     });
+  });
+
+  it('duyệt kỹ năng AI CHO_DUYET thành DA_DUYET và thêm SkillAlias', async () => {
+    prismaMock.kyNang.findUnique
+      .mockResolvedValueOnce({ maKyNang: 'sk-ai', tenKyNang: 'NextJS 15' })
+      .mockResolvedValueOnce({ maKyNang: 'sk-ai', tenKyNang: 'NextJS 15' })
+      .mockResolvedValueOnce({
+        maKyNang: 'sk-ai',
+        tenKyNang: 'NextJS 15',
+        trangThai: 'DA_DUYET',
+        nguonTao: 'AI_PARSER',
+        aliases: [
+          {
+            maAlias: 'al-next',
+            tenAlias: 'Next 15',
+            ngayTao: new Date('2026-12-09T00:00:00Z'),
+          },
+        ],
+        _count: { congViecKyNangs: 0, ungViens: 1 },
+      });
+    prismaMock.kyNang.update.mockResolvedValue({
+      maKyNang: 'sk-ai',
+      tenKyNang: 'NextJS 15',
+      trangThai: 'DA_DUYET',
+      nguonTao: 'AI_PARSER',
+      aliases: [],
+      _count: { congViecKyNangs: 0, ungViens: 1 },
+    });
+    prismaMock.kyNang.findMany.mockResolvedValue([
+      { tenKyNang: 'NextJS 15' },
+    ]);
+    prismaMock.skillAlias.findMany.mockResolvedValue([]);
+
+    const approved = await service.approve('sk-ai');
+    expect(approved.skill.trangThai).toBe('DA_DUYET');
+
+    const withAlias = await service.addAlias('sk-ai', { tenAlias: 'Next 15' });
+    expect(prismaMock.skillAlias.create).toHaveBeenCalledWith({
+      data: { tenAlias: 'Next 15', maKyNang: 'sk-ai' },
+    });
+    expect(withAlias.skill.aliases).toHaveLength(1);
   });
 });

@@ -25,6 +25,7 @@ import { CampaignModule } from './campaign/campaign.module';
 import { CompanyProfileModule } from './company-profile/company-profile.module';
 import { AdminDashboardModule } from './admin/dashboard/admin-dashboard.module';
 import { AdminUsersModule } from './admin/users/admin-users.module';
+import { AdminCompaniesModule } from './admin/companies/admin-companies.module';
 import { AdminJobsModule } from './admin/jobs/admin-jobs.module';
 import { AdminPackagesModule } from './admin/packages/admin-packages.module';
 import { AdminSkillsModule } from './admin/skills/admin-skills.module';
@@ -56,6 +57,7 @@ import { CvParserModule } from './cv-parser/cv-parser.module';
     CompanyProfileModule,
     AdminDashboardModule,
     AdminUsersModule,
+    AdminCompaniesModule,
     AdminJobsModule,
     AdminPackagesModule,
     AdminSkillsModule,

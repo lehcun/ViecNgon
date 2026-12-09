@@ -1,6 +1,7 @@
 import React from "react";
 import EmployerNavbar from "@/components/employer/EmployerNavbar";
 import EmployerSidebar from "@/components/employer/EmployerSidebar";
+import EmployerSuspensionBanner from "@/components/employer/EmployerSuspensionBanner";
 
 export default function EmployerLayout({
   children,
@@ -15,6 +16,7 @@ export default function EmployerLayout({
         <EmployerNavbar />
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0">
+          <EmployerSuspensionBanner />
           {children}
         </main>
       </div>

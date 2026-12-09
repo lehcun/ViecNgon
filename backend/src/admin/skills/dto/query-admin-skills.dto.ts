@@ -23,6 +23,10 @@ export class QueryAdminSkillsDto {
   usage?: 'ALL' | 'IN_USE' | 'UNUSED';
 
   @IsOptional()
+  @IsIn(['ALL', 'DA_DUYET', 'CHO_DUYET'])
+  status?: 'ALL' | 'DA_DUYET' | 'CHO_DUYET';
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

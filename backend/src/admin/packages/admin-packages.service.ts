@@ -206,6 +206,17 @@ export class AdminPackagesService {
       });
     });
 
+    void this.auditLog?.record({
+      action: 'ADMIN_UPDATE_PACKAGE_STATUS',
+      module: 'PACKAGE',
+      entityType: 'PACKAGE',
+      entityId: updated.maGoi,
+      actorRole: 'ADMIN',
+      severity: dto.trangThai === 'DA_AN' ? 'WARN' : 'INFO',
+      summary: `Admin ${dto.trangThai === 'DA_AN' ? 'ẩn' : 'mở bán lại'} gói dịch vụ "${updated.tieuDe}".`,
+      metadata: { trangThai: dto.trangThai },
+    });
+
     return {
       message:
         dto.trangThai === 'DA_AN'

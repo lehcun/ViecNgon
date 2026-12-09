@@ -30,6 +30,7 @@ export class CompanyService {
     const companies = await this.prisma.congTy.findMany({
       where: {
         deletedAt: null,
+        trangThaiXacThuc: { not: 'BI_DINH_CHI' },
         OR: [
           { trangThaiXacThuc: 'DA_XAC_THUC' },
           {
@@ -152,6 +153,7 @@ export class CompanyService {
     const companies = await this.prisma.congTy.findMany({
       where: {
         deletedAt: null,
+        trangThaiXacThuc: { not: 'BI_DINH_CHI' },
         OR: [
           { trangThaiXacThuc: 'DA_XAC_THUC' },
           {

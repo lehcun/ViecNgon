@@ -15,7 +15,11 @@ export type AdminUserStatus = 'HOATDONG' | 'KHOA' | 'CHUAKICHHOAT';
 
 export type AdminUserProvider = 'LOCAL' | 'GOOGLE';
 
-export type AdminCompanyKybStatus = 'CHO_XAC_THUC' | 'DA_XAC_THUC' | 'TU_CHOI';
+export type AdminCompanyKybStatus =
+  | 'CHO_XAC_THUC'
+  | 'DA_XAC_THUC'
+  | 'TU_CHOI'
+  | 'BI_DINH_CHI';
 
 export type AdminUserSortBy = 'ngayTao' | 'tenNguoiDung' | 'email';
 

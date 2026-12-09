@@ -1,5 +1,6 @@
 import type {
   AdminAuditLogQueryParams,
+  AdminCompanyQueryParams,
   AdminJobQueryParams,
   AdminPackageQueryParams,
   AdminReviewsQueryParams,
@@ -90,6 +91,16 @@ export const adminUserKeys = {
   detail: (id: string) => [...adminUserKeys.details(), id] as const,
   deleteCheck: (id: string) =>
     [...adminUserKeys.detail(id), "delete-check"] as const,
+};
+
+// --- QUẢN LÝ DOANH NGHIỆP & KYB (ADMIN) ---
+export const adminCompanyKeys = {
+  all: ["admin", "companies"] as const,
+  lists: () => [...adminCompanyKeys.all, "list"] as const,
+  list: (params: AdminCompanyQueryParams) =>
+    [...adminCompanyKeys.lists(), params] as const,
+  details: () => [...adminCompanyKeys.all, "detail"] as const,
+  detail: (id: string) => [...adminCompanyKeys.details(), id] as const,
 };
 
 // --- KIỂM DUYỆT TIN TUYỂN DỤNG (ADMIN) ---

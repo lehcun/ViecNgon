@@ -16,6 +16,9 @@ async function setupAdminSkillsMockApi(page: import("@playwright/test").Page) {
     {
       maKyNang: "sk-react",
       tenKyNang: "ReactJS",
+      trangThai: "DA_DUYET",
+      nguonTao: "ADMIN",
+      aliases: [],
       jobsCount: 5,
       candidatesCount: 8,
       totalUsage: 13,
@@ -23,6 +26,9 @@ async function setupAdminSkillsMockApi(page: import("@playwright/test").Page) {
     {
       maKyNang: "sk-react-dup",
       tenKyNang: "React.js",
+      trangThai: "DA_DUYET",
+      nguonTao: "ADMIN",
+      aliases: [],
       jobsCount: 1,
       candidatesCount: 1,
       totalUsage: 2,
@@ -30,13 +36,16 @@ async function setupAdminSkillsMockApi(page: import("@playwright/test").Page) {
     {
       maKyNang: "sk-unused",
       tenKyNang: "COBOL",
+      trangThai: "DA_DUYET",
+      nguonTao: "ADMIN",
+      aliases: [],
       jobsCount: 0,
       candidatesCount: 0,
       totalUsage: 0,
     },
   ];
 
-  await page.route("http://localhost:3001/admin/skills*", async (route) => {
+  await page.route("http://localhost:3001/admin/skills**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const pathname = url.pathname;
@@ -46,6 +55,9 @@ async function setupAdminSkillsMockApi(page: import("@playwright/test").Page) {
       const created: AdminSkillItem = {
         maKyNang: `sk-${Date.now()}`,
         tenKyNang: body.tenKyNang,
+        trangThai: "DA_DUYET",
+        nguonTao: "ADMIN",
+        aliases: [],
         jobsCount: 0,
         candidatesCount: 0,
         totalUsage: 0,
@@ -111,6 +123,7 @@ async function setupAdminSkillsMockApi(page: import("@playwright/test").Page) {
           total: filtered.length,
           inUse: filtered.filter((s) => s.totalUsage > 0).length,
           unused: filtered.filter((s) => s.totalUsage === 0).length,
+          pending: filtered.filter((s) => s.trangThai === "CHO_DUYET").length,
         },
       }),
     });

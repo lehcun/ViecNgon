@@ -59,3 +59,14 @@ export interface AdminAuditLogListResponse {
   totalPages: number;
   summary: AdminAuditLogSummary;
 }
+
+export interface AdminAuditCleanupPayload {
+  retentionDays?: number;
+}
+
+export interface AdminAuditCleanupResponse {
+  deletedCount: number;
+  retentionDays: number;
+  cutoffDate: string;
+  message: string;
+}

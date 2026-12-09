@@ -245,9 +245,11 @@ model CongTy {
   // Xác thực doanh nghiệp (KYB)
   maSoThue         String?   @db.VarChar(20)
   giayPhepKdUrl    String?   @db.VarChar(255)
-  trangThaiXacThuc String    @default("CHO_XAC_THUC") @db.VarChar(20) // CHO_XAC_THUC | DA_XAC_THUC | TU_CHOI
+  trangThaiXacThuc String    @default("CHO_XAC_THUC") @db.VarChar(20) // CHO_XAC_THUC | DA_XAC_THUC | TU_CHOI | BI_DINH_CHI
   lyDoTuChoiKyb    String?   @db.NVarChar(500)
   ngayXacThuc      DateTime?
+  lyDoDinhChi      String?   @db.NVarChar(500)
+  ngayDinhChi      DateTime?
 
   ngayTao          DateTime  @default(now())
   ngayCapNhat      DateTime  @default(now()) @updatedAt
@@ -594,12 +596,27 @@ model ThanhToan {
 model KyNang {
   maKyNang  String @id @default(uuid()) @db.VarChar(50)
   tenKyNang String @unique @db.NVarChar(100)
+  trangThai String @default("DA_DUYET") @db.VarChar(20) // DA_DUYET | CHO_DUYET
+  nguonTao  String @default("ADMIN") @db.VarChar(20) // ADMIN | AI_PARSER | CANDIDATE
 
   // Quan hệ
   ungViens        UngVienKyNang[]
   congViecKyNangs CongViecKyNang[]
+  aliases         SkillAlias[]
 
+  @@index([trangThai])
   @@map("KYNANG")
+}
+
+model SkillAlias {
+  maAlias  String   @id @default(uuid()) @db.VarChar(50)
+  tenAlias String   @unique @db.NVarChar(100)
+  maKyNang String   @db.VarChar(50)
+  kyNang   KyNang   @relation(fields: [maKyNang], references: [maKyNang], onDelete: Cascade)
+  ngayTao  DateTime @default(now())
+
+  @@index([maKyNang])
+  @@map("KYNANG_ALIAS")
 }
 
 // ---------------------------------------------------------
@@ -625,6 +642,8 @@ model BaiViet {
   tieuDe    String   @db.NVarChar(255)
   anhBiaUrl String?  @db.VarChar(255)
   noiDung   String   @db.NVarChar(Max)
+  trangThai String   @default("HIEN_THI") @db.VarChar(20) // HIEN_THI | DA_AN
+  lyDoAn    String?  @db.NVarChar(500)
   ngayDang  DateTime @default(now())
 
   // Khóa ngoại

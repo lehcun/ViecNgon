@@ -47,6 +47,7 @@ export function createPrismaMock(
     baiViet: modelProxy(),
     theoDoiCongTy: modelProxy(),
     kyNang: modelProxy(),
+    skillAlias: modelProxy(),
     goiQuangCao: modelProxy(),
     muaQuangCao: modelProxy(),
     thanhToan: modelProxy(),

@@ -10,6 +10,7 @@ export async function fetchCompanyDetailRecord(
     where: {
       slug,
       deletedAt: null,
+      trangThaiXacThuc: { not: 'BI_DINH_CHI' },
       OR: [
         { trangThaiXacThuc: 'DA_XAC_THUC' },
         {
@@ -54,6 +55,7 @@ export async function fetchCompanyDetailRecord(
         },
       },
       baiViets: {
+        where: { trangThai: 'HIEN_THI' },
         orderBy: { ngayDang: 'desc' },
         take: 20,
         select: {

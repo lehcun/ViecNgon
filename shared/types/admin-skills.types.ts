@@ -9,11 +9,22 @@
 
 export type AdminSkillUsageFilter = 'ALL' | 'IN_USE' | 'UNUSED';
 
+export type SkillApprovalStatus = 'DA_DUYET' | 'CHO_DUYET';
+
+export type AdminSkillStatusFilter = 'ALL' | SkillApprovalStatus;
+
 export type AdminSkillSortBy = 'tenKyNang' | 'jobsCount' | 'candidatesCount';
+
+export interface AdminSkillAliasItem {
+  maAlias: string;
+  tenAlias: string;
+  ngayTao: string;
+}
 
 export interface AdminSkillQueryParams {
   q?: string;
   usage?: AdminSkillUsageFilter;
+  status?: AdminSkillStatusFilter;
   page?: number;
   limit?: number;
   sortBy?: AdminSkillSortBy;
@@ -23,6 +34,9 @@ export interface AdminSkillQueryParams {
 export interface AdminSkillItem {
   maKyNang: string;
   tenKyNang: string;
+  trangThai: SkillApprovalStatus;
+  nguonTao: string;
+  aliases: AdminSkillAliasItem[];
   jobsCount: number;
   candidatesCount: number;
   totalUsage: number;
@@ -40,6 +54,7 @@ export interface AdminSkillsListResponse {
     total: number;
     inUse: number;
     unused: number;
+    pending: number;
   };
 }
 
@@ -53,6 +68,10 @@ export interface UpdateAdminSkillPayload {
 
 export interface MergeAdminSkillPayload {
   targetSkillId: string;
+}
+
+export interface CreateAdminSkillAliasPayload {
+  tenAlias: string;
 }
 
 export interface AdminSkillActionResponse {

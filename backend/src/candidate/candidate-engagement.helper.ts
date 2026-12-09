@@ -40,19 +40,40 @@ export async function replaceCandidateSkillsHelper(
     }> = [];
 
     if (normalized.length > 0) {
-      const existing = await tx.kyNang.findMany({
-        where: { tenKyNang: { in: normalized.map((item) => item.name) } },
-      });
-      const lookup = new Map(
-        existing.map((s) => [s.tenKyNang.trim().toLowerCase(), s]),
+      const [allSkills, allAliases] = await Promise.all([
+        tx.kyNang.findMany({
+          select: { maKyNang: true, tenKyNang: true },
+        }),
+        tx.skillAlias.findMany({
+          select: {
+            tenAlias: true,
+            maKyNang: true,
+            kyNang: { select: { maKyNang: true, tenKyNang: true } },
+          },
+        }),
+      ]);
+      const lookup = new Map<string, { maKyNang: string; tenKyNang: string }>(
+        allSkills.map((s) => [s.tenKyNang.trim().toLowerCase(), s]),
       );
+      for (const alias of allAliases) {
+        const key = alias.tenAlias.trim().toLowerCase();
+        if (!lookup.has(key) && alias.kyNang) {
+          lookup.set(key, alias.kyNang);
+        }
+      }
 
       for (const item of normalized) {
         let skillRow = lookup.get(item.name.toLowerCase());
         if (!skillRow) {
-          skillRow = await tx.kyNang.create({
-            data: { tenKyNang: item.name },
+          const created = await tx.kyNang.create({
+            data: {
+              tenKyNang: item.name,
+              trangThai: 'CHO_DUYET',
+              nguonTao: 'CANDIDATE',
+            },
+            select: { maKyNang: true, tenKyNang: true },
           });
+          skillRow = created;
           lookup.set(item.name.toLowerCase(), skillRow);
         }
         resolved.push({

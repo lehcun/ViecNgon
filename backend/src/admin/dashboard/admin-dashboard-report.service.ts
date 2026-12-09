@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import type {
   AdminApplicationStatsResponse,
   AdminChartPeriod,
@@ -6,6 +6,7 @@ import type {
   AdminReportType,
   ApplicationStatusBreakdown,
 } from '@viecngon/types';
+import { AuditLogService } from '../../audit/audit-log.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AdminDashboardService } from './admin-dashboard.service';
 import {
@@ -27,6 +28,7 @@ export class AdminDashboardReportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly dashboardService: AdminDashboardService,
+    @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
   private parseDateRange(fromDate?: string, toDate?: string): ParsedDateRange {
@@ -222,6 +224,7 @@ export class AdminDashboardReportService {
     let totalRevenue = 0;
 
     for (const c of campaigns) {
+      if (this.normalizePaymentStatus(c.trangThai) !== 'PAID') continue;
       const name = c.goiQuangCao?.tieuDe || c.tieuDe || 'Gói Tiêu Chuẩn';
       const price = Number(c.giaTaiThoiDiemMua || 0);
       totalRevenue += price;
@@ -332,6 +335,22 @@ export class AdminDashboardReportService {
 
     const dateStamp = exportedAt.toISOString().slice(0, 10);
     const filename = `viecngon-bao-cao-${reportType}-${dateStamp}.xlsx`;
+
+    void this.auditLog?.record({
+      action: 'ADMIN_EXPORT_FINANCIAL_REPORT',
+      module: 'PACKAGE',
+      entityType: 'REPORT',
+      actorRole: 'ADMIN',
+      summary: `Admin xuất báo cáo ${reportType} (${range.label}, ${revenueData.transactions.length} giao dịch).`,
+      metadata: {
+        reportType,
+        period,
+        dateRange: range.label,
+        totalRevenue: revenueData.totalRevenue,
+        transactionCount: revenueData.transactions.length,
+      },
+    });
+
     return { buffer, filename };
   }
 }

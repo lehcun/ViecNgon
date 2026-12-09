@@ -10,6 +10,7 @@ import type {
   AdminSkillActionResponse,
   AdminSkillQueryParams,
   AdminSkillsListResponse,
+  CreateAdminSkillAliasPayload,
   CreateAdminSkillPayload,
   DeleteAdminSkillResponse,
   MergeAdminSkillPayload,
@@ -51,6 +52,9 @@ function buildQuery(params: AdminSkillQueryParams): string {
   const search = new URLSearchParams();
   if (params.q && params.q.trim()) search.set("q", params.q.trim());
   if (params.usage && params.usage !== "ALL") search.set("usage", params.usage);
+  if (params.status && params.status !== "ALL") {
+    search.set("status", params.status);
+  }
   if (params.page) search.set("page", String(params.page));
   if (params.limit) search.set("limit", String(params.limit));
   if (params.sortBy) search.set("sortBy", params.sortBy);
@@ -170,6 +174,78 @@ export function useDeleteAdminSkill() {
     },
     onError: (error) => {
       toast.error(error.message || "Không thể xóa kỹ năng.");
+    },
+  });
+}
+
+export function useApproveAdminSkill() {
+  const queryClient = useQueryClient();
+
+  return useMutation<AdminSkillActionResponse, Error, string>({
+    mutationFn: (skillId) =>
+      requestAdminSkillsApi<AdminSkillActionResponse>(
+        `/admin/skills/${skillId}/approve`,
+        { method: "PATCH" },
+        "Không thể duyệt kỹ năng.",
+      ),
+    onSuccess: (data) => {
+      toast.success(data.message);
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Không thể duyệt kỹ năng.");
+    },
+  });
+}
+
+export function useAddAdminSkillAlias() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    AdminSkillActionResponse,
+    Error,
+    { skillId: string; payload: CreateAdminSkillAliasPayload }
+  >({
+    mutationFn: ({ skillId, payload }) =>
+      requestAdminSkillsApi<AdminSkillActionResponse>(
+        `/admin/skills/${skillId}/aliases`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+        "Không thể thêm từ đồng nghĩa.",
+      ),
+    onSuccess: (data) => {
+      toast.success(data.message);
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Không thể thêm từ đồng nghĩa.");
+    },
+  });
+}
+
+export function useRemoveAdminSkillAlias() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    AdminSkillActionResponse,
+    Error,
+    { skillId: string; aliasId: string }
+  >({
+    mutationFn: ({ skillId, aliasId }) =>
+      requestAdminSkillsApi<AdminSkillActionResponse>(
+        `/admin/skills/${skillId}/aliases/${aliasId}`,
+        { method: "DELETE" },
+        "Không thể xóa từ đồng nghĩa.",
+      ),
+    onSuccess: (data) => {
+      toast.success(data.message);
+      void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Không thể xóa từ đồng nghĩa.");
     },
   });
 }

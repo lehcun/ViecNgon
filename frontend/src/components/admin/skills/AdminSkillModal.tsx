@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Code2, GitMerge, Loader2, Trash2, X } from "lucide-react";
+import { Code2, GitMerge, Loader2, Plus, Trash2, X } from "lucide-react";
 import type { AdminSkillItem } from "@viecngon/types";
 
 export type AdminSkillModalMode = "create" | "edit" | "merge" | "delete";
@@ -16,6 +16,8 @@ interface AdminSkillModalProps {
   onConfirmEdit: (tenKyNang: string) => void;
   onConfirmMerge: (targetSkillId: string) => void;
   onConfirmDelete: () => void;
+  onAddAlias?: (skillId: string, tenAlias: string) => void;
+  onRemoveAlias?: (skillId: string, aliasId: string) => void;
 }
 
 export default function AdminSkillModal({
@@ -28,10 +30,13 @@ export default function AdminSkillModal({
   onConfirmEdit,
   onConfirmMerge,
   onConfirmDelete,
+  onAddAlias,
+  onRemoveAlias,
 }: AdminSkillModalProps) {
   const [name, setName] = useState(
     mode === "edit" && skill ? skill.tenKyNang : "",
   );
+  const [aliasInput, setAliasInput] = useState("");
   const [targetSkillId, setTargetSkillId] = useState("");
 
   const mergeCandidates = allSkills.filter(
@@ -132,6 +137,66 @@ export default function AdminSkillModal({
                 Tên kỹ năng sẽ đồng bộ ngay trên bộ lọc việc làm, hồ sơ ứng viên
                 và hệ thống AI Match.
               </p>
+
+              {mode === "edit" && skill && onAddAlias && onRemoveAlias && (
+                <div className="pt-3 mt-3 border-t border-border-default space-y-2">
+                  <p className="text-xs font-semibold text-text-primary">
+                    Từ đồng nghĩa (Skill Aliases) cho AI Parser
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {skill.aliases.length === 0 ? (
+                      <span className="text-[11px] text-text-muted">
+                        Chưa có từ đồng nghĩa nào.
+                      </span>
+                    ) : (
+                      skill.aliases.map((alias) => (
+                        <span
+                          key={alias.maAlias}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-muted border border-border-default text-xs text-text-primary"
+                        >
+                          {alias.tenAlias}
+                          <button
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() =>
+                              onRemoveAlias(skill.maKyNang, alias.maAlias)
+                            }
+                            aria-label={`Xóa alias ${alias.tenAlias}`}
+                            className="text-text-muted hover:text-danger-text"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={aliasInput}
+                      onChange={(e) => setAliasInput(e.target.value)}
+                      placeholder="VD: React.js, React 18..."
+                      aria-label="Tên từ đồng nghĩa mới"
+                      className="flex-1 h-9 px-3 rounded-lg border border-border-default bg-surface-card text-xs text-text-primary focus:outline-none focus:border-primary"
+                    />
+                    <button
+                      type="button"
+                      disabled={isSubmitting || !aliasInput.trim()}
+                      onClick={() => {
+                        const clean = aliasInput.trim();
+                        if (!clean) return;
+                        onAddAlias(skill.maKyNang, clean);
+                        setAliasInput("");
+                      }}
+                      className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-surface-muted hover:bg-surface-subtle border border-border-default text-xs font-semibold text-text-primary disabled:opacity-50"
+                    >
+                      <Plus size={13} />
+                      Thêm Alias
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -146,7 +211,9 @@ export default function AdminSkillModal({
                 </p>
                 <p className="text-xs text-text-secondary mt-1">
                   Đang gắn trên {skill.jobsCount} tin tuyển dụng và{" "}
-                  {skill.candidatesCount} hồ sơ ứng viên.
+                  {skill.candidatesCount} hồ sơ ứng viên. Tên{" "}
+                  <strong>{skill.tenKyNang}</strong> sẽ được lưu tự động thành
+                  Alias của kỹ năng đích.
                 </p>
               </div>
 

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -73,10 +74,18 @@ export class JobService {
 
     const nhaTuyenDung = await this.prisma.nhaTuyenDung.findUnique({
       where: { maTaiKhoan },
+      include: {
+        congTy: { select: { trangThaiXacThuc: true, lyDoDinhChi: true } },
+      },
     });
     if (!nhaTuyenDung) {
       throw new NotFoundException(
         'Không tìm thấy thông tin nhà tuyển dụng cho tài khoản này.',
+      );
+    }
+    if (nhaTuyenDung.congTy?.trangThaiXacThuc === 'BI_DINH_CHI') {
+      throw new ForbiddenException(
+        `Doanh nghiệp hiện đang bị tạm đình chỉ hoạt động (${nhaTuyenDung.congTy.lyDoDinhChi || 'vi phạm chính sách'}), không thể đăng tin tuyển dụng mới.`,
       );
     }
 
@@ -100,7 +109,7 @@ export class JobService {
       rawRequestedStatus === 'NHAP' || rawRequestedStatus === 'Nháp';
     const enforcedStatus = isDraft ? 'NHAP' : 'CHO_DUYET';
 
-    return this.prisma.$transaction(async (tx) => {
+    const createdJobResult = await this.prisma.$transaction(async (tx) => {
       let priorityLevel = 0;
       let promotionBadge: string | null = null;
       let fundedCampaignId: string | null = null;
@@ -172,6 +181,19 @@ export class JobService {
 
       return createdJob;
     });
+
+    void this.auditLog?.record({
+      action: 'HR_CREATE_JOB',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: createdJobResult.maCongViec,
+      actorId: maTaiKhoan,
+      actorRole: 'NHATUYENDUNG',
+      summary: `HR tạo tin tuyển dụng "${createdJobResult.tenCongViec}" (${createdJobResult.trangThai}).`,
+      metadata: { trangThai: createdJobResult.trangThai },
+    });
+
+    return createdJobResult;
   }
 
   async findAll() {
@@ -316,15 +338,62 @@ export class JobService {
   }
 
   async updateEmployerJob(userId: string, jobId: string, dto: UpdateJobDto) {
-    return updateEmployerJobRecord(this.prisma, userId, jobId, dto);
+    const updated = await updateEmployerJobRecord(
+      this.prisma,
+      userId,
+      jobId,
+      dto,
+    );
+    void this.auditLog?.record({
+      action: 'HR_UPDATE_JOB',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: jobId,
+      actorId: userId,
+      actorRole: 'NHATUYENDUNG',
+      summary: `HR cập nhật tin tuyển dụng "${updated.tenCongViec}" (${updated.trangThai}).`,
+      metadata: { trangThai: updated.trangThai },
+    });
+    return updated;
   }
 
   async repostEmployerJob(userId: string, jobId: string, dto: RepostJobDto) {
-    return repostEmployerJobRecord(this.prisma, userId, jobId, dto);
+    const reposted = await repostEmployerJobRecord(
+      this.prisma,
+      userId,
+      jobId,
+      dto,
+    );
+    void this.auditLog?.record({
+      action: 'HR_REPOST_JOB',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: jobId,
+      actorId: userId,
+      actorRole: 'NHATUYENDUNG',
+      summary: `HR đăng lại tin tuyển dụng "${reposted.tenCongViec}" (trạng thái: ${reposted.trangThai}).`,
+      metadata: { trangThai: reposted.trangThai },
+    });
+    return reposted;
   }
 
   async toggleJobVisibility(userId: string, jobId: string) {
-    return toggleEmployerJobVisibility(this.prisma, userId, jobId);
+    const updated = await toggleEmployerJobVisibility(
+      this.prisma,
+      userId,
+      jobId,
+    );
+    void this.auditLog?.record({
+      action: 'HR_TOGGLE_JOB_VISIBILITY',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: jobId,
+      actorId: userId,
+      actorRole: 'NHATUYENDUNG',
+      summary: `HR chuyển trạng thái hiển thị tin "${updated.tenCongViec}" sang ${updated.trangThai}.`,
+      metadata: { trangThai: updated.trangThai },
+    });
+    return updated;
   }
 
   async checkEmployerJobDeleteConstraints(userId: string, jobId: string) {
@@ -332,7 +401,18 @@ export class JobService {
   }
 
   async removeEmployerJob(userId: string, jobId: string) {
-    return removeEmployerJobRecord(this.prisma, userId, jobId);
+    const result = await removeEmployerJobRecord(this.prisma, userId, jobId);
+    void this.auditLog?.record({
+      action: 'HR_DELETE_JOB',
+      module: 'JOB',
+      entityType: 'JOB',
+      entityId: jobId,
+      actorId: userId,
+      actorRole: 'NHATUYENDUNG',
+      severity: 'WARN',
+      summary: `HR xóa mềm tin tuyển dụng ${jobId}.`,
+    });
+    return result;
   }
 
   async getCompanyHrMembers(userId: string): Promise<CompanyHrMemberItem[]> {

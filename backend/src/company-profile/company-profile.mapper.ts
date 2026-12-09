@@ -193,6 +193,8 @@ export function mapCompanyInfo(congTy: CompanyWithBranches): CompanyInfo {
     chinhSachOT: congTy.chinhSachOT ?? null,
     giaiThuong: congTy.giaiThuong ?? null,
     sectionImages: parseCompanySectionImages(congTy.hinhAnhCongTyJson),
+    trangThaiXacThuc: congTy.trangThaiXacThuc,
+    lyDoDinhChi: congTy.lyDoDinhChi ?? null,
   };
 }
 

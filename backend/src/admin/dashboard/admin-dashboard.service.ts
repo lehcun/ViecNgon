@@ -18,6 +18,23 @@ import {
 export class AdminDashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private isSuccessfulTransactionStatus(rawStatus?: string | null): boolean {
+    const upper = (rawStatus || '').trim().toUpperCase();
+    if (!upper) return false;
+    if (
+      upper.includes('CHO') ||
+      upper.includes('PENDING') ||
+      upper.includes('LOI') ||
+      upper.includes('FAIL') ||
+      upper.includes('HUY') ||
+      upper.includes('CANCEL') ||
+      upper.includes('THAT_BAI')
+    ) {
+      return false;
+    }
+    return true;
+  }
+
   async getMetrics(): Promise<AdminDashboardMetricsResponse> {
     const now = new Date();
     const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -32,10 +49,8 @@ export class AdminDashboardService {
       totalApplicationsCount,
       appsThisMonth,
       appsLastMonth,
-      paymentSum,
-      paymentThisMonthSum,
-      paymentLastMonthSum,
-      campaignSum,
+      payments,
+      campaigns,
     ] = await Promise.all([
       this.prisma.taiKhoan.count({
         where: { vaiTro: 'UNGVIEN', deletedAt: null },
@@ -70,33 +85,59 @@ export class AdminDashboardService {
       this.prisma.donXinViec.count({
         where: { ngayNop: { gte: startOfLastMonth, lt: startOfThisMonth } },
       }),
-      this.prisma.thanhToan.aggregate({ _sum: { soTienThanhToan: true } }),
-      this.prisma.thanhToan.aggregate({
-        where: { ngayThanhToan: { gte: startOfThisMonth } },
-        _sum: { soTienThanhToan: true },
-      }),
-      this.prisma.thanhToan.aggregate({
-        where: {
-          ngayThanhToan: { gte: startOfLastMonth, lt: startOfThisMonth },
+      this.prisma.thanhToan.findMany({
+        select: {
+          soTienThanhToan: true,
+          trangThaiTT: true,
+          ngayThanhToan: true,
         },
-        _sum: { soTienThanhToan: true },
       }),
-      this.prisma.muaQuangCao.aggregate({
-        _sum: { giaTaiThoiDiemMua: true },
+      this.prisma.muaQuangCao.findMany({
+        select: {
+          giaTaiThoiDiemMua: true,
+          trangThai: true,
+          ngayMua: true,
+        },
       }),
     ]);
 
-    const rawPaymentTotal = Number(paymentSum._sum.soTienThanhToan || 0);
-    const rawCampaignTotal = Number(campaignSum._sum.giaTaiThoiDiemMua || 0);
-    const totalRevenue =
-      rawPaymentTotal > 0 ? rawPaymentTotal : rawCampaignTotal;
+    const paidPayments = payments.filter((p) =>
+      this.isSuccessfulTransactionStatus(p.trangThaiTT),
+    );
+    const paidCampaigns = campaigns.filter((c) =>
+      this.isSuccessfulTransactionStatus(c.trangThai),
+    );
 
-    const revenueThisMonth = Number(
-      paymentThisMonthSum._sum.soTienThanhToan || 0,
-    );
-    const revenueLastMonth = Number(
-      paymentLastMonthSum._sum.soTienThanhToan || 0,
-    );
+    const usePaymentsSource = payments.length > 0;
+    const totalRevenue = usePaymentsSource
+      ? paidPayments.reduce((s, p) => s + Number(p.soTienThanhToan || 0), 0)
+      : paidCampaigns.reduce(
+          (s, c) => s + Number(c.giaTaiThoiDiemMua || 0),
+          0,
+        );
+
+    const revenueThisMonth = usePaymentsSource
+      ? paidPayments
+          .filter((p) => p.ngayThanhToan >= startOfThisMonth)
+          .reduce((s, p) => s + Number(p.soTienThanhToan || 0), 0)
+      : paidCampaigns
+          .filter((c) => c.ngayMua >= startOfThisMonth)
+          .reduce((s, c) => s + Number(c.giaTaiThoiDiemMua || 0), 0);
+
+    const revenueLastMonth = usePaymentsSource
+      ? paidPayments
+          .filter(
+            (p) =>
+              p.ngayThanhToan >= startOfLastMonth &&
+              p.ngayThanhToan < startOfThisMonth,
+          )
+          .reduce((s, p) => s + Number(p.soTienThanhToan || 0), 0)
+      : paidCampaigns
+          .filter(
+            (c) =>
+              c.ngayMua >= startOfLastMonth && c.ngayMua < startOfThisMonth,
+          )
+          .reduce((s, c) => s + Number(c.giaTaiThoiDiemMua || 0), 0);
 
     return {
       totalUsers: {
@@ -217,19 +258,62 @@ export class AdminDashboardService {
   }
 
   async getRevenueBreakdown(): Promise<AdminRevenueBreakdownResponse> {
-    const campaigns = await this.prisma.muaQuangCao.findMany({
-      include: { goiQuangCao: true },
-    });
+    const now = new Date();
+    const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+    const [payments, campaigns] = await Promise.all([
+      this.prisma.thanhToan.findMany({
+        include: {
+          muaQuangCao: { include: { goiQuangCao: true } },
+        },
+      }),
+      this.prisma.muaQuangCao.findMany({
+        include: { goiQuangCao: true },
+      }),
+    ]);
 
     const packageMap = new Map<string, number>();
     let totalRevenue = 0;
+    let thisMonthRevenue = 0;
+    let lastMonthRevenue = 0;
 
-    for (const item of campaigns) {
-      const pkgName =
-        item.goiQuangCao?.tieuDe || item.tieuDe || 'Gói Tiêu Chuẩn';
-      const price = Number(item.giaTaiThoiDiemMua || 0);
-      totalRevenue += price;
-      packageMap.set(pkgName, (packageMap.get(pkgName) || 0) + price);
+    if (payments.length > 0) {
+      for (const p of payments) {
+        if (!this.isSuccessfulTransactionStatus(p.trangThaiTT)) continue;
+        const pkgName =
+          p.muaQuangCao?.goiQuangCao?.tieuDe ||
+          p.muaQuangCao?.tieuDe ||
+          'Gói Tiêu Chuẩn';
+        const price = Number(p.soTienThanhToan || 0);
+        totalRevenue += price;
+        packageMap.set(pkgName, (packageMap.get(pkgName) || 0) + price);
+        if (p.ngayThanhToan >= startOfThisMonth) {
+          thisMonthRevenue += price;
+        } else if (
+          p.ngayThanhToan >= startOfLastMonth &&
+          p.ngayThanhToan < startOfThisMonth
+        ) {
+          lastMonthRevenue += price;
+        }
+      }
+    } else {
+      for (const item of campaigns) {
+        if (!this.isSuccessfulTransactionStatus(item.trangThai)) continue;
+        const pkgName =
+          item.goiQuangCao?.tieuDe || item.tieuDe || 'Gói Tiêu Chuẩn';
+        const price = Number(item.giaTaiThoiDiemMua || 0);
+        totalRevenue += price;
+        packageMap.set(pkgName, (packageMap.get(pkgName) || 0) + price);
+        if (item.ngayMua >= startOfThisMonth) {
+          thisMonthRevenue += price;
+        } else if (
+          item.ngayMua >= startOfLastMonth &&
+          item.ngayMua < startOfThisMonth
+        ) {
+          lastMonthRevenue += price;
+        }
+      }
     }
 
     const palette = ['#60A5FA', '#2563EB', '#0F172A', '#10B981', '#8B5CF6'];
@@ -249,7 +333,7 @@ export class AdminDashboardService {
         ? `${Math.round(totalRevenue / 1_000_000)}M`
         : `${totalRevenue.toLocaleString('en-US')}`;
 
-    const monthYearLabel = new Date().toLocaleDateString('en-US', {
+    const monthYearLabel = now.toLocaleDateString('en-US', {
       month: 'long',
       year: 'numeric',
     });
@@ -258,8 +342,8 @@ export class AdminDashboardService {
       totalRevenue,
       formattedTotalRevenue: `${totalRevenue.toLocaleString('en-US')} VNĐ`,
       shortTotalRevenue,
-      growthPercent: 24,
-      periodLabel: `${monthYearLabel} · Revenue contribution`,
+      growthPercent: calcDashboardGrowth(thisMonthRevenue, lastMonthRevenue),
+      periodLabel: `${monthYearLabel} · Doanh thu thực nhận`,
       packages,
     };
   }

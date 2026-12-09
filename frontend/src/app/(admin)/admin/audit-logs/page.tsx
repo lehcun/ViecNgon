@@ -5,15 +5,18 @@ import type {
   AdminAuditLogItem,
   AuditLogExportFormat,
 } from "@viecngon/types";
-import { ScrollText } from "lucide-react";
+import { AlertTriangle, ScrollText, Trash2 } from "lucide-react";
 import AdminAuditLogsKpiBar from "@/components/admin/audit-logs/AdminAuditLogsKpiBar";
 import AdminAuditLogsFilterBar, {
   type AuditLogFiltersState,
 } from "@/components/admin/audit-logs/AdminAuditLogsFilterBar";
 import AdminAuditLogsTable from "@/components/admin/audit-logs/AdminAuditLogsTable";
 import AdminAuditLogDetailDrawer from "@/components/admin/audit-logs/AdminAuditLogDetailDrawer";
+import AdminAuditCleanupModal from "@/components/admin/audit-logs/AdminAuditCleanupModal";
 import {
+  type ExportAuditLogsResult,
   useAdminAuditLogs,
+  useCleanupAdminAuditLogs,
   useExportAdminAuditLogs,
 } from "@/hooks/admin/useAdminAuditLogs";
 
@@ -36,6 +39,9 @@ export default function AdminAuditLogsPage() {
   );
   const [exportingFormat, setExportingFormat] =
     useState<AuditLogExportFormat | null>(null);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [truncationNotice, setTruncationNotice] =
+    useState<ExportAuditLogsResult | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -59,6 +65,7 @@ export default function AdminAuditLogsPage() {
   const { data, isLoading, isError, error, refetch } =
     useAdminAuditLogs(queryParams);
   const exportMutation = useExportAdminAuditLogs();
+  const cleanupMutation = useCleanupAdminAuditLogs();
 
   const handleChangeFilter = <K extends keyof AuditLogFiltersState>(
     key: K,
@@ -76,9 +83,17 @@ export default function AdminAuditLogsPage() {
 
   const handleExport = (format: AuditLogExportFormat) => {
     setExportingFormat(format);
+    setTruncationNotice(null);
     exportMutation.mutate(
       { params: queryParams, format },
-      { onSettled: () => setExportingFormat(null) },
+      {
+        onSuccess: (res) => {
+          if (res.truncated) {
+            setTruncationNotice(res);
+          }
+        },
+        onSettled: () => setExportingFormat(null),
+      },
     );
   };
 
@@ -94,12 +109,46 @@ export default function AdminAuditLogsPage() {
               Nhật ký hoạt động hệ thống
             </h1>
             <p className="text-xs sm:text-sm text-text-muted mt-0.5">
-              Theo dõi toàn bộ thao tác nghiệp vụ & bảo mật (append-only), hỗ trợ
-              lọc đa chiều và xuất báo cáo Excel/CSV.
+              Theo dõi toàn bộ thao tác nghiệp vụ &amp; bảo mật (append-only),
+              hỗ trợ lọc đa chiều và xuất báo cáo Excel/CSV.
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setCleanupOpen(true)}
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-border-default bg-surface-card hover:bg-surface-muted text-xs font-semibold text-text-primary shrink-0"
+        >
+          <Trash2 size={14} className="text-warning" />
+          Dọn nhật ký cũ
+        </button>
       </div>
+
+      {truncationNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs text-warning-text flex items-start gap-2.5"
+        >
+          <AlertTriangle size={16} className="shrink-0 mt-0.5 text-warning" />
+          <span>
+            Kết quả lọc hiện có{" "}
+            <strong>
+              {truncationNotice.totalMatching.toLocaleString("vi-VN")}
+            </strong>{" "}
+            bản ghi, vượt giới hạn xuất{" "}
+            <strong>
+              {truncationNotice.maxRows.toLocaleString("vi-VN")}
+            </strong>{" "}
+            dòng/file. File{" "}
+            <span className="font-mono font-semibold">
+              {truncationNotice.filename}
+            </span>{" "}
+            chỉ chứa {truncationNotice.maxRows.toLocaleString("vi-VN")} dòng mới
+            nhất — vui lòng thu hẹp bộ lọc ngày nếu cần xuất toàn bộ.
+          </span>
+        </div>
+      )}
 
       <AdminAuditLogsKpiBar summary={data?.summary} isLoading={isLoading} />
 
@@ -127,6 +176,18 @@ export default function AdminAuditLogsPage() {
       <AdminAuditLogDetailDrawer
         item={selectedLog}
         onClose={() => setSelectedLog(null)}
+      />
+
+      <AdminAuditCleanupModal
+        isOpen={cleanupOpen}
+        isSubmitting={cleanupMutation.isPending}
+        onClose={() => setCleanupOpen(false)}
+        onConfirm={(retentionDays) =>
+          cleanupMutation.mutate(
+            { retentionDays },
+            { onSuccess: () => setCleanupOpen(false) },
+          )
+        }
       />
     </div>
   );

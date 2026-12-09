@@ -4,13 +4,17 @@ import React, { useEffect, useState } from "react";
 import type {
   AdminSkillItem,
   AdminSkillSortBy,
+  AdminSkillStatusFilter,
   AdminSkillUsageFilter,
 } from "@viecngon/types";
 import {
+  useAddAdminSkillAlias,
   useAdminSkills,
+  useApproveAdminSkill,
   useCreateAdminSkill,
   useDeleteAdminSkill,
   useMergeAdminSkill,
+  useRemoveAdminSkillAlias,
   useUpdateAdminSkill,
 } from "@/hooks/admin/useAdminSkills";
 import AdminSkillsTable from "@/components/admin/skills/AdminSkillsTable";
@@ -22,6 +26,8 @@ export default function AdminSkillsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [usageFilter, setUsageFilter] = useState<AdminSkillUsageFilter>("ALL");
+  const [statusFilter, setStatusFilter] =
+    useState<AdminSkillStatusFilter>("ALL");
   const [sortBy, setSortBy] = useState<AdminSkillSortBy>("tenKyNang");
   const [page, setPage] = useState(1);
 
@@ -44,6 +50,7 @@ export default function AdminSkillsPage() {
     useAdminSkills({
       q: debouncedSearch || undefined,
       usage: usageFilter,
+      status: statusFilter,
       page,
       limit: 15,
       sortBy,
@@ -61,11 +68,15 @@ export default function AdminSkillsPage() {
   const updateMutation = useUpdateAdminSkill();
   const mergeMutation = useMergeAdminSkill();
   const deleteMutation = useDeleteAdminSkill();
+  const approveMutation = useApproveAdminSkill();
+  const addAliasMutation = useAddAdminSkillAlias();
+  const removeAliasMutation = useRemoveAdminSkillAlias();
 
   const handleResetFilters = () => {
     setSearchInput("");
     setDebouncedSearch("");
     setUsageFilter("ALL");
+    setStatusFilter("ALL");
     setSortBy("tenKyNang");
     setPage(1);
   };
@@ -78,9 +89,11 @@ export default function AdminSkillsPage() {
         summary={data?.summary}
         searchText={searchInput}
         usageFilter={usageFilter}
+        statusFilter={statusFilter}
         sortBy={sortBy}
         isLoading={isLoading}
         isFetching={isFetching}
+        isApproving={approveMutation.isPending}
         isError={isError}
         errorMessage={error instanceof Error ? error.message : undefined}
         onSearchChange={(val) => {
@@ -91,6 +104,10 @@ export default function AdminSkillsPage() {
           setUsageFilter(val);
           setPage(1);
         }}
+        onStatusFilterChange={(val) => {
+          setStatusFilter(val);
+          setPage(1);
+        }}
         onSortByChange={(val) => {
           setSortBy(val);
           setPage(1);
@@ -98,6 +115,7 @@ export default function AdminSkillsPage() {
         onResetFilters={handleResetFilters}
         onPageChange={setPage}
         onRetry={() => refetch()}
+        onApprove={(skill) => approveMutation.mutate(skill.maKyNang)}
         onRequestCreate={() => setModalState({ mode: "create", skill: null })}
         onRequestEdit={(skill) => setModalState({ mode: "edit", skill })}
         onRequestMerge={(skill) => setModalState({ mode: "merge", skill })}
@@ -108,15 +126,29 @@ export default function AdminSkillsPage() {
         <AdminSkillModal
           key={`${modalState.mode}-${modalState.skill?.maKyNang ?? "new"}`}
           mode={modalState.mode}
-          skill={modalState.skill}
+          skill={
+            modalState.skill
+              ? (data?.items.find(
+                  (i) => i.maKyNang === modalState.skill?.maKyNang,
+                ) ?? modalState.skill)
+              : null
+          }
           allSkills={allSkillsQuery.data?.items ?? data?.items ?? []}
           isSubmitting={
             createMutation.isPending ||
             updateMutation.isPending ||
             mergeMutation.isPending ||
-            deleteMutation.isPending
+            deleteMutation.isPending ||
+            addAliasMutation.isPending ||
+            removeAliasMutation.isPending
           }
           onClose={() => setModalState(null)}
+          onAddAlias={(skillId, tenAlias) =>
+            addAliasMutation.mutate({ skillId, payload: { tenAlias } })
+          }
+          onRemoveAlias={(skillId, aliasId) =>
+            removeAliasMutation.mutate({ skillId, aliasId })
+          }
           onConfirmCreate={(tenKyNang) =>
             createMutation.mutate(
               { tenKyNang },

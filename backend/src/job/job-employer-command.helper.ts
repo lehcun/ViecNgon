@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { JobDeleteCheckResponse } from '@viecngon/types';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
@@ -169,6 +173,16 @@ export async function repostEmployerJobRecord(
     jobId,
     'Bạn không có quyền đăng lại tin tuyển dụng này.',
   );
+
+  const company = await prisma.congTy.findUnique({
+    where: { maCongTy: nhaTuyenDung.maCongTy },
+    select: { trangThaiXacThuc: true, lyDoDinhChi: true },
+  });
+  if (company?.trangThaiXacThuc === 'BI_DINH_CHI') {
+    throw new ForbiddenException(
+      `Doanh nghiệp hiện đang bị tạm đình chỉ hoạt động (${company.lyDoDinhChi || 'vi phạm chính sách'}), không thể đăng lại tin tuyển dụng.`,
+    );
+  }
 
   if (job.anBoiAdmin) {
     throw new BadRequestException(
