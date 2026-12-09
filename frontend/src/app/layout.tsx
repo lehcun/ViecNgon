@@ -12,9 +12,24 @@ import { Be_Vietnam_Pro, Geist } from "next/font/google";
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "ViecNgon - Tìm kiếm việc làm IT ngon",
+  title: 'ViecNgon - Việc làm IT "Ngon"',
   description:
     "Hệ thống kết nối ứng viên và nhà tuyển dụng công nghệ hàng đầu.",
+  icons: {
+    icon: [
+      {
+        url: "/logo-viecngon-dark.png",
+        type: "image/png",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/logo-viecngon-white.png",
+        type: "image/png",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+    apple: "/logo-viecngon-dark.png",
+  },
 };
 
 const beVietnamPro = Be_Vietnam_Pro({
