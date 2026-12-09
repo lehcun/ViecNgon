@@ -1,8 +1,9 @@
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { fieldBadRequest } from '../common/exceptions/field-validation.exception';
+import { assertEmailDomainHasMx } from '../common/utils/email-canonical.util';
 
 export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
-export const LOGIN_LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+export const LOGIN_LOCKOUT_DURATION_MS = 3 * 60 * 1000;
 export const WARN_REMAINING_THRESHOLD = 2;
 
 export function assertAccountNotLocked(lockedUntil?: Date | null): void {
@@ -105,4 +106,18 @@ export function assertRegistrationNotSpam(params: {
         'Không hỗ trợ đăng ký bằng địa chỉ email tạm thời. Vui lòng sử dụng email cá nhân hoặc công ty hợp lệ.',
     });
   }
+}
+
+export async function assertRegistrationEmailAllowed(params: {
+  email: string;
+  websiteTrap?: string;
+  skipDnsCheck?: boolean;
+  logger?: { warn: (msg: string) => void };
+}): Promise<void> {
+  assertRegistrationNotSpam(params);
+  const normalized = normalizeRegistrationEmail(params.email);
+  await assertEmailDomainHasMx(normalized, {
+    skipDnsCheck: params.skipDnsCheck,
+    logger: params.logger,
+  });
 }

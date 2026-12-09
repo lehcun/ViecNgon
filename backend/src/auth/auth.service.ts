@@ -25,12 +25,21 @@ import {
 } from './auth-password.helper';
 import {
   assertAccountNotLocked,
+  assertRegistrationEmailAllowed,
   assertRegistrationNotSpam,
   LOGIN_LOCKOUT_DURATION_MS,
   MAX_FAILED_LOGIN_ATTEMPTS,
   normalizeRegistrationEmail,
   WARN_REMAINING_THRESHOLD,
 } from './auth-anti-spam.helper';
+import { toCanonicalEmail } from '../common/utils/email-canonical.util';
+import {
+  EMPLOYER_VERIFIED_TOKEN_TTL_SECONDS,
+  OTP_EXPIRES_IN_SECONDS,
+  type PendingRole,
+  upsertAndSendRegistrationOtp,
+  verifyPendingRegistrationOtp,
+} from './auth-pending-otp.helper';
 import {
   confirmCandidateEmailVerification,
   EMAIL_VERIFICATION_COOLDOWN_SECONDS,
@@ -55,6 +64,12 @@ import { GoogleAuthDto } from './dto/google-auth.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterCandidateDto } from './dto/register-candidate.dto';
 import { RegisterEmployerDto } from './dto/register-employer.dto';
+import type {
+  RequestEmployerOtpDto,
+  ResendRegistrationOtpDto,
+  VerifyCandidateOtpDto,
+  VerifyEmployerOtpDto,
+} from './dto/register-otp.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto';
 
@@ -68,16 +83,34 @@ export class AuthService {
     @Optional() private readonly auditLog?: AuditLogService,
   ) {}
 
+  private async findExistingAccountByEmailOrCanonical(
+    email: string,
+    canonicalEmail: string,
+  ) {
+    const orClauses: Array<{ email?: string; canonicalEmail?: string }> = [
+      { email },
+      { canonicalEmail },
+    ];
+    if (canonicalEmail !== email) {
+      orClauses.push({ email: canonicalEmail });
+    }
+    return this.prisma.taiKhoan.findFirst({
+      where: { OR: orClauses },
+    });
+  }
+
   async googleRegister(dto: GoogleAuthDto) {
     const googlePayload = await fetchGoogleUserInfo(dto.accessToken);
-    const email = googlePayload.email;
+    const email = normalizeRegistrationEmail(googlePayload.email);
+    const canonicalEmail = toCanonicalEmail(email);
     const name = googlePayload.name || 'Ứng viên Google';
     const picture = googlePayload.picture || null;
     const googleId = googlePayload.sub;
 
-    const existingUser = await this.prisma.taiKhoan.findUnique({
-      where: { email },
-    });
+    const existingUser = await this.findExistingAccountByEmailOrCanonical(
+      email,
+      canonicalEmail,
+    );
     if (existingUser) {
       throw new BadRequestException(
         'Email này đã được đăng ký trên hệ thống. Vui lòng bấm Đăng nhập!',
@@ -88,6 +121,7 @@ export class AuthService {
       const account = await tx.taiKhoan.create({
         data: {
           email,
+          canonicalEmail,
           tenNguoiDung: name,
           matKhau: '',
           googleId,
@@ -253,7 +287,7 @@ export class AuthService {
           actorRole: user.vaiTro,
           status: 'FAILED',
           severity: 'CRITICAL',
-          summary: `Khóa tạm thời 15 phút tài khoản ${user.email} do nhập sai mật khẩu ${nextAttempts} lần.`,
+          summary: `Khóa tạm thời 3 phút tài khoản ${user.email} do nhập sai mật khẩu ${nextAttempts} lần.`,
         });
         const retryAfterSeconds = Math.ceil(LOGIN_LOCKOUT_DURATION_MS / 1000);
         throw new HttpException(
@@ -262,7 +296,7 @@ export class AuthService {
             code: 'ACCOUNT_LOCKED',
             retryAfterSeconds,
             message:
-              'Bạn đã nhập sai mật khẩu quá 5 lần. Tài khoản tạm khóa đăng nhập trong 15 phút. Vui lòng thử lại sau hoặc dùng Quên mật khẩu.',
+              'Bạn đã nhập sai mật khẩu quá 5 lần. Tài khoản tạm khóa đăng nhập trong 3 phút. Vui lòng thử lại sau hoặc dùng Quên mật khẩu.',
           },
           HttpStatus.TOO_MANY_REQUESTS,
         );
@@ -288,7 +322,7 @@ export class AuthService {
       const remaining = MAX_FAILED_LOGIN_ATTEMPTS - nextAttempts;
       if (remaining <= WARN_REMAINING_THRESHOLD) {
         throw fieldUnauthorized({
-          password: `Mật khẩu không chính xác! Bạn còn ${remaining} lần thử trước khi tài khoản bị tạm khóa 15 phút.`,
+          password: `Mật khẩu không chính xác! Bạn còn ${remaining} lần thử trước khi tài khoản bị tạm khóa 3 phút.`,
         });
       }
       throw fieldUnauthorized({ password: 'Mật khẩu không chính xác!' });
@@ -368,17 +402,20 @@ export class AuthService {
   }
 
   async registerCandidate(signupDto: RegisterCandidateDto) {
-    assertRegistrationNotSpam({
+    await assertRegistrationEmailAllowed({
       email: signupDto.email,
       websiteTrap: signupDto.websiteTrap,
+      logger: this.logger,
     });
 
     const email = normalizeRegistrationEmail(signupDto.email);
+    const canonicalEmail = toCanonicalEmail(email);
     const name = (signupDto.name || signupDto.hoTen || '').trim().slice(0, 100);
 
-    const existingUser = await this.prisma.taiKhoan.findUnique({
-      where: { email },
-    });
+    const existingUser = await this.findExistingAccountByEmailOrCanonical(
+      email,
+      canonicalEmail,
+    );
     if (existingUser) {
       if (
         existingUser.vaiTro === 'UNGVIEN' &&
@@ -393,43 +430,134 @@ export class AuthService {
             'Email này đã được đăng ký nhưng chưa xác nhận. Vui lòng kiểm tra hộp thư hoặc bấm gửi lại email xác nhận bên dưới.',
         });
       }
-      throw fieldBadRequest({ email: 'Email này đã được sử dụng!' });
+      throw fieldBadRequest({
+        email: 'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng!',
+      });
     }
 
-    const hashedPassword = await bcrypt.hash(signupDto.password, 10);
+    const passwordHash = await bcrypt.hash(signupDto.password, 10);
+    const payloadJson = JSON.stringify({
+      name,
+      passwordHash,
+      acceptedPrivacyPolicy: signupDto.acceptedPrivacyPolicy !== false,
+    });
+
+    const { cooldownSeconds, expiresInSeconds, mailSent } =
+      await upsertAndSendRegistrationOtp({
+        prisma: this.prisma,
+        mailerService: this.mailerService,
+        logger: this.logger,
+        email,
+        canonicalEmail,
+        role: 'UNGVIEN',
+        displayName: name || email,
+        payloadJson,
+        enforceCooldown: false,
+      });
+
+    return {
+      requiresEmailVerification: true,
+      otpMode: true,
+      email,
+      cooldownSeconds,
+      expiresInSeconds,
+      message: mailSent
+        ? 'Mã xác thực OTP 6 chữ số đã được gửi tới email của bạn. Vui lòng nhập mã để hoàn tất đăng ký.'
+        : 'Hệ thống tạm thời chưa gửi được email OTP, vui lòng bấm "Gửi lại mã" sau ít giây.',
+    };
+  }
+
+  async verifyCandidateOtp(dto: VerifyCandidateOtpDto) {
+    const email = normalizeRegistrationEmail(dto.email);
+    const canonicalEmail = toCanonicalEmail(email);
+    const pending = await verifyPendingRegistrationOtp({
+      prisma: this.prisma,
+      canonicalEmail,
+      role: 'UNGVIEN',
+      otp: dto.otp,
+    });
+
+    let parsedPayload: {
+      name?: string;
+      passwordHash?: string;
+      acceptedPrivacyPolicy?: boolean;
+    };
+    try {
+      parsedPayload = JSON.parse(pending.payloadJson) as {
+        name?: string;
+        passwordHash?: string;
+        acceptedPrivacyPolicy?: boolean;
+      };
+    } catch {
+      throw new BadRequestException(
+        'Dữ liệu đăng ký tạm không hợp lệ. Vui lòng đăng ký lại.',
+      );
+    }
+
+    if (!parsedPayload.passwordHash) {
+      throw new BadRequestException(
+        'Dữ liệu đăng ký tạm không hợp lệ. Vui lòng đăng ký lại.',
+      );
+    }
+
+    const now = new Date();
+    const displayName = (parsedPayload.name || pending.email)
+      .trim()
+      .slice(0, 100);
+
     const newUser = await this.prisma.$transaction(async (tx) => {
+      const duplicate = await tx.taiKhoan.findFirst({
+        where: {
+          OR: [
+            { email: pending.email },
+            { canonicalEmail },
+            ...(canonicalEmail !== pending.email
+              ? [{ email: canonicalEmail }]
+              : []),
+          ],
+        },
+        select: { maTaiKhoan: true },
+      });
+      if (duplicate) {
+        throw fieldBadRequest({
+          email: 'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng!',
+        });
+      }
+
       const account = await tx.taiKhoan.create({
         data: {
-          email,
-          matKhau: hashedPassword,
-          tenNguoiDung: name,
+          email: pending.email,
+          canonicalEmail,
+          matKhau: parsedPayload.passwordHash,
+          tenNguoiDung: displayName,
           vaiTro: 'UNGVIEN',
-          trangThai: 'CHUAKICHHOAT',
-          emailVerifiedAt: null,
+          trangThai: 'HOATDONG',
+          emailVerifiedAt: now,
           privacyConsentAt:
-            signupDto.acceptedPrivacyPolicy === false ? null : new Date(),
+            parsedPayload.acceptedPrivacyPolicy === false ? null : now,
         },
       });
       await tx.ungVien.create({
         data: {
           maTaiKhoan: account.maTaiKhoan,
-          tenUngVien: name,
+          tenUngVien: displayName,
           chuyenMon: 'Chưa cập nhật',
           cvUrl: '',
         },
       });
+      await tx.pendingRegistration.deleteMany({
+        where: { maPending: pending.maPending },
+      });
       return account;
     });
 
-    const { cooldownSeconds, mailSent } = await issueAndSendVerificationEmail({
-      prisma: this.prisma,
-      mailerService: this.mailerService,
-      logger: this.logger,
-      maTaiKhoan: newUser.maTaiKhoan,
+    const payload = {
+      sub: newUser.maTaiKhoan,
+      role: newUser.vaiTro,
+      status: normalizeAccountStatus(newUser.trangThai),
+      name: newUser.tenNguoiDung,
       email: newUser.email,
-      displayName: newUser.tenNguoiDung,
-      enforceCooldown: false,
-    });
+    };
 
     void this.auditLog?.record({
       action: 'REGISTER_CANDIDATE',
@@ -439,17 +567,199 @@ export class AuthService {
       actorId: newUser.maTaiKhoan,
       actorEmail: newUser.email,
       actorRole: 'UNGVIEN',
-      summary: `Ứng viên mới đăng ký tài khoản: ${newUser.email}.`,
+      summary: `Ứng viên mới đăng ký & xác thực OTP thành công: ${newUser.email}.`,
     });
 
     return {
-      requiresEmailVerification: true,
-      email: newUser.email,
-      cooldownSeconds,
-      message: mailSent
-        ? 'Đăng ký thành công! Vui lòng kiểm tra hộp thư và bấm liên kết xác nhận email để kích hoạt tài khoản.'
-        : 'Đăng ký thành công! Hệ thống tạm thời chưa gửi được email, vui lòng bấm "Gửi lại email xác nhận".',
+      access_token: await this.jwtService.signAsync(payload),
+      user: {
+        id: newUser.maTaiKhoan,
+        sub: newUser.maTaiKhoan,
+        email: newUser.email,
+        name: newUser.tenNguoiDung,
+        role: newUser.vaiTro,
+        status: normalizeAccountStatus(newUser.trangThai),
+      },
     };
+  }
+
+  async resendRegistrationOtp(dto: ResendRegistrationOtpDto) {
+    const email = normalizeRegistrationEmail(dto.email);
+    const canonicalEmail = toCanonicalEmail(email);
+    const role = dto.role as PendingRole;
+
+    const pending = await this.prisma.pendingRegistration.findUnique({
+      where: { canonicalEmail_vaiTro: { canonicalEmail, vaiTro: role } },
+    });
+
+    if (!pending) {
+      throw new BadRequestException(
+        'Phiên xác thực đã hết hạn hoặc không tồn tại. Vui lòng điền lại thông tin đăng ký.',
+      );
+    }
+
+    let displayName = pending.email;
+    try {
+      const parsed = JSON.parse(pending.payloadJson) as {
+        name?: string;
+        employerName?: string;
+      };
+      displayName =
+        parsed.name?.trim() || parsed.employerName?.trim() || pending.email;
+    } catch {
+      displayName = pending.email;
+    }
+
+    const { cooldownSeconds, expiresInSeconds, mailSent } =
+      await upsertAndSendRegistrationOtp({
+        prisma: this.prisma,
+        mailerService: this.mailerService,
+        logger: this.logger,
+        email: pending.email,
+        canonicalEmail,
+        role,
+        displayName,
+        payloadJson: pending.payloadJson,
+        enforceCooldown: true,
+      });
+
+    return {
+      message: mailSent
+        ? 'Đã gửi lại mã OTP mới! Vui lòng kiểm tra hộp thư đến (hoặc mục Spam).'
+        : 'Hệ thống tạm thời chưa gửi được email OTP, vui lòng thử lại.',
+      cooldownSeconds,
+      expiresInSeconds: expiresInSeconds ?? OTP_EXPIRES_IN_SECONDS,
+    };
+  }
+
+  async requestEmployerOtp(dto: RequestEmployerOtpDto) {
+    await assertRegistrationEmailAllowed({
+      email: dto.email,
+      websiteTrap: dto.websiteTrap,
+      logger: this.logger,
+    });
+
+    const email = normalizeRegistrationEmail(dto.email);
+    const canonicalEmail = toCanonicalEmail(email);
+    const existingUser = await this.findExistingAccountByEmailOrCanonical(
+      email,
+      canonicalEmail,
+    );
+    if (existingUser) {
+      throw fieldBadRequest({
+        email:
+          'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng trên hệ thống!',
+      });
+    }
+
+    const employerName = dto.employerName.trim().slice(0, 100);
+    const { cooldownSeconds, expiresInSeconds, mailSent } =
+      await upsertAndSendRegistrationOtp({
+        prisma: this.prisma,
+        mailerService: this.mailerService,
+        logger: this.logger,
+        email,
+        canonicalEmail,
+        role: 'NHATUYENDUNG',
+        displayName: employerName || email,
+        payloadJson: JSON.stringify({ employerName }),
+        enforceCooldown: false,
+      });
+
+    return {
+      message: mailSent
+        ? 'Mã xác thực OTP 6 chữ số đã được gửi tới email của bạn.'
+        : 'Hệ thống tạm thời chưa gửi được email OTP, vui lòng bấm "Gửi lại mã".',
+      email,
+      cooldownSeconds,
+      expiresInSeconds,
+    };
+  }
+
+  async verifyEmployerOtp(dto: VerifyEmployerOtpDto) {
+    const email = normalizeRegistrationEmail(dto.email);
+    const canonicalEmail = toCanonicalEmail(email);
+    const pending = await verifyPendingRegistrationOtp({
+      prisma: this.prisma,
+      canonicalEmail,
+      role: 'NHATUYENDUNG',
+      otp: dto.otp,
+    });
+
+    await this.prisma.pendingRegistration.update({
+      where: { maPending: pending.maPending },
+      data: { verifiedAt: new Date() },
+    });
+
+    const verifiedEmailToken = await this.jwtService.signAsync(
+      {
+        purpose: 'EMPLOYER_REGISTER',
+        email: pending.email,
+        canonicalEmail,
+      },
+      { expiresIn: EMPLOYER_VERIFIED_TOKEN_TTL_SECONDS },
+    );
+
+    return {
+      message:
+        'Xác thực email thành công! Vui lòng tiếp tục hoàn tất hồ sơ doanh nghiệp.',
+      email: pending.email,
+      verifiedEmailToken,
+      expiresInSeconds: EMPLOYER_VERIFIED_TOKEN_TTL_SECONDS,
+    };
+  }
+
+  async assertVerifiedEmployerEmailToken(
+    token?: string,
+    expectedEmail?: string,
+  ): Promise<{ email: string; canonicalEmail: string }> {
+    const trimmed = token?.trim();
+    if (!trimmed) {
+      throw new BadRequestException(
+        'Vui lòng xác thực email bằng mã OTP trước khi tiếp tục.',
+      );
+    }
+
+    let payload: {
+      purpose?: string;
+      email?: string;
+      canonicalEmail?: string;
+    };
+    try {
+      payload = await this.jwtService.verifyAsync<{
+        purpose?: string;
+        email?: string;
+        canonicalEmail?: string;
+      }>(trimmed);
+    } catch {
+      throw new BadRequestException(
+        'Phiên xác thực email đã hết hạn hoặc không hợp lệ. Vui lòng xác thực lại mã OTP.',
+      );
+    }
+
+    if (
+      payload?.purpose !== 'EMPLOYER_REGISTER' ||
+      !payload.email ||
+      !payload.canonicalEmail
+    ) {
+      throw new BadRequestException(
+        'Mã xác thực email không hợp lệ. Vui lòng xác thực lại mã OTP.',
+      );
+    }
+
+    if (expectedEmail) {
+      const expectedCanonical = toCanonicalEmail(
+        normalizeRegistrationEmail(expectedEmail),
+      );
+      if (expectedCanonical !== payload.canonicalEmail) {
+        throw fieldBadRequest({
+          email:
+            'Email đăng ký không khớp với email đã xác thực OTP. Vui lòng xác thực lại.',
+        });
+      }
+    }
+
+    return { email: payload.email, canonicalEmail: payload.canonicalEmail };
   }
 
   async verifyEmail(dto: VerifyEmailDto) {
@@ -511,6 +821,12 @@ export class AuthService {
       websiteTrap: signupDto.websiteTrap,
     });
     const email = normalizeRegistrationEmail(signupDto.email);
+    const canonicalEmail = toCanonicalEmail(email);
+    await this.assertVerifiedEmployerEmailToken(
+      signupDto.verifiedEmailToken,
+      email,
+    );
+
     const name = signupDto.employerName.trim().slice(0, 100);
     const phone = signupDto.phone?.trim().slice(0, 20) || null;
     const title = signupDto.title?.trim().slice(0, 100) || null;
@@ -526,12 +842,14 @@ export class AuthService {
     const taxCode = signupDto.taxCode.trim().slice(0, 20);
     const businessLicenseUrl = signupDto.businessLicenseUrl.trim().slice(0, 255);
 
-    const existingUser = await this.prisma.taiKhoan.findUnique({
-      where: { email },
-    });
+    const existingUser = await this.findExistingAccountByEmailOrCanonical(
+      email,
+      canonicalEmail,
+    );
     if (existingUser) {
       throw fieldBadRequest({
-        email: 'Email này đã được sử dụng trên hệ thống!',
+        email:
+          'Email này (hoặc bí danh Gmail tương ứng) đã được sử dụng trên hệ thống!',
       });
     }
 
@@ -562,17 +880,20 @@ export class AuthService {
     }
 
     const hashedPassword = await bcrypt.hash(signupDto.password, 10);
+    const now = new Date();
     const created = await this.prisma.$transaction(async (tx) => {
       const account = await tx.taiKhoan.create({
         data: {
           email,
+          canonicalEmail,
           matKhau: hashedPassword,
           tenNguoiDung: name,
           sdt: phone,
           vaiTro: 'NHATUYENDUNG',
           trangThai: 'CHUAKICHHOAT',
+          emailVerifiedAt: now,
           privacyConsentAt:
-            signupDto.acceptedPrivacyPolicy === false ? null : new Date(),
+            signupDto.acceptedPrivacyPolicy === false ? null : now,
         },
       });
 
@@ -653,6 +974,10 @@ export class AuthService {
         });
       }
 
+      await tx.pendingRegistration.deleteMany({
+        where: { canonicalEmail, vaiTro: 'NHATUYENDUNG' },
+      });
+
       return {
         account,
         companyName: resolvedCompanyName,
@@ -660,25 +985,13 @@ export class AuthService {
       };
     });
 
-    await Promise.all([
-      sendEmployerPendingEmailHelper(
-        this.mailerService,
-        this.logger,
-        created.account.email,
-        created.account.tenNguoiDung,
-        created.companyName,
-      ),
-      issueAndSendVerificationEmail({
-        prisma: this.prisma,
-        mailerService: this.mailerService,
-        logger: this.logger,
-        maTaiKhoan: created.account.maTaiKhoan,
-        email: created.account.email,
-        displayName: created.account.tenNguoiDung || created.account.email,
-        enforceCooldown: false,
-        isEmployer: true,
-      }),
-    ]);
+    await sendEmployerPendingEmailHelper(
+      this.mailerService,
+      this.logger,
+      created.account.email,
+      created.account.tenNguoiDung,
+      created.companyName,
+    );
 
     const normalizedStatus = normalizeAccountStatus(created.account.trangThai);
     const payload = {

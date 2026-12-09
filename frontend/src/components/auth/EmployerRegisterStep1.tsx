@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
   FieldError,
@@ -25,6 +25,7 @@ interface EmployerRegisterStep1Props {
   values: EmployerStep1Values;
   errors: Partial<Record<keyof EmployerStep1Values, string>>;
   formError: string;
+  isSubmitting?: boolean;
   onChange: (field: keyof EmployerStep1Values, value: string) => void;
   onBlur: (field: keyof EmployerStep1Values) => void;
   onNext: (e: React.FormEvent) => void;
@@ -34,6 +35,7 @@ export default function EmployerRegisterStep1({
   values,
   errors,
   formError,
+  isSubmitting = false,
   onChange,
   onBlur,
   onNext,
@@ -193,9 +195,23 @@ export default function EmployerRegisterStep1({
         </div>
       </div>
 
-      <Button type="submit" size="lg" className="w-full mt-2">
-        <span>Tiếp tục — Thông tin doanh nghiệp</span>
-        <ArrowRight size={16} />
+      <Button
+        type="submit"
+        size="lg"
+        disabled={isSubmitting}
+        className="w-full mt-2"
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 size={16} className="animate-spin mr-2" />
+            <span>Đang gửi mã xác thực OTP...</span>
+          </>
+        ) : (
+          <>
+            <span>Tiếp tục — Xác thực email</span>
+            <ArrowRight size={16} />
+          </>
+        )}
       </Button>
 
       <p className="text-center text-xs text-text-secondary pt-1">

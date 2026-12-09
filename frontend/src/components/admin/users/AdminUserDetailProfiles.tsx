@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -181,9 +182,14 @@ export default function AdminUserDetailProfiles({
                   Xác thực doanh nghiệp (KYB)
                 </span>
                 <div className="flex items-center gap-1.5">
-                  {recruiterProfile.isCorporateEmail && (
+                  {recruiterProfile.isCorporateEmail ? (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-info-light text-info-text border border-info-border">
                       Email doanh nghiệp
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-light text-warning-text border border-warning-border">
+                      <AlertTriangle size={12} />
+                      Email cá nhân
                     </span>
                   )}
                   {recruiterProfile.trangThaiXacThuc === "DA_XAC_THUC" ? (

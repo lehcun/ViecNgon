@@ -24,6 +24,9 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
       thongBao: {
         createMany: jest.fn(),
       },
+      pendingRegistration: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       emailVerificationToken: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         create: jest.fn().mockResolvedValue({ maToken: 'evt-1' }),
@@ -33,9 +36,13 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
     const prisma = {
       taiKhoan: {
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
       },
       congTy: {
         findFirst: jest.fn(),
+      },
+      pendingRegistration: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       emailVerificationToken: {
         findFirst: jest.fn(),
@@ -48,6 +55,11 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
 
     const jwtService = {
       signAsync: jest.fn().mockResolvedValue('signed-jwt-token'),
+      verifyAsync: jest.fn().mockResolvedValue({
+        purpose: 'EMPLOYER_REGISTER',
+        email: 'hr@acme-tech.vn',
+        canonicalEmail: 'hr@acme-tech.vn',
+      }),
     } as unknown as JwtService;
 
     const sendMailMock = jest.fn().mockResolvedValue(undefined);
@@ -78,12 +90,13 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
     companySize: '51-150 nhân viên',
     taxCode: '0123456789',
     businessLicenseUrl: 'https://res.cloudinary.com/demo/image/upload/gpkd.pdf',
+    verifiedEmailToken: 'verified-email-jwt',
   };
 
-  it('tạo đầy đủ TaiKhoan (CHUAKICHHOAT), CongTy, ChiNhanh, NhaTuyenDung (OWNER), ThongBao Admin và gửi email xác nhận', async () => {
+  it('tạo đầy đủ TaiKhoan (CHUAKICHHOAT + emailVerifiedAt), CongTy, ChiNhanh, NhaTuyenDung (OWNER), ThongBao Admin', async () => {
     const { service, prisma, tx, sendMailMock } = createMocks();
 
-    prisma.taiKhoan.findUnique.mockResolvedValue(null);
+    prisma.taiKhoan.findFirst.mockResolvedValue(null);
     prisma.congTy.findFirst.mockResolvedValue(null);
     tx.taiKhoan.create.mockResolvedValue({
       maTaiKhoan: 'acc-1',
@@ -158,7 +171,7 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
 
   it('từ chối với fieldErrors.email nếu email đã tồn tại', async () => {
     const { service, prisma } = createMocks();
-    prisma.taiKhoan.findUnique.mockResolvedValue({ maTaiKhoan: 'existing-1' });
+    prisma.taiKhoan.findFirst.mockResolvedValue({ maTaiKhoan: 'existing-1' });
 
     await expect(service.registerEmployer(validDto)).rejects.toThrow(
       BadRequestException,
@@ -167,7 +180,7 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
 
   it('chặn đăng ký trùng tên doanh nghiệp (mô hình ITviec / Admin-Managed)', async () => {
     const { service, prisma } = createMocks();
-    prisma.taiKhoan.findUnique.mockResolvedValue(null);
+    prisma.taiKhoan.findFirst.mockResolvedValue(null);
     prisma.congTy.findFirst.mockResolvedValue({ maCongTy: 'existing-ct' });
 
     try {
@@ -186,7 +199,7 @@ describe('AuthService.registerEmployer (Admin-Managed 2-step onboarding)', () =>
 
   it('vẫn hoàn tất đăng ký dù gửi email SMTP thất bại', async () => {
     const { service, prisma, tx, sendMailMock } = createMocks();
-    prisma.taiKhoan.findUnique.mockResolvedValue(null);
+    prisma.taiKhoan.findFirst.mockResolvedValue(null);
     prisma.congTy.findFirst.mockResolvedValue(null);
     tx.taiKhoan.create.mockResolvedValue({
       maTaiKhoan: 'acc-2',

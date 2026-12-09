@@ -35,7 +35,7 @@ export function useLoginLockout() {
       (err.code === "ACCOUNT_LOCKED" || err.statusCode === 429)
     ) {
       const secs =
-        err.retryAfterSeconds || (err.code === "ACCOUNT_LOCKED" ? 900 : 60);
+        err.retryAfterSeconds || (err.code === "ACCOUNT_LOCKED" ? 180 : 60);
       setLockoutSeconds(secs);
       setLockoutMessage(
         err.message ||

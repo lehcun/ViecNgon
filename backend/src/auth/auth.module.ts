@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy';
 import { getJwtSecret } from './jwt-secret.util';
 import { CloudinaryModule } from '../cloudinary/cloudinary.module';
+import { PendingRegistrationCleanupService } from './pending-registration-cleanup.service';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { CloudinaryModule } from '../cloudinary/cloudinary.module';
       }),
     }),
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, PendingRegistrationCleanupService],
   controllers: [AuthController],
 })
 export class AuthModule {}

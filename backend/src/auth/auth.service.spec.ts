@@ -234,19 +234,13 @@ describe('AuthService', () => {
     expect(prisma.taiKhoan.create).not.toHaveBeenCalled();
   });
 
-  it('registerCandidate tạo tài khoản CHUAKICHHOAT và gửi link xác nhận email', async () => {
-    prisma.taiKhoan.findUnique.mockResolvedValue(null);
-    prisma.taiKhoan.create.mockResolvedValue({
-      maTaiKhoan: 'tk-new',
+  it('registerCandidate lưu phiên tạm PENDING_REGISTRATION và gửi mã OTP 6 chữ số', async () => {
+    prisma.taiKhoan.findFirst.mockResolvedValue(null);
+    prisma.pendingRegistration.findUnique.mockResolvedValue(null);
+    prisma.pendingRegistration.upsert.mockResolvedValue({
+      maPending: 'pend-1',
       email: 'candidate@gmail.com',
-      tenNguoiDung: 'Nguyễn Văn A',
-      vaiTro: 'UNGVIEN',
-      trangThai: 'CHUAKICHHOAT',
-    });
-    prisma.ungVien.create.mockResolvedValue({ maUngVien: 'uv-new' });
-    prisma.emailVerificationToken.updateMany.mockResolvedValue({ count: 0 });
-    prisma.emailVerificationToken.create.mockResolvedValue({
-      maToken: 'vt-1',
+      canonicalEmail: 'candidate@gmail.com',
     });
 
     const res = await service.registerCandidate({
@@ -256,17 +250,17 @@ describe('AuthService', () => {
     });
 
     expect(res.requiresEmailVerification).toBe(true);
+    expect(res.otpMode).toBe(true);
     expect(res.email).toBe('candidate@gmail.com');
     expect(res.cooldownSeconds).toBe(60);
-    expect(prisma.emailVerificationToken.create).toHaveBeenCalledTimes(1);
+    expect(prisma.taiKhoan.create).not.toHaveBeenCalled();
+    expect(prisma.pendingRegistration.upsert).toHaveBeenCalledTimes(1);
     expect(mailerService.sendMail).toHaveBeenCalledTimes(1);
-    expect(mailerService.sendMail.mock.calls[0][0].html).toContain(
-      '/verify-email?token=',
-    );
+    expect(mailerService.sendMail.mock.calls[0][0].html).toContain('Mã xác thực đăng ký tài khoản');
   });
 
-  it('registerCandidate trả code EMAIL_NOT_VERIFIED nếu email đã đăng ký nhưng chưa xác nhận', async () => {
-    prisma.taiKhoan.findUnique.mockResolvedValue({
+  it('registerCandidate trả code EMAIL_NOT_VERIFIED nếu email đã đăng ký (legacy CHUAKICHHOAT)', async () => {
+    prisma.taiKhoan.findFirst.mockResolvedValue({
       maTaiKhoan: 'tk-unverified',
       email: 'unverified@gmail.com',
       vaiTro: 'UNGVIEN',
@@ -391,7 +385,7 @@ describe('AuthService', () => {
     );
   });
 
-  it('login khóa tạm 15 phút ở lần sai thứ 5 và chặn ngay khi đang bị khóa', async () => {
+  it('login khóa tạm 3 phút ở lần sai thứ 5 và chặn ngay khi đang bị khóa', async () => {
     const hashed = await bcrypt.hash('CorrectPass123!', 10);
     prisma.taiKhoan.findUnique.mockResolvedValue({
       maTaiKhoan: 'tk-1',
@@ -421,7 +415,7 @@ describe('AuthService', () => {
       };
       expect((err as HttpException).getStatus()).toBe(429);
       expect(res.code).toBe('ACCOUNT_LOCKED');
-      expect(res.retryAfterSeconds).toBe(900);
+      expect(res.retryAfterSeconds).toBe(180);
     }
 
     // Khi đã có lockedUntil > now -> chặn ngay lập tức (không update DB lần nữa)

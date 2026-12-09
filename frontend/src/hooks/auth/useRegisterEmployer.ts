@@ -5,16 +5,35 @@ import type {
 } from "@viecngon/types";
 import { throwApiFormError } from "@/lib/validation";
 
+export type UploadBusinessLicenseInput =
+  | File
+  | {
+      file: File;
+      verifiedEmailToken?: string;
+    };
+
 export function useUploadBusinessLicense() {
   return useMutation({
-    mutationFn: async (file: File): Promise<{ url: string }> => {
+    mutationFn: async (
+      input: UploadBusinessLicenseInput,
+    ): Promise<{ url: string }> => {
+      const file = input instanceof File ? input : input.file;
+      const verifiedEmailToken =
+        input instanceof File ? undefined : input.verifiedEmailToken;
+
       const formData = new FormData();
       formData.append("file", file);
+
+      const headers: Record<string, string> = {};
+      if (verifiedEmailToken) {
+        headers["x-verified-email-token"] = verifiedEmailToken;
+      }
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/auth/register/employer/upload-license`,
         {
           method: "POST",
+          headers,
           body: formData,
           credentials: "include",
         },

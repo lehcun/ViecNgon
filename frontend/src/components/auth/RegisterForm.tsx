@@ -1,13 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { useSignup } from "@/hooks/auth/useSignUp";
+import {
+  useResendRegistrationOtp,
+  useVerifyCandidateOtp,
+} from "@/hooks/auth/useRegistrationOtp";
 import GoogleButton from "./GoogleButton";
 import EmailVerificationNotice from "./EmailVerificationNotice";
+import OtpVerificationPanel from "./OtpVerificationPanel";
 import { Button } from "@/components/ui/Button";
 import {
   FieldError,
@@ -35,13 +41,17 @@ interface RegisterValues {
 export default function RegisterForm() {
   const router = useRouter();
   const signupMutation = useSignup();
+  const verifyOtpMutation = useVerifyCandidateOtp();
+  const resendOtpMutation = useResendRegistrationOtp();
 
   const [showPassword, setShowPassword] = useState(false);
   const [websiteTrap, setWebsiteTrap] = useState("");
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(
     null,
   );
+  const [pendingOtpMode, setPendingOtpMode] = useState(false);
   const [pendingCooldown, setPendingCooldown] = useState(60);
+  const [pendingExpiresMinutes, setPendingExpiresMinutes] = useState(15);
   const [unverifiedDuplicateEmail, setUnverifiedDuplicateEmail] = useState<
     string | null
   >(null);
@@ -125,10 +135,16 @@ export default function RegisterForm() {
         onSuccess: (res) => {
           if (res?.requiresEmailVerification) {
             setPendingVerifyEmail(res.email || values.email.trim());
+            setPendingOtpMode(Boolean(res.otpMode));
             setPendingCooldown(res.cooldownSeconds || 60);
+            setPendingExpiresMinutes(
+              res.expiresInSeconds
+                ? Math.max(1, Math.round(res.expiresInSeconds / 60))
+                : 15,
+            );
             toast.success(
               res.message ||
-                "Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản.",
+                "Mã xác thực OTP đã được gửi tới email của bạn.",
             );
             return;
           }
@@ -153,6 +169,43 @@ export default function RegisterForm() {
     );
   };
 
+  if (pendingVerifyEmail && pendingOtpMode) {
+    return (
+      <OtpVerificationPanel
+        key={pendingVerifyEmail}
+        email={pendingVerifyEmail}
+        initialCooldown={pendingCooldown}
+        expiresMinutes={pendingExpiresMinutes}
+        isVerifying={verifyOtpMutation.isPending}
+        isResending={resendOtpMutation.isPending}
+        onVerify={async (otp) => {
+          const res = await verifyOtpMutation.mutateAsync({
+            email: pendingVerifyEmail,
+            otp,
+          });
+          const displayName = res?.user?.name || values.name.trim();
+          toast.success(`Đăng ký thành công! Chào mừng ${displayName}`);
+          router.push("/dashboard");
+        }}
+        onResend={async () => {
+          const res = await resendOtpMutation.mutateAsync({
+            email: pendingVerifyEmail,
+            role: "UNGVIEN",
+          });
+          return {
+            cooldownSeconds: res.cooldownSeconds,
+            message: res.message,
+          };
+        }}
+        onChangeEmail={() => {
+          setPendingVerifyEmail(null);
+          setPendingOtpMode(false);
+          setUnverifiedDuplicateEmail(null);
+        }}
+      />
+    );
+  }
+
   if (pendingVerifyEmail) {
     return (
       <EmailVerificationNotice
@@ -161,6 +214,7 @@ export default function RegisterForm() {
         initialCooldown={pendingCooldown}
         onChangeEmail={() => {
           setPendingVerifyEmail(null);
+          setPendingOtpMode(false);
           setUnverifiedDuplicateEmail(null);
         }}
       />
@@ -293,12 +347,16 @@ export default function RegisterForm() {
                 }`}
               >
                 <span
-                  className={`w-3 h-3 rounded-full border shrink-0 ${
+                  className={`w-4 h-4 rounded-full border shrink-0 inline-flex items-center justify-center transition-colors ${
                     item.ok
-                      ? "border-success bg-success"
+                      ? "border-success bg-success text-white"
                       : "border-border-default"
                   }`}
-                />
+                >
+                  {item.ok && (
+                    <Check size={10} strokeWidth={3} aria-hidden="true" />
+                  )}
+                </span>
                 <span>{item.label}</span>
               </li>
             ))}

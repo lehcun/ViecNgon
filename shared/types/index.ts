@@ -52,12 +52,63 @@ export interface LoginResponse {
   access_token: string;
 }
 
+export type PendingRegistrationRole = "UNGVIEN" | "NHATUYENDUNG";
+
 export interface RegisterCandidateResponse {
   message: string;
   requiresEmailVerification?: boolean;
+  otpMode?: boolean;
   email?: string;
   cooldownSeconds?: number;
+  expiresInSeconds?: number;
   user?: User;
+}
+
+export interface VerifyCandidateOtpPayload {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyCandidateOtpResponse {
+  message: string;
+  user: User;
+  access_token?: string;
+}
+
+export interface RequestEmployerOtpPayload {
+  email: string;
+  employerName: string;
+  websiteTrap?: string;
+}
+
+export interface RequestEmployerOtpResponse {
+  message: string;
+  email: string;
+  cooldownSeconds: number;
+  expiresInSeconds: number;
+}
+
+export interface VerifyEmployerOtpPayload {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyEmployerOtpResponse {
+  message: string;
+  email: string;
+  verifiedEmailToken: string;
+  expiresInSeconds: number;
+}
+
+export interface ResendRegistrationOtpPayload {
+  email: string;
+  role: PendingRegistrationRole;
+}
+
+export interface ResendRegistrationOtpResponse {
+  message: string;
+  cooldownSeconds: number;
+  expiresInSeconds: number;
 }
 
 export interface VerifyEmailResponse {
@@ -128,6 +179,8 @@ export interface RegisterEmployerPayload {
   companySize?: string;
   taxCode: string;
   businessLicenseUrl: string;
+  verifiedEmailToken: string;
+  websiteTrap?: string;
   acceptedPrivacyPolicy?: boolean;
 }
 
@@ -1008,7 +1061,6 @@ export interface EmployerKybStatusResponse {
 export interface ResubmitKybPayload {
   taxCode: string;
   businessLicenseUrl: string;
-  acceptedPrivacyPolicy?: boolean;
 }
 
 export interface UpdateRecruiterPayload {

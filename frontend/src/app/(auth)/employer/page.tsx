@@ -10,6 +10,7 @@ import EmployerRegisterStep2, {
   type EmployerStep2Values,
 } from "@/components/auth/EmployerRegisterStep2";
 import EmployerRegisterSuccess from "@/components/auth/EmployerRegisterSuccess";
+import OtpVerificationPanel from "@/components/auth/OtpVerificationPanel";
 import EmployerLandingHeader from "@/components/auth/employer-landing/EmployerLandingHeader";
 import EmployerWhyChooseSection from "@/components/auth/employer-landing/EmployerWhyChooseSection";
 import EmployerPackagesSection from "@/components/auth/employer-landing/EmployerPackagesSection";
@@ -23,6 +24,11 @@ import {
   useRegisterEmployer,
   useUploadBusinessLicense,
 } from "@/hooks/auth/useRegisterEmployer";
+import {
+  useRequestEmployerOtp,
+  useResendRegistrationOtp,
+  useVerifyEmployerOtp,
+} from "@/hooks/auth/useRegistrationOtp";
 import { useFormValidation } from "@/hooks/useFormValidation";
 import {
   parseApiError,
@@ -55,7 +61,11 @@ const STEP2_FIELDS: Array<keyof EmployerStep2Values> = [
 ];
 
 export default function EmployerRegistrationPage() {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | "otp" | 2 | 3>(1);
+  const [verifiedEmailToken, setVerifiedEmailToken] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(60);
+  const [otpExpiresMinutes, setOtpExpiresMinutes] = useState(15);
   const [step1, setStep1] = useState<EmployerStep1Values>({
     employerName: "",
     email: "",
@@ -84,6 +94,12 @@ export default function EmployerRegistrationPage() {
   const { mutateAsync: registerEmployer, isPending } = useRegisterEmployer();
   const { mutateAsync: uploadLicense, isPending: isUploadingLicense } =
     useUploadBusinessLicense();
+  const { mutateAsync: requestEmployerOtp, isPending: isRequestingOtp } =
+    useRequestEmployerOtp();
+  const { mutateAsync: verifyEmployerOtp, isPending: isVerifyingOtp } =
+    useVerifyEmployerOtp();
+  const { mutateAsync: resendRegistrationOtp, isPending: isResendingOtp } =
+    useResendRegistrationOtp();
   const {
     data: landingData,
     isLoading: isLoadingLanding,
@@ -145,6 +161,10 @@ export default function EmployerRegistrationPage() {
   ) => {
     const next = { ...step1, [field]: value };
     setStep1(next);
+    if (field === "email" && verifiedEmailToken) {
+      setVerifiedEmailToken("");
+      setVerifiedEmail("");
+    }
     step1Validation.handleFieldChange(field, value, next);
     if (field === "password" && next.confirmPassword) {
       step1Validation.handleFieldChange(
@@ -165,8 +185,13 @@ export default function EmployerRegistrationPage() {
   };
 
   const handleUploadLicense = async (file: File) => {
+    if (!verifiedEmailToken) {
+      toast.error("Vui lòng xác thực email bằng OTP trước khi tải lên GPKD.");
+      setStep("otp");
+      return;
+    }
     try {
-      const { url } = await uploadLicense(file);
+      const { url } = await uploadLicense({ file, verifiedEmailToken });
       const next = { ...step2, businessLicenseUrl: url };
       setStep2(next);
       setUploadedLicenseName(file.name);
@@ -181,10 +206,36 @@ export default function EmployerRegistrationPage() {
     }
   };
 
-  const handleNextStep = (e: React.FormEvent) => {
+  const handleNextStep = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!step1Validation.validateAll(step1)) return;
-    setStep(2);
+
+    const normalizedEmail = step1.email.trim().toLowerCase();
+    if (verifiedEmailToken && verifiedEmail === normalizedEmail) {
+      setStep(2);
+      return;
+    }
+
+    try {
+      const res = await requestEmployerOtp({
+        email: step1.email.trim(),
+        employerName: step1.employerName.trim(),
+      });
+      setOtpCooldown(res.cooldownSeconds || 60);
+      setOtpExpiresMinutes(
+        res.expiresInSeconds
+          ? Math.max(1, Math.round(res.expiresInSeconds / 60))
+          : 15,
+      );
+      toast.success(
+        res.message || "Mã xác thực OTP đã được gửi tới email của bạn.",
+      );
+      setStep("otp");
+    } catch (err) {
+      step1Validation.applyServerError(err, {
+        fallbackMessage: "Không thể gửi mã OTP. Vui lòng kiểm tra lại email.",
+      });
+    }
   };
 
   const handleFinalSubmit = async (e: React.FormEvent) => {
@@ -206,6 +257,7 @@ export default function EmployerRegistrationPage() {
         website: step2.website.trim() || undefined,
         companyModel: step2.companyModel || undefined,
         companySize: step2.companySize || undefined,
+        verifiedEmailToken,
         acceptedPrivacyPolicy: step2.agreed,
       });
 
@@ -265,11 +317,13 @@ export default function EmployerRegistrationPage() {
                   <p className="text-xs sm:text-sm text-text-muted mt-0.5">
                     {step === 1
                       ? "Bước 1: Thông tin tài khoản & người đại diện doanh nghiệp"
-                      : "Bước 2: Thông tin doanh nghiệp để Quản trị viên xác thực"}
+                      : step === "otp"
+                        ? "Xác thực email doanh nghiệp bằng mã OTP 6 chữ số"
+                        : "Bước 2: Thông tin doanh nghiệp để Quản trị viên xác thực"}
                   </p>
                 </div>
                 <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-light text-primary text-xs font-bold tabular-nums shrink-0">
-                  {step}/2
+                  {step === "otp" ? "OTP" : `${step}/2`}
                 </span>
               </div>
             )}
@@ -280,11 +334,48 @@ export default function EmployerRegistrationPage() {
                   values={step1}
                   errors={step1Validation.errors}
                   formError={step1Validation.formError}
+                  isSubmitting={isRequestingOtp}
                   onChange={handleStep1Change}
                   onBlur={(field) =>
                     step1Validation.handleFieldBlur(field, step1[field], step1)
                   }
                   onNext={handleNextStep}
+                />
+              )}
+
+              {step === "otp" && (
+                <OtpVerificationPanel
+                  key={step1.email.trim()}
+                  email={step1.email.trim()}
+                  initialCooldown={otpCooldown}
+                  expiresMinutes={otpExpiresMinutes}
+                  submitLabel="Xác thực & Sang Bước 2"
+                  isVerifying={isVerifyingOtp}
+                  isResending={isResendingOtp}
+                  onVerify={async (otp) => {
+                    const res = await verifyEmployerOtp({
+                      email: step1.email.trim(),
+                      otp,
+                    });
+                    setVerifiedEmailToken(res.verifiedEmailToken);
+                    setVerifiedEmail(step1.email.trim().toLowerCase());
+                    toast.success(
+                      res.message ||
+                        "Xác thực email thành công! Vui lòng hoàn tất thông tin doanh nghiệp.",
+                    );
+                    setStep(2);
+                  }}
+                  onResend={async () => {
+                    const res = await resendRegistrationOtp({
+                      email: step1.email.trim(),
+                      role: "NHATUYENDUNG",
+                    });
+                    return {
+                      cooldownSeconds: res.cooldownSeconds,
+                      message: res.message,
+                    };
+                  }}
+                  onChangeEmail={() => setStep(1)}
                 />
               )}
 

@@ -24,6 +24,13 @@ export function getBaseAuthCookieOptions(): express.CookieOptions {
   };
 }
 
+export function getAuthCookieOptions(): express.CookieOptions {
+  return {
+    ...getBaseAuthCookieOptions(),
+    maxAge: 1000 * 60 * 60 * 24 * 7, // 7 ngày
+  };
+}
+
 export interface GoogleJwtPayload {
   sub: string;
   email: string;

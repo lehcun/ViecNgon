@@ -11,9 +11,10 @@ datasource db {
 // 1. BẢNG TÀI KHOẢN
 // ---------------------------------------------------------
 model TaiKhoan {
-  maTaiKhoan   String  @id @default(uuid()) @db.VarChar(50)
-  email        String  @unique @db.VarChar(100)
-  tenNguoiDung String  @db.NVarChar(100)
+  maTaiKhoan     String  @id @default(uuid()) @db.VarChar(50)
+  email          String  @unique @db.VarChar(100)
+  canonicalEmail String? @db.VarChar(100)
+  tenNguoiDung   String  @db.NVarChar(100)
   matKhau      String?  @db.VarChar(255) // Cho phép NULL vì Google không cần mật khẩu local
   googleId     String?  @db.VarChar(255) // Lưu Google ID (sub)
   provider     String   @default("LOCAL") @db.VarChar(20) // 'LOCAL' hoặc 'GOOGLE'
@@ -37,7 +38,29 @@ model TaiKhoan {
   passwordResetTokens     PasswordResetToken[]
   emailVerificationTokens EmailVerificationToken[]
 
+  @@index([canonicalEmail])
   @@map("TAIKHOAN")
+}
+
+model PendingRegistration {
+  maPending      String    @id @default(uuid()) @db.VarChar(50)
+  email          String    @db.VarChar(100)
+  canonicalEmail String    @db.VarChar(100)
+  vaiTro         String    @db.VarChar(20)
+  otpHash        String    @db.VarChar(128)
+  payloadJson    String    @db.NVarChar(Max)
+  attempts       Int       @default(0)
+  sentCount24h   Int       @default(1)
+  windowStartAt  DateTime  @default(now())
+  lastSentAt     DateTime  @default(now())
+  expiresAt      DateTime
+  verifiedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@unique([canonicalEmail, vaiTro])
+  @@index([expiresAt])
+  @@map("PENDING_REGISTRATION")
 }
 
 model EmailVerificationToken {

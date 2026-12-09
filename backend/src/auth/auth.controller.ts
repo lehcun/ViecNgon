@@ -8,6 +8,7 @@ import {
   Get,
   Param,
   Req,
+  Headers,
   UnauthorizedException,
   Patch,
   UseGuards,
@@ -28,7 +29,14 @@ import express from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { RegisterCandidateDto } from './dto/register-candidate.dto';
 import { RegisterEmployerDto } from './dto/register-employer.dto';
+import {
+  RequestEmployerOtpDto,
+  ResendRegistrationOtpDto,
+  VerifyCandidateOtpDto,
+  VerifyEmployerOtpDto,
+} from './dto/register-otp.dto';
 import { GoogleAuthDto } from './dto/google-auth.dto';
+import { getAuthCookieOptions, getBaseAuthCookieOptions } from './auth.helper';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -46,37 +54,6 @@ export interface JwtPayload {
   status?: string;
   iat?: number;
   exp?: number;
-}
-
-type SameSiteOption = 'lax' | 'strict' | 'none';
-
-function resolveSameSite(isProd: boolean): SameSiteOption {
-  const raw = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
-  if (raw === 'lax' || raw === 'strict' || raw === 'none') {
-    return raw;
-  }
-  return isProd ? 'none' : 'lax';
-}
-
-function getBaseCookieOptions(): express.CookieOptions {
-  const isProd = process.env.NODE_ENV === 'production';
-  const sameSite = resolveSameSite(isProd);
-  const domain = process.env.COOKIE_DOMAIN?.trim() || undefined;
-
-  return {
-    httpOnly: true,
-    secure: isProd || sameSite === 'none',
-    sameSite,
-    path: '/',
-    ...(domain ? { domain } : {}),
-  };
-}
-
-function getAuthCookieOptions(): express.CookieOptions {
-  return {
-    ...getBaseCookieOptions(),
-    maxAge: 1000 * 60 * 60 * 24 * 7, // 7 ngày
-  };
 }
 
 @Controller('auth')
@@ -124,7 +101,7 @@ export class AuthController {
         iat: payload.iat,
       };
     } catch {
-      res.clearCookie('access_token', getBaseCookieOptions());
+      res.clearCookie('access_token', getBaseAuthCookieOptions());
       throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn');
     }
   }
@@ -134,11 +111,11 @@ export class AuthController {
   @Post('logout')
   logout(@Res({ passthrough: true }) res: express.Response) {
     // Xóa cookie chứa token với đúng thuộc tính (sameSite/secure/domain)
-    res.clearCookie('access_token', getBaseCookieOptions());
+    res.clearCookie('access_token', getBaseAuthCookieOptions());
     return { message: 'Đăng xuất thành công' };
   }
 
-  @Throttle({ default: { limit: 10, ttl: 300_000 } })
+  @Throttle({ default: { limit: 10, ttl: 180_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(
@@ -152,11 +129,53 @@ export class AuthController {
     return { message: 'Đăng nhập thành công', user, access_token };
   }
 
-  // Đăng ký cho Ứng viên (Public - yêu cầu xác nhận email, chống spam 3 lượt/15 phút/IP)
-  @Throttle({ default: { limit: 3, ttl: 900_000 } })
+  // Đăng ký cho Ứng viên (gửi OTP 6 số tới email trước khi tạo tài khoản)
+  @Throttle({ default: { limit: 3, ttl: 180_000 } })
   @Post('register/candidate')
   async registerCandidate(@Body() dto: RegisterCandidateDto) {
     return await this.authService.registerCandidate(dto);
+  }
+
+  // Xác thực OTP 6 số cho Ứng viên và tự động đăng nhập
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('register/candidate/verify-otp')
+  async verifyCandidateOtp(
+    @Body() dto: VerifyCandidateOtpDto,
+    @Res({ passthrough: true }) res: express.Response,
+  ) {
+    const { access_token, user } =
+      await this.authService.verifyCandidateOtp(dto);
+    res.cookie('access_token', access_token, getAuthCookieOptions());
+    return {
+      message: 'Xác thực email và đăng ký tài khoản thành công!',
+      user,
+      access_token,
+    };
+  }
+
+  // Gửi lại OTP cho phiên đăng ký tạm (Ứng viên hoặc Nhà tuyển dụng)
+  @Throttle({ default: { limit: 5, ttl: 180_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('register/resend-otp')
+  async resendRegistrationOtp(@Body() dto: ResendRegistrationOtpDto) {
+    return await this.authService.resendRegistrationOtp(dto);
+  }
+
+  // Yêu cầu OTP xác thực email cho Nhà tuyển dụng trước khi sang Bước 2 (upload GPKD)
+  @Throttle({ default: { limit: 3, ttl: 180_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('register/employer/request-otp')
+  async requestEmployerOtp(@Body() dto: RequestEmployerOtpDto) {
+    return await this.authService.requestEmployerOtp(dto);
+  }
+
+  // Xác thực OTP cho Nhà tuyển dụng và cấp verifiedEmailToken
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('register/employer/verify-otp')
+  async verifyEmployerOtp(@Body() dto: VerifyEmployerOtpDto) {
+    return await this.authService.verifyEmployerOtp(dto);
   }
 
   // Xác nhận email bằng token gửi qua hộp thư
@@ -168,14 +187,14 @@ export class AuthController {
   }
 
   // Gửi lại email xác nhận cho tài khoản chưa kích hoạt
-  @Throttle({ default: { limit: 3, ttl: 900_000 } })
+  @Throttle({ default: { limit: 3, ttl: 180_000 } })
   @HttpCode(HttpStatus.OK)
   @Post('resend-verification')
   async resendVerification(@Body() dto: ResendVerificationDto) {
     return await this.authService.resendVerificationEmail(dto);
   }
 
-  // Upload Giấy phép kinh doanh (KYB) trước khi hoàn tất đăng ký Nhà tuyển dụng
+  // Upload Giấy phép kinh doanh (KYB) - yêu cầu email đã xác thực OTP hoặc NTD đã đăng nhập
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register/employer/upload-license')
   @UseInterceptors(
@@ -184,8 +203,36 @@ export class AuthController {
     }),
   )
   async uploadBusinessLicense(
+    @Req() req: express.Request,
+    @Headers('x-verified-email-token') verifiedEmailToken: string | undefined,
     @UploadedFile() file: UploadedBinaryFile | undefined,
   ) {
+    let authorized = false;
+    if (verifiedEmailToken?.trim()) {
+      await this.authService.assertVerifiedEmployerEmailToken(
+        verifiedEmailToken,
+      );
+      authorized = true;
+    } else {
+      const cookies = req.cookies as Record<string, string> | undefined;
+      const accessToken = cookies?.['access_token'];
+      if (accessToken) {
+        try {
+          const payload =
+            await this.jwtService.verifyAsync<JwtPayload>(accessToken);
+          if (payload?.sub && payload?.role === 'NHATUYENDUNG') {
+            authorized = true;
+          }
+        } catch {
+          authorized = false;
+        }
+      }
+    }
+    if (!authorized) {
+      await this.authService.assertVerifiedEmployerEmailToken(
+        verifiedEmailToken,
+      );
+    }
     if (!this.cloudinaryService) {
       throw new BadRequestException('Dịch vụ lưu trữ chưa sẵn sàng.');
     }
@@ -198,8 +245,8 @@ export class AuthController {
     return { url };
   }
 
-  // Đăng ký cho HR (Public - Admin-Managed Onboarding, chống spam 3 lượt/15 phút/IP)
-  @Throttle({ default: { limit: 3, ttl: 900_000 } })
+  // Đăng ký cho HR (Public - Admin-Managed Onboarding, chống spam 3 lượt/3 phút/IP)
+  @Throttle({ default: { limit: 3, ttl: 180_000 } })
   @Post('register/employer')
   async registerEmployer(
     @Body() dto: RegisterEmployerDto,

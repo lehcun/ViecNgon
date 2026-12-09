@@ -96,6 +96,13 @@ export class RegisterEmployerDto {
   })
   businessLicenseUrl: string;
 
+  @IsNotEmpty({
+    message:
+      'Vui lòng xác thực email bằng mã OTP trước khi hoàn tất đăng ký.',
+  })
+  @IsString({ message: 'Mã xác thực email phải là chuỗi ký tự.' })
+  verifiedEmailToken: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(100)
