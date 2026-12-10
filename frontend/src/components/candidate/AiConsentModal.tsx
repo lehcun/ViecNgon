@@ -13,7 +13,7 @@ export function AiConsentNoticeBox({ checked, onChange }: AiConsentModalProps) {
   return (
     <div className="mb-4 rounded-xl border border-ai-border bg-ai-light/50 p-4 space-y-2.5 text-left">
       <div className="flex items-center gap-2 text-xs font-bold text-ai">
-        <Sparkles size={14} className="shrink-0" />
+        <Sparkles size={14} className="shrink-1" />
         <span>Đồng ý xử lý dữ liệu CV bằng AI (Nghị định 13/2023/NĐ-CP)</span>
       </div>
       <label className="flex items-start gap-2.5 cursor-pointer select-none">
@@ -26,8 +26,8 @@ export function AiConsentNoticeBox({ checked, onChange }: AiConsentModalProps) {
         />
         <span className="text-xs text-text-secondary leading-relaxed">
           Tôi đồng ý cho ViecNgon gửi nội dung tệp CV tới{" "}
-          <strong>Google Gemini AI</strong> để bóc tách thông tin tự động và
-          lưu trữ bảo mật trên <strong>Cloudinary</strong> theo{" "}
+          <strong>Google Gemini AI</strong> để bóc tách thông tin tự động và lưu
+          trữ bảo mật trên <strong>Cloudinary</strong> theo{" "}
           <Link
             href="/privacy"
             target="_blank"
