@@ -5,6 +5,10 @@ import type {
 import { formatSalaryDisplay } from 'src/common/utils/format-salary';
 import { normalizePromotionBadge } from 'src/common/utils/package-tiers.util';
 import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  PUBLIC_ACTIVE_COMPANY_WHERE,
+  PUBLIC_ACTIVE_JOB_STATUSES,
+} from './job-public-where.helper';
 import { computeJobRecommendationScore } from './utils/job-recommendation.util';
 
 export async function getRecommendedJobsForCandidate(
@@ -64,7 +68,8 @@ export async function getRecommendedJobsForCandidate(
   const candidateJobs = await prisma.congViec.findMany({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: { in: [...PUBLIC_ACTIVE_JOB_STATUSES] },
+      nhaTuyenDung: PUBLIC_ACTIVE_COMPANY_WHERE,
       AND: [
         { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
         ...(appliedJobIds.length > 0

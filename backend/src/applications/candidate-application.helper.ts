@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import {
   type CandidateProfilePayload,
   formatCandidateProfile,
@@ -14,6 +15,7 @@ import {
 } from 'src/candidate/utils/profile-completion.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { normalizeApplicationStatus } from './application-status.helper';
+import { formatDdMmYyyy } from './company-application-lock.helper';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 
 export {
@@ -24,22 +26,14 @@ export {
 
 const REAPPLY_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 
-function formatDdMmYyyy(date: Date): string {
-  const vn = new Date(date.getTime() + 7 * 60 * 60 * 1000);
-  const d = String(vn.getUTCDate()).padStart(2, '0');
-  const m = String(vn.getUTCMonth() + 1).padStart(2, '0');
-  const y = vn.getUTCFullYear();
-  return `${d}/${m}/${y}`;
-}
-
 export async function assertCanReapply(
-  prisma: PrismaService,
+  prisma: PrismaService | Prisma.TransactionClient,
   maUngVien: string,
   maCongViec: string,
   now: Date = new Date(),
 ): Promise<void> {
   const latest = await prisma.donXinViec.findFirst({
-    where: { maCongViec, maUngVien },
+    where: { maCongViec, maUngVien, deletedAt: null },
     orderBy: { ngayNop: 'desc' },
   });
 

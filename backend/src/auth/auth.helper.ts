@@ -3,6 +3,9 @@ import { MailerService } from '@nestjs-modules/mailer';
 import { createHash, randomInt } from 'crypto';
 import type express from 'express';
 import { BRAND_CONSTANTS } from '../common/constants/brand.constants';
+import { escapeHtml } from '../common/utils/html.util';
+
+export { escapeHtml };
 
 export function getBaseAuthCookieOptions(): express.CookieOptions {
   const isProd = process.env.NODE_ENV === 'production';
@@ -37,14 +40,6 @@ export interface GoogleJwtPayload {
   email_verified?: boolean;
   name?: string;
   picture?: string;
-}
-
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 export function normalizeAccountStatus(

@@ -5,6 +5,7 @@ import { normalizePromotionBadge } from 'src/common/utils/package-tiers.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 export const FREE_MONTHLY_JOB_LIMIT = 2;
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 export interface ConsumedQuotaResult {
   priorityLevel: number;
@@ -14,7 +15,10 @@ export interface ConsumedQuotaResult {
 }
 
 export function getStartOfCurrentMonth(now: Date): Date {
-  return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+  const vn = new Date(now.getTime() + VN_OFFSET_MS);
+  return new Date(
+    Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), 1) - VN_OFFSET_MS,
+  );
 }
 
 export async function consumeJobPostingQuota(
@@ -42,10 +46,18 @@ export async function consumeJobPostingQuota(
         priorityLevel,
       );
 
-    await tx.muaQuangCao.update({
-      where: { maMua: activeCampaign.maMua },
+    const claimed = await tx.muaQuangCao.updateMany({
+      where: {
+        maMua: activeCampaign.maMua,
+        soLuotConLai: { gt: 0 },
+      },
       data: { soLuotConLai: { decrement: 1 } },
     });
+    if (claimed.count !== 1) {
+      throw new BadRequestException(
+        'Lượt đăng tin của gói vừa được sử dụng hết, vui lòng thử lại.',
+      );
+    }
 
     return {
       priorityLevel,

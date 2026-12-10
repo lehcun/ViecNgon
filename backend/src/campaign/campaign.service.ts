@@ -185,6 +185,7 @@ export class CampaignService {
       });
 
       // 3.2 Tạo hóa đơn thanh toán
+      // shortcut: simulated VNPay checkout auto-approves without gateway IPN, upgrade to real VNPay signature callback before charging real money
       const txSuffix = randomBytes(3).toString('hex').toUpperCase();
       await tx.thanhToan.create({
         data: {

@@ -1,8 +1,14 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AiMatchService } from 'src/ai/ai-match.service';
+import { AuditLogService } from 'src/audit/audit-log.service';
 import { GoogleCalendarService } from 'src/calender/google-calendar.service';
+import * as sanitizeHtmlUtil from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { createPrismaMock } from 'src/test/prisma-mock.util';
 import { ApplicationsService } from './applications.service';
@@ -11,10 +17,19 @@ describe('ApplicationsService', () => {
   let service: ApplicationsService;
   let prisma: ReturnType<typeof createPrismaMock>;
   let mailerService: { sendMail: jest.Mock };
+  let auditLog: { record: jest.Mock };
+  let googleCalendarService: { createInterviewEvent: jest.Mock };
 
   beforeEach(async () => {
     prisma = createPrismaMock();
     mailerService = { sendMail: jest.fn().mockResolvedValue(undefined) };
+    auditLog = { record: jest.fn() };
+    googleCalendarService = {
+      createInterviewEvent: jest.fn().mockResolvedValue({
+        hangoutLink: 'https://meet.google.com/abc-defg-hij',
+        calendarSynced: true,
+      }),
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ApplicationsService,
@@ -22,12 +37,13 @@ describe('ApplicationsService', () => {
         { provide: MailerService, useValue: mailerService },
         {
           provide: GoogleCalendarService,
-          useValue: { createEvent: jest.fn() },
+          useValue: googleCalendarService,
         },
         {
           provide: AiMatchService,
           useValue: { triggerBackgroundAnalysis: jest.fn() },
         },
+        { provide: AuditLogService, useValue: auditLog },
       ],
     }).compile();
 
@@ -531,6 +547,165 @@ describe('ApplicationsService', () => {
       expect(detail.ownerHrId).toBe('hr-2');
       expect(detail.ownerHrName).toBe('HR Hai');
       expect(detail.isOwnedByCurrentHr).toBe(false);
+    });
+  });
+
+  describe('security & data integrity fixes', () => {
+    it('chặn nộp đơn vào công ty đã bị đình chỉ hoạt động', async () => {
+      prisma.ungVien.findUnique.mockResolvedValue({
+        maUngVien: 'uv-1',
+        tenUngVien: 'Nguyễn A',
+        taiKhoan: { tenNguoiDung: 'Nguyễn A', sdt: '0901234567' },
+        danhSachFileCv: [
+          {
+            maFileCv: 'cv-1',
+            tenFile: 'cv.pdf',
+            fileUrl: 'https://cdn/cv.pdf',
+            loaiFile: 'UPLOAD',
+            ngayTaiLen: new Date(),
+          },
+        ],
+      });
+      prisma.congViec.findUnique.mockResolvedValue({
+        maCongViec: 'job-susp',
+        tenCongViec: 'NodeJS',
+        trangThai: 'DA_DUYET',
+        deletedAt: null,
+        ngayHetHan: null,
+        nhaTuyenDung: {
+          maTaiKhoan: 'hr-1',
+          maCongTy: 'ct-susp',
+          congTy: { deletedAt: null, trangThaiXacThuc: 'BI_DINH_CHI' },
+        },
+      });
+
+      await expect(
+        service.createApplication(
+          { maCongViec: 'job-susp', maCvFile: 'cv-1' } as any,
+          'tk-uv-1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('từ chối đơn đã xóa mềm ở updateApplicationStatus và sendEmailToCandidate', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue({
+        maDon: 'don-del',
+        deletedAt: new Date(),
+      });
+
+      await expect(
+        service.updateApplicationStatus(
+          'don-del',
+          { status: 'DANG_XEM_XET' },
+          'tk-hr',
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      await expect(
+        service.sendEmailToCandidate('don-del', 'Hi', '<p>Test</p>', 'tk-hr'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('sendEmailToCandidate làm sạch HTML độc hại và cắt tieuDe thông báo', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue({
+        maDon: 'don-1',
+        deletedAt: null,
+        maUngVien: 'uv-1',
+        congViec: {
+          maNTD: 'hr-1',
+          nhaTuyenDung: { maCongTy: 'ct-1', hoTen: 'HR 1' },
+        },
+        ungVien: {
+          taiKhoan: { email: 'uv@example.com', maTaiKhoan: 'tk-uv-1' },
+        },
+      });
+      prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+        maNTD: 'hr-1',
+        maTaiKhoan: 'tk-hr-1',
+        maCongTy: 'ct-1',
+        hoTen: 'HR 1',
+        vaiTroTrongCongTy: 'OWNER',
+      });
+      prisma.thongBao.create.mockResolvedValue({ maThongBao: 'tb-1' });
+
+      const sanitizeSpy = jest
+        .spyOn(sanitizeHtmlUtil, 'sanitizeRichText')
+        .mockReturnValueOnce('<p>Chào bạn</p>');
+
+      const longSubject = 'A'.repeat(280);
+      await service.sendEmailToCandidate(
+        'don-1',
+        longSubject,
+        '<p>Chào bạn</p><script>alert(1)</script>',
+        'tk-hr-1',
+      );
+
+      expect(sanitizeSpy).toHaveBeenCalledWith(
+        '<p>Chào bạn</p><script>alert(1)</script>',
+      );
+      expect(mailerService.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: 'A'.repeat(200),
+          html: '<p>Chào bạn</p>',
+        }),
+      );
+      expect(prisma.thongBao.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tieuDe: 'A'.repeat(200),
+          }),
+        }),
+      );
+    });
+
+    it('scheduleInterview ghi nhận actorId vào audit log', async () => {
+      prisma.donXinViec.findUnique.mockResolvedValue({
+        maDon: 'don-1',
+        deletedAt: null,
+        trangThai: 'DANG_XEM_XET',
+        congViec: {
+          tenCongViec: 'Backend',
+          maNTD: 'hr-1',
+          nhaTuyenDung: {
+            maCongTy: 'ct-1',
+            hoTen: 'HR 1',
+            congTy: { tenCongTy: 'ACME' },
+          },
+        },
+        ungVien: {
+          maTaiKhoan: 'tk-uv-1',
+          tenUngVien: 'Ứng viên A',
+          taiKhoan: { email: 'uv@example.com' },
+        },
+      });
+      prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+        maNTD: 'hr-1',
+        maTaiKhoan: 'tk-hr-1',
+        maCongTy: 'ct-1',
+        hoTen: 'HR 1',
+        vaiTroTrongCongTy: 'OWNER',
+      });
+      prisma.donXinViec.update.mockResolvedValue({ maDon: 'don-1' });
+      prisma.lichPhongVan.create.mockResolvedValue({ maLich: 'lich-1' });
+      prisma.thongBao.create.mockResolvedValue({ maThongBao: 'tb-1' });
+
+      await service.scheduleInterview(
+        'don-1',
+        {
+          tieuDe: 'Phỏng vấn kỹ thuật',
+          thoiGian: '2026-12-20T09:00:00.000Z',
+          taoGoogleMeet: true,
+        },
+        'hr@acme.vn',
+        'tk-hr-1',
+      );
+
+      expect(auditLog.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'EMPLOYER_SCHEDULE_INTERVIEW',
+          actorId: 'tk-hr-1',
+        }),
+      );
     });
   });
 });

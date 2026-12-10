@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { escapeHtml } from 'src/common/utils/html.util';
 
 export type CanonicalApplicationStatus =
   | 'CHO_DUYET'
@@ -131,15 +132,6 @@ export function buildStatusNotification(params: {
     };
   }
   return null;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 export function buildDecisionEmailHtml(params: {

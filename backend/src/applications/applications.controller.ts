@@ -82,10 +82,18 @@ export class ApplicationsController {
   async getCandidates(
     @CurrentUser() user: jwtAuthGuard.AuthUser,
     @Query('scope') scope?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     return await this.applicationService.getCandidatesForEmployer(
       user.id,
       scope,
+      page || limit
+        ? {
+            page: page ? Number(page) : undefined,
+            limit: limit ? Number(limit) : undefined,
+          }
+        : undefined,
     );
   }
 

@@ -17,6 +17,7 @@ import { JwtService } from '@nestjs/jwt';
 import { JobService } from './job.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { SearchJobsDto } from './dto/search-jobs.dto';
+import { UpdateJobDto } from './dto/update-job.dto';
 import { JwtAuthGuard, type AuthUser } from 'src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
@@ -46,7 +47,7 @@ export class JobController {
   @Roles('NHATUYENDUNG', 'ADMIN')
   update(
     @Param('id') id: string,
-    @Body() updateData: Partial<CreateJobDto>,
+    @Body() updateData: UpdateJobDto,
     @CurrentUser() user: AuthUser,
   ) {
     if (user.role === 'ADMIN') {

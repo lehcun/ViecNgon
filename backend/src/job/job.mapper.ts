@@ -29,8 +29,9 @@ export type EmployerJobListPayload = Prisma.CongViecGetPayload<{
 };
 
 export function buildUniqueJobSlug(title: string): string {
-  const baseSlug = slugify(title.trim(), { lower: true, locale: 'vi' });
-  return `${baseSlug}-${Date.now()}`;
+  const baseSlug =
+    slugify(title.trim(), { lower: true, locale: 'vi' }) || 'viec-lam';
+  return `${baseSlug.slice(0, 185)}-${Date.now()}`;
 }
 
 export function formatJobData(
