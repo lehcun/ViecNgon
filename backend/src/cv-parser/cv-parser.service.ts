@@ -6,7 +6,10 @@ import {
 import { Schema, Type } from '@google/genai';
 import { ParsedCvData, ParseCvResponse } from '@viecngon/types';
 import { GeminiService } from 'src/ai/gemini.service';
-import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import {
+  CloudinaryService,
+  sanitizeCvFileName,
+} from 'src/cloudinary/cloudinary.service';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pdfParseModule = require('pdf-parse');
@@ -144,8 +147,12 @@ export class CvParserService {
         rawText = result?.text ?? '';
       } else if (typeof pdfParseModule?.PDFParse === 'function') {
         const parser = new pdfParseModule.PDFParse({ data: buffer });
-        const result = await parser.getText();
-        rawText = result?.text ?? '';
+        try {
+          const result = await parser.getText();
+          rawText = result?.text ?? '';
+        } finally {
+          await parser.destroy?.().catch(() => undefined);
+        }
       } else {
         throw new Error('Không tìm thấy hàm đọc PDF từ thư viện pdf-parse.');
       }
@@ -174,8 +181,12 @@ export class CvParserService {
   /**
    * Pipeline: Đọc PDF -> Gọi Gemini bóc tách JSON -> Upload file gốc lên Cloudinary.
    */
-  async parseCvPdf(file: UploadedPdfFile): Promise < ParseCvResponse > {
-      const cvText = await this.extractTextFromPdf(file.buffer);
+  async parseCvPdf(
+    file: UploadedPdfFile,
+    preExtractedText?: string,
+  ): Promise<ParseCvResponse> {
+      const cvText =
+        preExtractedText ?? (await this.extractTextFromPdf(file.buffer));
 
       const parsedData =
         await this.geminiService.generateStructuredJson<ParsedCvData>({
@@ -209,7 +220,7 @@ export class CvParserService {
             : [],
         },
         uploadedFile: {
-          fileName: file.originalname || 'CV_Uploaded.pdf',
+          fileName: sanitizeCvFileName(file.originalname),
           fileUrl,
         },
       };

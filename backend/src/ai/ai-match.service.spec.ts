@@ -39,11 +39,11 @@ describe('AiMatchService', () => {
   it('làm sạch HTML ở mô tả, chuẩn hóa điểm NaN/vượt biên và cache kết quả', async () => {
     prisma.ungVien.findUnique.mockResolvedValue({
       maUngVien: 'uv-1',
+      tenUngVien: 'Nguyễn Văn A',
       chuyenMon: null,
-      kinhNghiemNam: 2,
-      capBacHienTai: 'Junior',
-      aboutMe: '<p>Fullstack&nbsp;Developer</p>',
-      kyNangs: [{ kyNang: { tenKyNang: 'React' }, soNamKinhNghiem: 2 }],
+      soNamKinhNghiem: 2,
+      gioiThieuBanThan: '<p>Fullstack&nbsp;Developer</p>',
+      kyNangs: [{ kyNang: { tenKyNang: 'React' }, mucDo: 'Senior' }],
       kinhNghiems: [
         {
           viTri: 'Dev',
@@ -92,6 +92,14 @@ describe('AiMatchService', () => {
       domainScore: 70,
     });
     expect(firstResult.cached).toBe(false);
+    const callArg = geminiService.generateStructuredJson.mock.calls[0][0] as {
+      prompt: string;
+    };
+    expect(callArg.prompt).toContain('Fullstack Developer');
+    expect(callArg.prompt).toContain('Build UI');
+    expect(callArg.prompt).toContain('Yêu cầu TS');
+    expect(callArg.prompt).not.toContain('<script>');
+    expect(callArg.prompt).not.toContain('<p>');
 
     const cachedResult = await service.previewJobMatchForCandidate(
       'user-1',
@@ -99,6 +107,30 @@ describe('AiMatchService', () => {
     );
     expect(cachedResult.cached).toBe(true);
     expect(geminiService.generateStructuredJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('giới hạn previewCache tối đa 500 mục và loại bỏ mục hết hạn', async () => {
+    const cache = (
+      service as unknown as {
+        previewCache: Map<string, { data: unknown; expiresAt: number }>;
+        setPreviewCache: (k: string, d: unknown) => void;
+      }
+    ).previewCache;
+    const setPreviewCache = (
+      service as unknown as {
+        setPreviewCache: (k: string, d: unknown) => void;
+      }
+    ).setPreviewCache.bind(service);
+
+    cache.set('expired_key', { data: {}, expiresAt: Date.now() - 1000 });
+    for (let i = 0; i < 510; i++) {
+      setPreviewCache(`uv_${i}`, { matchScore: i % 100 });
+    }
+
+    expect(cache.has('expired_key')).toBe(false);
+    expect(cache.has('uv_0')).toBe(false);
+    expect(cache.has('uv_509')).toBe(true);
+    expect(cache.size).toBe(500);
   });
 
   it('chặn HR xem phân tích AI của đơn không thuộc công ty mình', async () => {
