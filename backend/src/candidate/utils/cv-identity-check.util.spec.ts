@@ -2,6 +2,7 @@ import {
   evaluateCvIdentity,
   extractIdentityFromPdfBuffer,
   extractIdentityFromText,
+  isTrustedCloudinaryUrl,
   normalizeVnPhone,
   parseStoredJson,
 } from './cv-identity-check.util';
@@ -155,5 +156,25 @@ describe('cv-identity-check.util', () => {
     expect(emptyRes.readable).toBe(false);
     expect(normalizeVnPhone('+84 912-345-678')).toBe('0912345678');
     expect(parseStoredJson('invalid-json')).toBeNull();
+  });
+
+  it('isTrustedCloudinaryUrl chỉ chấp nhận https://res.cloudinary.com và chặn URL nội bộ/lạ', () => {
+    expect(
+      isTrustedCloudinaryUrl(
+        'https://res.cloudinary.com/demo/raw/upload/cv.pdf',
+      ),
+    ).toBe(true);
+    expect(
+      isTrustedCloudinaryUrl(
+        'http://res.cloudinary.com/demo/raw/upload/cv.pdf',
+      ),
+    ).toBe(false);
+    expect(
+      isTrustedCloudinaryUrl('http://host.docker.internal:3001/health'),
+    ).toBe(false);
+    expect(isTrustedCloudinaryUrl('http://127.0.0.1:1433')).toBe(false);
+    expect(
+      isTrustedCloudinaryUrl('https://evil.com/res.cloudinary.com/cv.pdf'),
+    ).toBe(false);
   });
 });

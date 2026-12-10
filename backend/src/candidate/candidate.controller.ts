@@ -36,6 +36,20 @@ import { CreateCvFileDto } from './dto/cv-file.dto';
 import { ApplyParsedCvDto } from './dto/apply-parsed-cv.dto';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
+
+const PDF_UPLOAD_INTERCEPTOR_OPTIONS: MulterOptions = {
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    if (file.mimetype !== 'application/pdf') {
+      return callback(
+        new BadRequestException('Chỉ chấp nhận định dạng file PDF.'),
+        false,
+      );
+    }
+    callback(null, true);
+  },
+};
 
 @Controller('candidate')
 @UseGuards(jwtAuthGuard.JwtAuthGuard, RolesGuard)
@@ -212,45 +226,19 @@ export class CandidateController {
   // TIỆN ÍCH KHÁC (UPLOAD GENERATED CV & APPLIED JOBS)
   // ==========================================
   @Post('cv/upload-generated')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 },
-      fileFilter: (_req, file, callback) => {
-        if (file.mimetype !== 'application/pdf') {
-          return callback(
-            new BadRequestException('Chỉ chấp nhận định dạng file PDF.'),
-            false,
-          );
-        }
-        callback(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_INTERCEPTOR_OPTIONS))
   async uploadGeneratedCv(
     @CurrentUser() user: jwtAuthGuard.AuthUser,
-    @UploadedFile() file: any,
+    @UploadedFile() file: UploadedBinaryFile,
   ) {
     return await this.candidateService.uploadGeneratedCv(user.id, file);
   }
 
   @Post('cv/upload-file')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: 5 * 1024 * 1024 },
-      fileFilter: (_req, file, callback) => {
-        if (file.mimetype !== 'application/pdf') {
-          return callback(
-            new BadRequestException('Chỉ chấp nhận định dạng file PDF.'),
-            false,
-          );
-        }
-        callback(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_INTERCEPTOR_OPTIONS))
   async uploadDirectCvFile(
     @CurrentUser() user: jwtAuthGuard.AuthUser,
-    @UploadedFile() file: any,
+    @UploadedFile() file: UploadedBinaryFile,
   ) {
     return await this.candidateService.uploadDirectCvFile(user.id, file);
   }

@@ -1,6 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { parseSafeDate } from './candidate.mapper';
 import {
   CreateCertificateDto,
   UpdateCertificateDto,
@@ -14,6 +15,23 @@ function assertFound<T>(record: T | null, message: string): T {
   return record;
 }
 
+function parseSectionDate(raw: string, label: string): Date;
+function parseSectionDate(
+  raw: string | null | undefined,
+  label: string,
+  optional: true,
+): Date | null;
+function parseSectionDate(
+  raw: string | null | undefined,
+  label: string,
+  optional = false,
+): Date | null {
+  if (optional && (!raw || !raw.trim())) return null;
+  const parsed = parseSafeDate(raw);
+  if (!parsed) throw new BadRequestException(`${label} không hợp lệ.`);
+  return parsed;
+}
+
 export async function createCandidateExperience(
   prisma: PrismaService,
   maUngVien: string,
@@ -23,8 +41,8 @@ export async function createCandidateExperience(
     data: {
       tenCongTy: dto.companyName,
       viTri: dto.position,
-      ngayBatDau: new Date(dto.startDate),
-      ngayKetThuc: dto.endDate ? new Date(dto.endDate) : null,
+      ngayBatDau: parseSectionDate(dto.startDate, 'Ngày bắt đầu'),
+      ngayKetThuc: parseSectionDate(dto.endDate, 'Ngày kết thúc', true),
       moTaChiTiet: dto.description ? sanitizeRichText(dto.description) : null,
       maUngVien,
     },
@@ -49,12 +67,12 @@ export async function updateCandidateExperience(
     data: {
       tenCongTy: dto.companyName,
       viTri: dto.position,
-      ngayBatDau: dto.startDate ? new Date(dto.startDate) : undefined,
+      ngayBatDau: dto.startDate
+        ? parseSectionDate(dto.startDate, 'Ngày bắt đầu')
+        : undefined,
       ngayKetThuc:
         dto.endDate !== undefined
-          ? dto.endDate
-            ? new Date(dto.endDate)
-            : null
+          ? parseSectionDate(dto.endDate, 'Ngày kết thúc', true)
           : undefined,
       moTaChiTiet:
         dto.description !== undefined
@@ -89,8 +107,8 @@ export async function createCandidateEducation(
     data: {
       tenTruong: dto.schoolName,
       nganhHoc: dto.major,
-      ngayBatDau: new Date(dto.startDate),
-      ngayTotNghiep: dto.endDate ? new Date(dto.endDate) : null,
+      ngayBatDau: parseSectionDate(dto.startDate, 'Ngày bắt đầu'),
+      ngayTotNghiep: parseSectionDate(dto.endDate, 'Ngày tốt nghiệp', true),
       gpa: dto.gpa || null,
       maUngVien,
     },
@@ -113,12 +131,12 @@ export async function updateCandidateEducation(
     data: {
       tenTruong: dto.schoolName,
       nganhHoc: dto.major,
-      ngayBatDau: dto.startDate ? new Date(dto.startDate) : undefined,
+      ngayBatDau: dto.startDate
+        ? parseSectionDate(dto.startDate, 'Ngày bắt đầu')
+        : undefined,
       ngayTotNghiep:
         dto.endDate !== undefined
-          ? dto.endDate
-            ? new Date(dto.endDate)
-            : null
+          ? parseSectionDate(dto.endDate, 'Ngày tốt nghiệp', true)
           : undefined,
       gpa: dto.gpa,
     },
@@ -148,8 +166,8 @@ export async function createCandidateCertificate(
     data: {
       tenChungChi: dto.name,
       toChucCap: dto.organization,
-      ngayCap: new Date(dto.issueDate),
-      ngayHetHan: dto.expirationDate ? new Date(dto.expirationDate) : null,
+      ngayCap: parseSectionDate(dto.issueDate, 'Ngày cấp'),
+      ngayHetHan: parseSectionDate(dto.expirationDate, 'Ngày hết hạn', true),
       maUngVien,
     },
   });
@@ -171,12 +189,12 @@ export async function updateCandidateCertificate(
     data: {
       tenChungChi: dto.name,
       toChucCap: dto.organization,
-      ngayCap: dto.issueDate ? new Date(dto.issueDate) : undefined,
+      ngayCap: dto.issueDate
+        ? parseSectionDate(dto.issueDate, 'Ngày cấp')
+        : undefined,
       ngayHetHan:
         dto.expirationDate !== undefined
-          ? dto.expirationDate
-            ? new Date(dto.expirationDate)
-            : null
+          ? parseSectionDate(dto.expirationDate, 'Ngày hết hạn', true)
           : undefined,
     },
   });

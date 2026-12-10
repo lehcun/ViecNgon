@@ -5,7 +5,11 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
+  Matches,
+  MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import type { ApplyParsedCvPayload } from '@viecngon/types';
@@ -128,10 +132,19 @@ export class ApplyParsedCvDto implements ApplyParsedCvPayload {
 
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   fileName?: string;
 
-  @IsOptional()
+  @ValidateIf((_o, v) => v !== undefined && v !== null && v !== '')
   @IsString()
+  @MaxLength(255)
+  @IsUrl(
+    { protocols: ['https'], require_protocol: true },
+    { message: 'URL file CV không hợp lệ.' },
+  )
+  @Matches(/^https:\/\/res\.cloudinary\.com\//i, {
+    message: 'URL file CV phải thuộc hệ thống Cloudinary.',
+  })
   fileUrl?: string;
 
   @IsOptional()

@@ -377,4 +377,75 @@ describe('CandidateService', () => {
       }),
     ).rejects.toThrow('Thư viện CV đã đủ 5 bản');
   });
+
+  it('updateProfile chặn IDOR nếu defaultCvFileId không thuộc ứng viên hiện tại', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({ maUngVien: 'uv-1' });
+    prisma.fileCv.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.updateProfile('tk-1', { defaultCvFileId: 'cv-other-user' }),
+    ).rejects.toThrow(NotFoundException);
+    expect(prisma.ungVien.update).not.toHaveBeenCalled();
+  });
+
+  it('applyParsedCvData chặn tạo thêm FileCv khi thư viện đã đủ 5 bản', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({ maUngVien: 'uv-1' });
+    prisma.fileCv.count.mockResolvedValue(5);
+
+    await expect(
+      service.applyParsedCvData('tk-1', {
+        skills: [],
+        experiences: [],
+        educations: [],
+        certificates: [],
+        fileName: 'cv6.pdf',
+        fileUrl: 'https://res.cloudinary.com/demo/raw/upload/cv6.pdf',
+      } as any),
+    ).rejects.toThrow('Thư viện CV đã đủ 5 bản');
+  });
+
+  it('deleteCvFile gỡ khóa ngoại donXinViec và tự chuyển CV mặc định sang bản kế tiếp', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({
+      maUngVien: 'uv-1',
+      maFileCvMacDinh: 'cv-1',
+    });
+    prisma.fileCv.findFirst
+      .mockResolvedValueOnce({ maFileCv: 'cv-1', maUngVien: 'uv-1' })
+      .mockResolvedValueOnce({
+        maFileCv: 'cv-2',
+        fileUrl: 'https://res.cloudinary.com/demo/raw/upload/cv2.pdf',
+        loaiFile: 'GENERATED',
+      });
+
+    await service.deleteCvFile('tk-1', 'cv-1');
+
+    expect(prisma.donXinViec.updateMany).toHaveBeenCalledWith({
+      where: { maFileCv: 'cv-1' },
+      data: { maFileCv: null },
+    });
+    expect(prisma.fileCv.delete).toHaveBeenCalledWith({
+      where: { maFileCv: 'cv-1' },
+    });
+    expect(prisma.ungVien.update).toHaveBeenCalledWith({
+      where: { maUngVien: 'uv-1' },
+      data: {
+        maFileCvMacDinh: 'cv-2',
+        cvUrl: 'https://res.cloudinary.com/demo/raw/upload/cv2.pdf',
+        loaiCvMacDinh: 'ONLINE',
+      },
+    });
+  });
+
+  it('getAppliedJobs luôn lọc deletedAt: null trên DonXinViec', async () => {
+    prisma.ungVien.findUnique.mockResolvedValue({ maUngVien: 'uv-1' });
+    prisma.donXinViec.findMany.mockResolvedValue([]);
+
+    await service.getAppliedJobs('tk-1');
+
+    expect(prisma.donXinViec.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { maUngVien: 'uv-1', deletedAt: null },
+      }),
+    );
+  });
 });

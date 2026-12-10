@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -35,11 +36,27 @@ export class ReviewsController {
   async getCompanyReviews(
     @Param('companyId') companyId: string,
     @Req() req: Request,
+    @Query('take') takeRaw?: string,
+    @Query('skip') skipRaw?: string,
   ) {
     const currentUserId = this.extractUserIdFromCookie(req);
+    const parsedTake =
+      takeRaw !== undefined ? Number.parseInt(takeRaw, 10) : undefined;
+    const parsedSkip =
+      skipRaw !== undefined ? Number.parseInt(skipRaw, 10) : undefined;
     return this.companyReviewsService.getCompanyReviews(
       companyId,
       currentUserId,
+      {
+        take:
+          parsedTake !== undefined && Number.isFinite(parsedTake)
+            ? parsedTake
+            : undefined,
+        skip:
+          parsedSkip !== undefined && Number.isFinite(parsedSkip)
+            ? parsedSkip
+            : undefined,
+      },
     );
   }
 

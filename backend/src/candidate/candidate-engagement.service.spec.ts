@@ -94,9 +94,9 @@ describe('CandidateEngagementService', () => {
 
     prisma.congViecDaLuu.findUnique.mockResolvedValueOnce(null);
     prisma.congViec.findFirst.mockResolvedValueOnce(null);
-    await expect(
-      service.toggleSavedJob('tk-1', 'job-deleted'),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.toggleSavedJob('tk-1', 'job-deleted')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('getFollowedCompanies trả về danh sách công ty kèm số tin đang tuyển', async () => {
@@ -149,6 +149,59 @@ describe('CandidateEngagementService', () => {
         cvUrl: 'https://cdn/generated.pdf',
         loaiCvMacDinh: 'ONLINE',
       },
+    });
+  });
+
+  it('replaceSkills khử trùng khi gửi 2 alias trỏ cùng 1 kỹ năng và xử lý P2002 khi tạo đồng thời', async () => {
+    prisma.kyNang.findMany.mockResolvedValue([
+      { maKyNang: 'sk-react', tenKyNang: 'ReactJS' },
+    ]);
+    prisma.skillAlias.findMany.mockResolvedValue([
+      {
+        tenAlias: 'React',
+        kyNang: { maKyNang: 'sk-react', tenKyNang: 'ReactJS' },
+      },
+    ]);
+    prisma.kyNang.create.mockRejectedValueOnce({ code: 'P2002' });
+    prisma.kyNang.findUnique.mockResolvedValueOnce({
+      maKyNang: 'sk-rust',
+      tenKyNang: 'Rust',
+    });
+
+    const res = await service.replaceSkills('tk-1', {
+      skills: [
+        { name: 'ReactJS', level: 'Nâng cao' },
+        { name: 'React', level: 'Cơ bản' },
+        { name: 'Rust', level: 'Trung bình' },
+      ],
+    });
+
+    expect(res.map((r) => r.skillId)).toEqual(['sk-react', 'sk-rust']);
+    expect(prisma.ungVienKyNang.createMany).toHaveBeenCalledWith({
+      data: [
+        { maUngVien: 'uv-1', maKyNang: 'sk-react', mucDo: 'Nâng cao' },
+        { maUngVien: 'uv-1', maKyNang: 'sk-rust', mucDo: 'Trung bình' },
+      ],
+    });
+  });
+
+  it('toggleSavedJob xử lý idempotent khi đụng P2002 hoặc P2025 lúc double-click', async () => {
+    prisma.congViecDaLuu.findUnique.mockResolvedValueOnce(null);
+    prisma.congViec.findFirst.mockResolvedValueOnce({ maCongViec: 'job-1' });
+    prisma.congViecDaLuu.create.mockRejectedValueOnce({ code: 'P2002' });
+    await expect(service.toggleSavedJob('tk-1', 'job-1')).resolves.toEqual({
+      saved: true,
+      message: 'Đã lưu việc làm',
+    });
+
+    prisma.congViecDaLuu.findUnique.mockResolvedValueOnce({
+      maUngVien: 'uv-1',
+      maCongViec: 'job-1',
+    });
+    prisma.congViecDaLuu.delete.mockRejectedValueOnce({ code: 'P2025' });
+    await expect(service.toggleSavedJob('tk-1', 'job-1')).resolves.toEqual({
+      saved: false,
+      message: 'Đã bỏ lưu việc làm',
     });
   });
 });

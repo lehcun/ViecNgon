@@ -6,6 +6,7 @@ import type {
 } from '@viecngon/types';
 import { formatJobData } from 'src/job/job.mapper';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { isPrismaErrorCode } from './candidate-skills.helper';
 
 const PUBLIC_JOB_STATUSES = new Set(['DA_DUYET', 'Đang tuyển', 'ACTIVE']);
 
@@ -70,9 +71,13 @@ export async function toggleSavedJobHelper(
   });
 
   if (existing) {
-    await prisma.congViecDaLuu.delete({
-      where: { maUngVien_maCongViec: key },
-    });
+    try {
+      await prisma.congViecDaLuu.delete({
+        where: { maUngVien_maCongViec: key },
+      });
+    } catch (error) {
+      if (!isPrismaErrorCode(error, 'P2025')) throw error;
+    }
     return { saved: false, message: 'Đã bỏ lưu việc làm' };
   }
 
@@ -84,6 +89,10 @@ export async function toggleSavedJobHelper(
     throw new NotFoundException('Không tìm thấy việc làm này.');
   }
 
-  await prisma.congViecDaLuu.create({ data: key });
+  try {
+    await prisma.congViecDaLuu.create({ data: key });
+  } catch (error) {
+    if (!isPrismaErrorCode(error, 'P2002')) throw error;
+  }
   return { saved: true, message: 'Đã lưu việc làm' };
 }

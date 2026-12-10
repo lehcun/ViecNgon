@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { CandidateSkillItem, FollowedCompanyItem } from '@viecngon/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { truncateText } from './candidate.mapper';
+import { resolveCandidateSkills } from './candidate-skills.helper';
 import {
   CreateLanguageDto,
   ReplaceCandidateSkillsDto,
@@ -33,56 +34,7 @@ export async function replaceCandidateSkillsHelper(
   const normalized = Array.from(uniqueMap.values());
 
   return prisma.$transaction(async (tx) => {
-    const resolved: Array<{
-      maKyNang: string;
-      tenKyNang: string;
-      mucDo: string | null;
-    }> = [];
-
-    if (normalized.length > 0) {
-      const [allSkills, allAliases] = await Promise.all([
-        tx.kyNang.findMany({
-          select: { maKyNang: true, tenKyNang: true },
-        }),
-        tx.skillAlias.findMany({
-          select: {
-            tenAlias: true,
-            maKyNang: true,
-            kyNang: { select: { maKyNang: true, tenKyNang: true } },
-          },
-        }),
-      ]);
-      const lookup = new Map<string, { maKyNang: string; tenKyNang: string }>(
-        allSkills.map((s) => [s.tenKyNang.trim().toLowerCase(), s]),
-      );
-      for (const alias of allAliases) {
-        const key = alias.tenAlias.trim().toLowerCase();
-        if (!lookup.has(key) && alias.kyNang) {
-          lookup.set(key, alias.kyNang);
-        }
-      }
-
-      for (const item of normalized) {
-        let skillRow = lookup.get(item.name.toLowerCase());
-        if (!skillRow) {
-          const created = await tx.kyNang.create({
-            data: {
-              tenKyNang: item.name,
-              trangThai: 'CHO_DUYET',
-              nguonTao: 'CANDIDATE',
-            },
-            select: { maKyNang: true, tenKyNang: true },
-          });
-          skillRow = created;
-          lookup.set(item.name.toLowerCase(), skillRow);
-        }
-        resolved.push({
-          maKyNang: skillRow.maKyNang,
-          tenKyNang: skillRow.tenKyNang,
-          mucDo: item.level,
-        });
-      }
-    }
+    const resolved = await resolveCandidateSkills(tx, normalized, 'CANDIDATE');
 
     await tx.ungVienKyNang.deleteMany({ where: { maUngVien } });
 
@@ -112,7 +64,9 @@ export async function createCandidateLanguageHelper(
   const tenNgoaiNgu = truncateText(dto.name, 50);
   const trinhDo = truncateText(dto.proficiency, 50);
   if (!tenNgoaiNgu || !trinhDo) {
-    throw new BadRequestException('Vui lòng nhập đầy đủ ngoại ngữ và trình độ.');
+    throw new BadRequestException(
+      'Vui lòng nhập đầy đủ ngoại ngữ và trình độ.',
+    );
   }
   const created = await prisma.ngoaiNgu.create({
     data: { maUngVien, tenNgoaiNgu, trinhDo },
@@ -144,7 +98,9 @@ export async function updateCandidateLanguageHelper(
       : existing.trinhDo;
 
   if (!tenNgoaiNgu || !trinhDo) {
-    throw new BadRequestException('Tên ngoại ngữ và trình độ không được trống.');
+    throw new BadRequestException(
+      'Tên ngoại ngữ và trình độ không được trống.',
+    );
   }
 
   const updated = await prisma.ngoaiNgu.update({

@@ -60,6 +60,18 @@ export async function deleteCandidateAccountHelper(
   const anonymizedEmail = `deleted+${account.maTaiKhoan.slice(0, 36)}@deleted.viecngo.id.vn`;
 
   await prisma.$transaction(async (tx) => {
+    // Gỡ khóa ngoại maFileCv (ON DELETE NO ACTION) và xóa PII trên đơn trước khi xóa FILE_CV
+    await tx.donXinViec.updateMany({
+      where: { maUngVien },
+      data: {
+        fileCvUrl: null,
+        maFileCv: null,
+        cvSnapshotJson: null,
+        identityCheckJson: null,
+        chiTiet: null,
+      },
+    });
+
     await Promise.all([
       tx.fileCv.deleteMany({ where: { maUngVien } }),
       tx.kinhNghiem.deleteMany({ where: { maUngVien } }),
@@ -79,17 +91,6 @@ export async function deleteCandidateAccountHelper(
         data: { usedAt: now },
       }),
     ]);
-
-    // Xóa PII trên đơn ứng tuyển nhưng giữ bản ghi thống kê ATS
-    await tx.donXinViec.updateMany({
-      where: { maUngVien },
-      data: {
-        fileCvUrl: null,
-        maFileCv: null,
-        cvSnapshotJson: null,
-        chiTiet: null,
-      },
-    });
 
     await tx.ungVien.update({
       where: { maUngVien },
@@ -112,6 +113,7 @@ export async function deleteCandidateAccountHelper(
       where: { maTaiKhoan: userId },
       data: {
         email: anonymizedEmail,
+        canonicalEmail: null,
         tenNguoiDung: 'Tài khoản đã xóa',
         sdt: null,
         matKhau: null,

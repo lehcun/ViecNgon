@@ -42,6 +42,7 @@ import {
 import {
   formatAppliedJobsList,
   formatCandidateProfile,
+  parseSafeDate,
   truncateText,
 } from './candidate.mapper';
 import { ApplyParsedCvDto } from './dto/apply-parsed-cv.dto';
@@ -64,12 +65,6 @@ import {
   MIN_PROFILE_COMPLETION_FOR_CV,
   calculateCandidateProfileCompletion,
 } from './utils/profile-completion.util';
-
-interface MockMulterFile {
-  originalname: string;
-  buffer: Buffer;
-  mimetype: string;
-}
 
 @Injectable()
 export class CandidateService {
@@ -165,19 +160,55 @@ export class CandidateService {
         ? (truncateText(data.personalLink, 255) ?? null)
         : undefined;
 
+    let parsedDateOfBirth: Date | undefined;
+    if (data.dateOfBirth) {
+      const safeDob = parseSafeDate(data.dateOfBirth);
+      if (!safeDob) {
+        throw new BadRequestException('Ngày sinh không hợp lệ.');
+      }
+      parsedDateOfBirth = safeDob;
+    }
+
+    const safeUserName = truncateText(data.userName, 100);
+    const safePhoneNumber = truncateText(data.phoneNumber, 20);
+
     return this.prisma.$transaction(async (tx) => {
-      if (data.userName || data.phoneNumber) {
+      if (data.defaultCvFileId) {
+        const candidate = await tx.ungVien.findUnique({
+          where: { maTaiKhoan: userId },
+          select: { maUngVien: true },
+        });
+        const ownedFile = candidate
+          ? await tx.fileCv.findFirst({
+              where: {
+                maFileCv: data.defaultCvFileId,
+                maUngVien: candidate.maUngVien,
+              },
+              select: { maFileCv: true },
+            })
+          : null;
+        if (!ownedFile) {
+          throw new NotFoundException(
+            'Không tìm thấy file CV mặc định thuộc hồ sơ của bạn.',
+          );
+        }
+      }
+
+      if (safeUserName || safePhoneNumber) {
         await tx.taiKhoan.update({
           where: { maTaiKhoan: userId },
-          data: { tenNguoiDung: data.userName, sdt: data.phoneNumber },
+          data: {
+            ...(safeUserName ? { tenNguoiDung: safeUserName } : {}),
+            ...(safePhoneNumber ? { sdt: safePhoneNumber } : {}),
+          },
         });
       }
 
       const updatedProfile = await tx.ungVien.update({
         where: { maTaiKhoan: userId },
         data: {
-          tenUngVien: data.userName || undefined,
-          ngaySinh: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
+          tenUngVien: safeUserName || undefined,
+          ngaySinh: parsedDateOfBirth,
           gioiTinh: data.gender,
           soNamKinhNghiem: data.yearsOfExperience,
           avatarUrl: data.avatarUrl,
@@ -326,7 +357,7 @@ export class CandidateService {
     };
   }
 
-  async uploadGeneratedCv(maTaiKhoan: string, file: MockMulterFile) {
+  async uploadGeneratedCv(maTaiKhoan: string, file: UploadedBinaryFile) {
     if (!file) throw new BadRequestException('Không tìm thấy file CV.');
     const { ungVien, completion } =
       await this.getCandidateWithCompletionRelations(maTaiKhoan);
@@ -344,20 +375,15 @@ export class CandidateService {
     );
   }
 
-  async uploadDirectCvFile(maTaiKhoan: string, file: MockMulterFile) {
+  async uploadDirectCvFile(maTaiKhoan: string, file: UploadedBinaryFile) {
     if (!file) throw new BadRequestException('Không tìm thấy file CV.');
     const candidate = await this.getCandidateByUserId(maTaiKhoan);
-    return this.saveUploadedCvFile(
-      candidate.maUngVien,
-      file,
-      'PDF',
-      'UPLOAD',
-    );
+    return this.saveUploadedCvFile(candidate.maUngVien, file, 'PDF', 'UPLOAD');
   }
 
   private async saveUploadedCvFile(
     maUngVien: string,
-    file: MockMulterFile,
+    file: UploadedBinaryFile,
     cvType: 'ONLINE' | 'PDF',
     sourceType: 'UPLOAD' | 'GENERATED' = 'UPLOAD',
   ) {
@@ -386,6 +412,13 @@ export class CandidateService {
         'CV_ViecNgon.pdf';
 
       return await this.prisma.$transaction(async (tx) => {
+        const currentCount = await tx.fileCv.count({ where: { maUngVien } });
+        if (currentCount >= MAX_CANDIDATE_CV_FILES) {
+          throw new BadRequestException(
+            'Thư viện CV đã đủ 5 bản. Vui lòng xóa bớt CV cũ trước khi tải lên.',
+          );
+        }
+
         const newFileCv = await tx.fileCv.create({
           data: {
             tenFile: safeFileName,
@@ -441,7 +474,7 @@ export class CandidateService {
   async getAppliedJobs(userId: string) {
     const candidate = await this.getCandidateByUserId(userId);
     const applications = await this.prisma.donXinViec.findMany({
-      where: { maUngVien: candidate.maUngVien },
+      where: { maUngVien: candidate.maUngVien, deletedAt: null },
       orderBy: { ngayNop: 'desc' },
       include: {
         danhGias: {
@@ -487,6 +520,11 @@ export class CandidateService {
     userId: string,
     dto: DeleteCandidateAccountDto,
   ): Promise<DeleteCandidateAccountResponse> {
-    return deleteCandidateAccountHelper(this.prisma, this.auditLog, userId, dto);
+    return deleteCandidateAccountHelper(
+      this.prisma,
+      this.auditLog,
+      userId,
+      dto,
+    );
   }
 }
