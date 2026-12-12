@@ -55,4 +55,26 @@ describe("Edge middleware", () => {
     );
     expect(res.headers.get("set-cookie")).toContain("access_token=;");
   });
+
+  it("từ chối token thiếu exp và xóa cookie rác trên trang auth", () => {
+    const tokenWithoutExp = makeJwt({ role: "UNGVIEN" });
+    const protectedRes = middleware(
+      new NextRequest("http://localhost:3000/cv", {
+        headers: { cookie: `access_token=${tokenWithoutExp}` },
+      }),
+    );
+    expect(protectedRes.status).toBe(307);
+    expect(protectedRes.headers.get("location")).toBe(
+      "http://localhost:3000/login?callbackUrl=%2Fcv",
+    );
+    expect(protectedRes.headers.get("set-cookie")).toContain("access_token=;");
+
+    const authRes = middleware(
+      new NextRequest("http://localhost:3000/login", {
+        headers: { cookie: `access_token=malformed` },
+      }),
+    );
+    expect(authRes.status).toBe(200);
+    expect(authRes.headers.get("set-cookie")).toContain("access_token=;");
+  });
 });

@@ -34,9 +34,9 @@ function decodeToken(token: string): DecodedToken | null {
 
     if (!parsed?.role) return null;
 
-    // Kiểm tra thời hạn exp (exp tính bằng giây, Date.now() tính bằng ms)
+    // Kiểm tra thời hạn exp (bắt buộc có exp dạng số; thiếu exp coi như hết hạn)
     const isExpired =
-      typeof parsed.exp === "number" ? parsed.exp * 1000 < Date.now() : false;
+      typeof parsed.exp === "number" ? parsed.exp * 1000 < Date.now() : true;
 
     return {
       role: parsed.role,
@@ -125,7 +125,7 @@ const routeAccessRules = [
   { prefix: "/dashboard", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
   { prefix: "/my-jobs", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
   { prefix: "/cv-profile", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
-  { prefix: "/cv/", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
+  { prefix: "/cv", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
   { prefix: "/cv-template", allowedRoles: ["UNGVIEN"], loginUrl: "/login" },
   {
     regex: /^\/notifications(\/|$)/,
@@ -148,6 +148,15 @@ const routeAccessRules = [
     loginUrl: "/login",
   },
 ];
+
+function matchesPrefix(normalizedPath: string, prefix: string): boolean {
+  const cleanPrefix =
+    prefix.length > 1 && prefix.endsWith("/") ? prefix.slice(0, -1) : prefix;
+  return (
+    normalizedPath === cleanPrefix ||
+    normalizedPath.startsWith(`${cleanPrefix}/`)
+  );
+}
 
 export function middleware(request: NextRequest) {
   const token = request.cookies.get("access_token")?.value;
@@ -186,10 +195,7 @@ export function middleware(request: NextRequest) {
   }
 
   // 1. NẾU LÀ TRANG AUTH CÔNG KHAI (Login, Register, Forgot Password...)
-  const isAuthPage = authRoutes.some(
-    (authPath) =>
-      normalizedPath === authPath || normalizedPath.startsWith(`${authPath}/`),
-  );
+  const isAuthPage = authRoutes.includes(normalizedPath);
 
   if (isAuthPage) {
     // 1.1. Nếu người dùng ĐÃ ĐĂNG NHẬP VỚI TOKEN HỢP LỆ -> Chuyển hướng về Dashboard tương ứng
@@ -201,42 +207,22 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL(redirectTo, request.url));
     }
 
-    // 1.2. Nếu CHƯA ĐĂNG NHẬP hoặc TOKEN ĐÃ HẾT HẠN:
-    // Cho phép xem trang auth bình thường! (nếu token hết hạn thì xóa cookie để dọn dẹp)
+    // 1.2. Nếu CHƯA ĐĂNG NHẬP hoặc TOKEN KHÔNG HỢP LỆ / HẾT HẠN:
+    // Cho phép xem trang auth bình thường và xóa cookie rác nếu có
     const response = NextResponse.next();
-    if (token && decoded?.isExpired) {
+    if (token && !isTokenValid) {
       response.cookies.delete("access_token");
     }
     return response;
   }
 
-  // 2. NẾU TOKEN ĐÃ HẾT HẠN (Expired) KHI VÀO TRANG BẢO VỆ:
-  // Xóa sạch cookie rác và bắt buộc đăng nhập lại
-  if (token && decoded?.isExpired) {
-    for (const rule of routeAccessRules) {
-      if (normalizedPath === rule.loginUrl) continue;
-
-      const isMatch = rule.prefix
-        ? normalizedPath.startsWith(rule.prefix)
-        : rule.regex && rule.regex.test(normalizedPath);
-
-      if (isMatch) {
-        const loginUrl = new URL(rule.loginUrl, request.url);
-        loginUrl.searchParams.set("callbackUrl", path);
-        const response = NextResponse.redirect(loginUrl);
-        response.cookies.delete("access_token");
-        return response;
-      }
-    }
-  }
-
-  // 3. KIỂM TRA QUYỀN TRUY CẬP (RBAC Access Control)
+  // 2. KIỂM TRA QUYỀN TRUY CẬP (RBAC Access Control)
   for (const rule of routeAccessRules) {
     // Tuyệt đối không áp dụng quy tắc nếu đang ở chính trang loginUrl của rule
     if (normalizedPath === rule.loginUrl) continue;
 
     const isMatch = rule.prefix
-      ? normalizedPath.startsWith(rule.prefix)
+      ? matchesPrefix(normalizedPath, rule.prefix)
       : rule.regex && rule.regex.test(normalizedPath);
 
     if (isMatch) {
