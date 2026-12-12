@@ -6,7 +6,7 @@ import type {
   UpdateApplicationStatusResponse,
 } from "@viecngon/types";
 import { toast } from "react-hot-toast";
-import { applicationKeys } from "@/queries/queryKeys";
+import { applicationKeys, recruiterKeys } from "@/queries/queryKeys";
 
 export const useUpdateApplicationStatus = () => {
   const queryClient = useQueryClient();
@@ -17,7 +17,7 @@ export const useUpdateApplicationStatus = () => {
     UpdateApplicationStatusPayload,
     {
       prevDetail?: ApplicationDetailResponse;
-      prevList?: ApplicationItem[];
+      prevLists: Array<[readonly unknown[], ApplicationItem[] | undefined]>;
       maDon: string;
     }
   >({
@@ -56,18 +56,19 @@ export const useUpdateApplicationStatus = () => {
       return res.json();
     },
     onMutate: async ({ maDon, status }) => {
+      const employerListsKey = [...applicationKeys.all, "employer"] as const;
       await Promise.all([
         queryClient.cancelQueries({ queryKey: ["application-detail", maDon] }),
-        queryClient.cancelQueries({ queryKey: ["employer-candidates"] }),
+        queryClient.cancelQueries({ queryKey: employerListsKey }),
       ]);
 
       const prevDetail = queryClient.getQueryData<ApplicationDetailResponse>([
         "application-detail",
         maDon,
       ]);
-      const prevList = queryClient.getQueryData<ApplicationItem[]>([
-        "employer-candidates",
-      ]);
+      const prevLists = queryClient.getQueriesData<ApplicationItem[]>({
+        queryKey: employerListsKey,
+      });
 
       if (prevDetail) {
         queryClient.setQueryData<ApplicationDetailResponse>(
@@ -76,16 +77,15 @@ export const useUpdateApplicationStatus = () => {
         );
       }
 
-      if (prevList) {
-        queryClient.setQueryData<ApplicationItem[]>(
-          ["employer-candidates"],
-          prevList.map((item) =>
+      queryClient.setQueriesData<ApplicationItem[]>(
+        { queryKey: employerListsKey },
+        (old) =>
+          old?.map((item) =>
             item.applicationId === maDon ? { ...item, status } : item,
           ),
-        );
-      }
+      );
 
-      return { prevDetail, prevList, maDon };
+      return { prevDetail, prevLists, maDon };
     },
     onSuccess: (data, variables) => {
       if (data?.emailWarning) {
@@ -102,9 +102,8 @@ export const useUpdateApplicationStatus = () => {
         queryKey: ["application-detail", variables.maDon],
       });
       void queryClient.invalidateQueries({ queryKey: applicationKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["employer-candidates"] });
-      void queryClient.invalidateQueries({ queryKey: ["employer-application"] });
-      void queryClient.invalidateQueries({ queryKey: ["recruiterProfile"] });
+      void queryClient.invalidateQueries({ queryKey: recruiterKeys.profile() });
+      void queryClient.invalidateQueries({ queryKey: recruiterKeys.all });
     },
     onError: (error, _variables, context) => {
       if (context?.prevDetail) {
@@ -113,8 +112,10 @@ export const useUpdateApplicationStatus = () => {
           context.prevDetail,
         );
       }
-      if (context?.prevList) {
-        queryClient.setQueryData(["employer-candidates"], context.prevList);
+      if (context?.prevLists) {
+        for (const [key, snapshot] of context.prevLists) {
+          queryClient.setQueryData(key, snapshot);
+        }
       }
       toast.error(error.message);
     },

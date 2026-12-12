@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { AppliedJobItem } from "@viecngon/types";
+import { candidateKeys } from "@/queries/queryKeys";
 
 // Hàm fetch API lấy danh sách việc làm đã ứng tuyển
 const fetchAppliedJobs = async (): Promise<AppliedJobItem[]> => {
@@ -17,7 +18,7 @@ const fetchAppliedJobs = async (): Promise<AppliedJobItem[]> => {
   );
 
   if (!response.ok) {
-    const errorData = await response.json();
+    const errorData = await response.json().catch(() => ({}));
     throw new Error(
       errorData.message || "Không thể lấy danh sách việc làm đã ứng tuyển",
     );
@@ -34,7 +35,7 @@ export const useAppliedJobs = () => {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["appliedJobs"],
+    queryKey: candidateKeys.appliedJobs(),
     queryFn: fetchAppliedJobs,
     staleTime: 1000 * 60 * 5, // Cache trong 5 phút
     retry: 1,

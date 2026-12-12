@@ -18,7 +18,7 @@ import type {
 } from "@viecngon/types";
 import { toast } from "react-hot-toast";
 import { API_BASE_URL } from "@/lib/env";
-import { adminSkillKeys } from "@/queries/queryKeys";
+import { adminSkillKeys, skillKeys } from "@/queries/queryKeys";
 
 async function requestAdminSkillsApi<T>(
   endpoint: string,
@@ -93,7 +93,7 @@ export function useCreateAdminSkill() {
     onSuccess: (data) => {
       toast.success(data.message);
       void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: skillKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể thêm kỹ năng mới.");
@@ -121,7 +121,7 @@ export function useUpdateAdminSkill() {
     onSuccess: (data) => {
       toast.success(data.message);
       void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: skillKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể đổi tên kỹ năng.");
@@ -149,7 +149,7 @@ export function useMergeAdminSkill() {
     onSuccess: (data) => {
       toast.success(data.message);
       void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: skillKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể gộp kỹ năng.");
@@ -170,7 +170,7 @@ export function useDeleteAdminSkill() {
     onSuccess: (data) => {
       toast.success(data.message);
       void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: skillKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể xóa kỹ năng.");
@@ -191,7 +191,7 @@ export function useApproveAdminSkill() {
     onSuccess: (data) => {
       toast.success(data.message);
       void queryClient.invalidateQueries({ queryKey: adminSkillKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["skills"] });
+      void queryClient.invalidateQueries({ queryKey: skillKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Không thể duyệt kỹ năng.");

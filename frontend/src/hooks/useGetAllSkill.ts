@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { SkillResponse } from "@viecngon/types";
+import { skillKeys } from "@/queries/queryKeys";
 
 const fetchAllSkill = async (): Promise<SkillResponse[]> => {
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/skill/all`, {
@@ -7,6 +8,7 @@ const fetchAllSkill = async (): Promise<SkillResponse[]> => {
     headers: {
       "Content-Type": "application/json",
     },
+    credentials: "include",
   });
 
   if (!response.ok) {
@@ -20,7 +22,7 @@ const fetchAllSkill = async (): Promise<SkillResponse[]> => {
 
 export const useAllSkill = () => {
   const query = useQuery({
-    queryKey: ["allSkill"],
+    queryKey: skillKeys.all,
     queryFn: () => fetchAllSkill(),
 
     refetchOnWindowFocus: false,

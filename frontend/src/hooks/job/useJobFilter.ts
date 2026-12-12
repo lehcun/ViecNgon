@@ -15,6 +15,7 @@ const fetchJobs = async (filters: JobFilterParams): Promise<JobResponse> => {
 
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL}/job?${params.toString()}`,
+    { credentials: "include" },
   );
 
   if (!response.ok) {

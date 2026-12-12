@@ -9,6 +9,7 @@ import type {
 } from "@viecngon/types";
 import { EMPLOYER_JOBS_QUERY_KEY } from "./useEmployerJobs";
 import { API_BASE_URL } from "@/lib/env";
+import { recruiterKeys } from "@/queries/queryKeys";
 
 /**
  * Hook fetch chi tiết một tin tuyển dụng của NTD để xem hoặc fill form sửa
@@ -74,7 +75,7 @@ export function useUpdateEmployerJob(jobId: string) {
       toast.success("Cập nhật tin tuyển dụng thành công!");
       void queryClient.invalidateQueries({ queryKey: EMPLOYER_JOBS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ["employerJobDetail", jobId] });
-      void queryClient.invalidateQueries({ queryKey: ["recruiterMetrics"] });
+      void queryClient.invalidateQueries({ queryKey: recruiterKeys.all });
       router.push("/employer-jobs");
     },
     onError: (error) => {

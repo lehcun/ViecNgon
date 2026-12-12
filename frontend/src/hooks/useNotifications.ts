@@ -104,11 +104,17 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
       const previousListData = queryClient.getQueryData<NotificationListResponse>(listQueryKey);
       const previousUnreadCount = queryClient.getQueryData<UnreadCountResponse>(unreadCountKey);
 
+      const wasAlreadyRead = previousListData?.data.some(
+        (item) => item.id === id && item.status === "DA_DOC",
+      );
+
       // 3. Optimistic Update trong Cache danh sách
       queryClient.setQueriesData<NotificationListResponse>(
         { queryKey: ["candidate-notifications"] },
         (old) => {
           if (!old) return old;
+          const target = old.data.find((item) => item.id === id);
+          if (target?.status === "DA_DOC") return old;
 
           const updatedData = old.data.map((item) =>
             item.id === id ? { ...item, status: "DA_DOC" as const } : item,
@@ -124,10 +130,12 @@ export const useNotifications = (options: UseNotificationsOptions = {}) => {
       );
 
       // 4. Optimistic Update cho số đếm chưa đọc
-      queryClient.setQueryData<UnreadCountResponse>(unreadCountKey, (old) => {
-        if (!old) return { count: 0 };
-        return { count: Math.max(0, old.count - 1) };
-      });
+      if (!wasAlreadyRead) {
+        queryClient.setQueryData<UnreadCountResponse>(unreadCountKey, (old) => {
+          if (!old) return { count: 0 };
+          return { count: Math.max(0, old.count - 1) };
+        });
+      }
 
       return { previousListData, previousUnreadCount };
     },
