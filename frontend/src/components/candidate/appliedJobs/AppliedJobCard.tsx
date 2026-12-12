@@ -212,12 +212,14 @@ export default function AppliedJobCard({
           )}
         </div>
       )}
-      <WithdrawApplicationModal
-        isOpen={isWithdrawOpen}
-        applicationId={item.applicationId}
-        jobTitle={item.job.title}
-        onClose={() => setIsWithdrawOpen(false)}
-      />
+      {isWithdrawOpen && (
+        <WithdrawApplicationModal
+          isOpen={isWithdrawOpen}
+          applicationId={item.applicationId}
+          jobTitle={item.job.title}
+          onClose={() => setIsWithdrawOpen(false)}
+        />
+      )}
     </article>
   );
 }

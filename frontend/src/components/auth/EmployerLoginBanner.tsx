@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import Image from "next/image";
 
 export default function EmployerLoginBanner() {
@@ -18,9 +17,12 @@ export default function EmployerLoginBanner() {
         <div className="absolute w-80 h-80 bg-linear-to-br from-primary to-[#0f2a5c] rounded-full shadow-2xl"></div>
 
         {/* Ảnh nhân vật HR - Thay link ảnh này bằng ảnh thật của bạn sau */}
-        <img
+        <Image
           src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=800&auto=format&fit=crop"
           alt="HR Manager"
+          width={256}
+          height={340}
+          unoptimized
           className="absolute bottom-10 w-64 h-auto object-contain drop-shadow-2xl z-10 rounded-b-full mask-image-gradient"
           style={{
             maskImage: "linear-gradient(to top, transparent, black 20%)",

@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import type { InterviewScheduleItem } from "@viecngon/types";
 import { buildGoogleCalendarUrl, downloadIcsFile } from "@/lib/calendar";
-import { formatDateVN } from "@/lib/formatters";
+import { formatDateVN, toSafeHttpUrl } from "@/lib/formatters";
 import { InterviewResponseActions } from "./InterviewResponseActions";
 
 interface InterviewDetailsProps {
@@ -209,18 +209,21 @@ export default function InterviewDetails({
           </div>
         </div>
 
-        {(meetingLink || calendarPayload) && (
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {meetingLink && (
-              <a
-                href={meetingLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors"
-              >
-                <MonitorPlay size={15} /> Tham gia Google Meet
-              </a>
-            )}
+        {(() => {
+          const safeMeetingUrl = toSafeHttpUrl(meetingLink);
+          if (!safeMeetingUrl && !calendarPayload) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {safeMeetingUrl && (
+                <a
+                  href={safeMeetingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors"
+                >
+                  <MonitorPlay size={15} /> Tham gia Google Meet
+                </a>
+              )}
             {calendarPayload && (
               <>
                 <a
@@ -242,8 +245,9 @@ export default function InterviewDetails({
                 </button>
               </>
             )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {applicationId && latestInterview && (
           <InterviewResponseActions

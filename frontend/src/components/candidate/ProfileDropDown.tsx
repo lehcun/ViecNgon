@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import {
   LogOut,
   LayoutDashboard,
@@ -33,9 +34,12 @@ export default function ProfileDropdown({
       {/* Vùng hiển thị Avatar trên thanh Nav */}
       <div className="flex items-center gap-2">
         {user?.avatarUrl ? (
-          <img
+          <Image
             src={user.avatarUrl}
-            alt={user.name}
+            alt={user.name || "Avatar"}
+            width={32}
+            height={32}
+            unoptimized
             className="w-8 h-8 rounded-full object-cover shadow-sm group-hover:shadow-md transition-all"
           />
         ) : (
@@ -53,9 +57,12 @@ export default function ProfileDropdown({
         {/* Header của Dropdown (Thông tin User) */}
         <div className="flex items-center gap-3 p-4 border-b border-slate-100 bg-slate-50/50">
           {user?.avatarUrl ? (
-            <img
+            <Image
               src={user.avatarUrl}
-              alt={user.name}
+              alt={user.name || "Avatar"}
+              width={44}
+              height={44}
+              unoptimized
               className="w-11 h-11 rounded-full object-cover shadow-inner"
             />
           ) : (

@@ -26,6 +26,7 @@ import {
   useResubmitKyb,
 } from "@/hooks/employer/useEmployerKyb";
 import { useAuthStore } from "@/store/authStore";
+import { API_BASE_URL } from "@/lib/env";
 
 function ResubmitKybForm({ kyb }: { kyb: EmployerKybStatusResponse }) {
   const [taxCode, setTaxCode] = useState(kyb.taxCode ?? "");
@@ -164,7 +165,7 @@ export default function EmployerPendingApprovalPage() {
   const handleCheckApprovalStatus = async () => {
     setIsCheckingSession(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/me`, {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
         credentials: "include",
       });
       if (res.ok) {
@@ -179,6 +180,8 @@ export default function EmployerPendingApprovalPage() {
       }
       await refetch();
       toast("Hồ sơ vẫn đang trong quá trình xét duyệt.");
+    } catch {
+      toast.error("Không thể kiểm tra trạng thái hồ sơ. Vui lòng thử lại.");
     } finally {
       setIsCheckingSession(false);
     }

@@ -12,7 +12,7 @@ import {
   MapPin,
   Link as LinkIcon,
 } from "lucide-react";
-import { formatDateVN } from "@/lib/formatters";
+import { formatDateVN, sanitizeRichHtml, toSafeHttpUrl } from "@/lib/formatters";
 import type { CandidateProfileResponse } from "@viecngon/types";
 
 interface CandidateProfileHeaderCardProps {
@@ -112,24 +112,27 @@ export default function CandidateProfileHeaderCard({
           </div>
           <div className="flex items-center gap-2.5 text-sm text-text-secondary">
             <LinkIcon size={16} className="text-text-subtle shrink-0" />
-            {candidateProfile.personalLink || candidateProfile.cvUrl ? (
-              <Link
-                href={
-                  (candidateProfile.personalLink || candidateProfile.cvUrl || "").startsWith("http")
-                    ? (candidateProfile.personalLink || candidateProfile.cvUrl || "")
-                    : `https://${candidateProfile.personalLink || candidateProfile.cvUrl || ""}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline truncate max-w-50"
-              >
-                {(candidateProfile.personalLink || candidateProfile.cvUrl || "").replace(/^https?:\/\//, "")}
-              </Link>
-            ) : (
-              <span className="text-text-subtle italic">
-                Chưa cập nhật website / link
-              </span>
-            )}
+            {(() => {
+              const rawLink = candidateProfile.personalLink || candidateProfile.cvUrl || "";
+              const safeHref = toSafeHttpUrl(rawLink, true);
+              if (safeHref) {
+                return (
+                  <Link
+                    href={safeHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline truncate max-w-50"
+                  >
+                    {rawLink.trim().replace(/^https?:\/\//i, "")}
+                  </Link>
+                );
+              }
+              return (
+                <span className="text-text-subtle italic">
+                  {rawLink ? rawLink : "Chưa cập nhật website / link"}
+                </span>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -151,7 +154,9 @@ export default function CandidateProfileHeaderCard({
         {candidateProfile.aboutMe ? (
           <div
             className="prose prose-slate prose-li:marker:text-primary max-w-none text-text-secondary text-sm leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: candidateProfile.aboutMe }}
+            dangerouslySetInnerHTML={{
+              __html: sanitizeRichHtml(candidateProfile.aboutMe),
+            }}
           />
         ) : (
           <p className="text-sm text-text-muted italic">

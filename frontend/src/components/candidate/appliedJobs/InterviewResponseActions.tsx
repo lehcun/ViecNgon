@@ -35,6 +35,7 @@ export function InterviewResponseActions({
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState("");
 
+  const [nowMs] = useState(() => Date.now());
   const normalizedKey = normalizeStatusKey(interview.status);
   const isCancelled =
     normalizedKey.includes("HUY") || normalizedKey.includes("CANCEL");
@@ -45,7 +46,7 @@ export function InterviewResponseActions({
   const isPast = Boolean(
     scheduledDate &&
     !Number.isNaN(scheduledDate.getTime()) &&
-    scheduledDate.getTime() <= Date.now(),
+    scheduledDate.getTime() <= nowMs,
   );
 
   if (isAlreadyResponded) {

@@ -10,6 +10,7 @@ import {
   FolderGit2,
 } from "lucide-react";
 import type { CandidateProfileResponse } from "@viecngon/types";
+import { toSafeHttpUrl } from "@/lib/formatters";
 
 import CandidateLanguagesSection from "./CandidateLanguagesSection";
 import CandidateSkillsSection from "./CandidateSkillsSection";
@@ -87,23 +88,23 @@ export default function CandidateShowcaseSections({
                 </div>
               </div>
 
-              {item.projectUrl && (
-                <div className="mb-2">
-                  <Link
-                    href={
-                      item.projectUrl.startsWith("http")
-                        ? item.projectUrl
-                        : `https://${item.projectUrl}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
-                  >
-                    <ExternalLink size={12} />
-                    {item.projectUrl}
-                  </Link>
-                </div>
-              )}
+              {(() => {
+                const safeProjectUrl = toSafeHttpUrl(item.projectUrl, true);
+                if (!safeProjectUrl) return null;
+                return (
+                  <div className="mb-2">
+                    <Link
+                      href={safeProjectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium"
+                    >
+                      <ExternalLink size={12} />
+                      {item.projectUrl}
+                    </Link>
+                  </div>
+                );
+              })()}
 
               {item.description && (
                 <p className="text-sm text-text-secondary whitespace-pre-line leading-relaxed">

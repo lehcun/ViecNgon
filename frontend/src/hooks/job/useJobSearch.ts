@@ -144,6 +144,7 @@ export const useJobSearch = () => {
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isError: query.isError,
+    refetch: query.refetch,
     updateFilter,
     updateMultipleFilters,
     clearAllFilters,

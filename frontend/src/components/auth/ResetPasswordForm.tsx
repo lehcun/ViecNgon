@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Lock } from "lucide-react";
@@ -41,6 +41,15 @@ export default function ResetPasswordForm({ portal }: ResetPasswordFormProps) {
   const [isCompleted, setIsCompleted] = useState(false);
 
   const { resetPassword, isPending } = useResetPassword();
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const loginHref = portal === "employer" ? "/employer/login" : "/login";
   const forgotHref =
@@ -85,7 +94,7 @@ export default function ResetPasswordForm({ portal }: ResetPasswordFormProps) {
       });
       toast.success(res.message || "Đặt lại mật khẩu thành công!");
       setIsCompleted(true);
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         router.push(loginHref);
       }, 1500);
     } catch (err) {

@@ -17,7 +17,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { JobDetailResponse } from "@viecngon/types";
-import { formatDateVN } from "@/lib/formatters";
+import { formatDateVN, sanitizeRichHtml } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import {
   CompanyApplicationLockBanner,
@@ -109,7 +109,7 @@ export default function JobDetailMain({
       return (
         <div
           className="prose prose-slate max-w-none text-slate-700 leading-relaxed text-sm sm:text-base prose-headings:font-bold prose-a:text-primary hover:prose-a:underline"
-          dangerouslySetInnerHTML={{ __html: content }}
+          dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(content) }}
         />
       );
     }

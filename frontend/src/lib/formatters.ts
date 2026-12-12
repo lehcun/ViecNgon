@@ -177,6 +177,27 @@ function isSafeLinkHref(rawHref: string): boolean {
   }
 }
 
+export function toSafeHttpUrl(
+  rawUrl: string | null | undefined,
+  prependHttpsIfBare = false,
+): string | null {
+  const trimmed = (rawUrl ?? "").trim();
+  if (!trimmed) return null;
+  const candidate =
+    prependHttpsIfBare && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function serializeSafeNode(node: Node): string {
   if (node.nodeType === 3) {
     return escapeHtmlText(node.textContent ?? "");

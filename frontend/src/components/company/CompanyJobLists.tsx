@@ -9,13 +9,12 @@ import {
   CircleDollarSign,
   Crown,
   Flame,
-  Heart,
 } from "lucide-react";
-import toast from "react-hot-toast";
 import type {
   CompanyDetailResponse,
   JobPromotionBadge,
 } from "@viecngon/types";
+import { SaveJobButton } from "@/components/job/SaveJobButton";
 import { EmptyState, JobCardSkeleton } from "@/components/ui/StateViews";
 import { cn } from "@/lib/utils";
 
@@ -79,7 +78,6 @@ export default function CompanyJobLists({
   jobs?: CompanyDetailResponse["activeJobs"];
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
 
   if (totalJobs === undefined || jobs === undefined) {
     return (
@@ -113,7 +111,6 @@ export default function CompanyJobLists({
     activeJob.promotionBadge === "DIAMOND" ||
     activeJob.promotionBadge === "HOT" ||
     (activeJob.priorityLevel ?? 0) >= 2;
-  const isSaved = savedIds.has(activeJob.id);
 
   const handlePrev = () => {
     setCurrentIndex((prev) => (prev - 1 + jobs.length) % jobs.length);
@@ -121,20 +118,6 @@ export default function CompanyJobLists({
 
   const handleNext = () => {
     setCurrentIndex((prev) => (prev + 1) % jobs.length);
-  };
-
-  const handleToggleSave = (jobId: string) => {
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(jobId)) {
-        next.delete(jobId);
-        toast("Đã bỏ lưu việc làm");
-      } else {
-        next.add(jobId);
-        toast.success("Đã lưu việc làm!");
-      }
-      return next;
-    });
   };
 
   return (
@@ -207,19 +190,7 @@ export default function CompanyJobLists({
           >
             {activeJob.title}
           </Link>
-          <button
-            type="button"
-            onClick={() => handleToggleSave(activeJob.id)}
-            aria-label={isSaved ? "Bỏ lưu việc làm" : "Lưu việc làm"}
-            className={cn(
-              "p-1 rounded-full transition-colors shrink-0",
-              isSaved
-                ? "text-danger"
-                : "text-text-placeholder hover:text-danger",
-            )}
-          >
-            <Heart size={18} fill={isSaved ? "currentColor" : "none"} />
-          </button>
+          <SaveJobButton jobId={activeJob.id} size="sm" className="shrink-0" />
         </div>
 
         <div className="mt-2.5 flex items-center gap-1.5 text-xs text-text-secondary">
