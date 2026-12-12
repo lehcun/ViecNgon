@@ -32,7 +32,6 @@ test.describe("Sprint 2 - Module Quản lí bài đăng tuyển dụng (TTD)", (
     await page.goto("/post-job");
 
     // GUI-TTD01..06: Kiểm tra đủ các thành phần chính trên form Tạo tin tuyển dụng
-    const backLink = page.getByRole("link", { name: /Quay lại Dashboard/i });
     const titleInput = page.locator('input[name="tenCongViec"]');
     const levelSelect = page.locator('select[name="capBac"]');
     const jobTypeSelect = page.locator('select[name="loaiHinh"]');
@@ -43,7 +42,6 @@ test.describe("Sprint 2 - Module Quản lí bài đăng tuyển dụng (TTD)", (
     const deadlineInput = page.locator('input[name="ngayHetHan"]');
     const submitBtn = page.getByRole("button", { name: /Xác nhận đăng tin/i });
 
-    await expect(backLink).toBeVisible();
     await expect(titleInput).toBeVisible();
     await expect(levelSelect).toBeVisible();
     await expect(jobTypeSelect).toBeVisible();

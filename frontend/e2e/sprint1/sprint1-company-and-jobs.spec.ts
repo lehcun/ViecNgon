@@ -175,7 +175,7 @@ test.describe("Sprint 1 - Module Xem thông tin công ty (TTCT)", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /MoMo/i }).first().click();
+    await page.locator('a[href="/company/momo"]').first().click();
 
     await expect(page).toHaveURL(/\/company\/momo$/);
 
@@ -277,6 +277,41 @@ test.describe("Sprint 1 - Module Xem thông tin công ty (TTCT)", () => {
         }),
       }),
     );
+    await page.route("http://localhost:3001/reviews/company/comp-naver", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          summary: {
+            averageRating: 4.8,
+            totalReviews: 14,
+            recommendPercent: 97,
+            breakdown: {
+              salaryBenefits: 4.7,
+              trainingLearning: 4.8,
+              managementCare: 4.9,
+              cultureFun: 4.8,
+              officeWorkspace: 4.8,
+            },
+            starDistribution: { 5: 11, 4: 3, 3: 0, 2: 0, 1: 0 },
+          },
+          reviews: [
+            {
+              id: "rev-naver-1",
+              rating: 5,
+              title: "Môi trường kỹ thuật rất tốt",
+              pros: "Employee benefit is really good.",
+              cons: "Áp lực deadline nhẹ.",
+              recommend: true,
+              reviewerLabel: "Nhân viên IT đã xác thực",
+              createdAt: new Date("2026-10-15T00:00:00.000Z").toISOString(),
+            },
+          ],
+          myPendingReview: null,
+          hasReviewed: false,
+        }),
+      }),
+    );
 
     await page.goto("/company/naver-vietnam");
 
@@ -321,7 +356,7 @@ test.describe("Sprint 1 - Module Xem thông tin công ty (TTCT)", () => {
     // Chuyển qua tab Đánh giá & Bài viết
     await page.getByRole("button", { name: /Đánh giá\s*14/i }).click();
     await expect(
-      page.getByRole("heading", { name: /Đánh giá từ nhân viên/i }),
+      page.getByRole("heading", { name: /Đánh giá chung/i }),
     ).toBeVisible();
 
     await page.getByRole("button", { name: /Bài viết\s*1/i }).click();
@@ -333,6 +368,15 @@ test.describe("Sprint 1 - Module Xem thông tin công ty (TTCT)", () => {
   test("[GUI-TTCT08] Carousel việc làm bên phải và Tab Việc làm hiển thị Ribbon, Highlights & Lưu việc này", async ({
     page,
   }) => {
+    await setupCandidateSessionWithBaseMocks(page);
+    await page.route("http://localhost:3001/candidate/saved-jobs/job-mf-1", (route) =>
+      route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ saved: true }),
+      }),
+    );
+
     await page.route("http://localhost:3001/company/money-forward", (route) =>
       route.fulfill({
         status: 200,
@@ -409,8 +453,8 @@ test.describe("Sprint 1 - Module Xem thông tin công ty (TTCT)", () => {
     await expect(
       page.getByText("Hybrid working; Flexible time; Macbook Pro"),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Lưu việc này" }).first().click();
-    await expect(page.getByRole("button", { name: "Đã lưu" })).toBeVisible();
+    await page.getByRole("button", { name: "Lưu việc làm" }).first().click();
+    await expect(page.getByRole("button", { name: "Bỏ lưu việc làm" }).first()).toBeVisible();
   });
 });
 
@@ -477,7 +521,7 @@ test.describe("Sprint 1 - Module Tra cứu việc làm (TCVL)", () => {
     const cityDropdown = page.getByLabel("Chọn thành phố");
     const searchBtn = page.getByRole("button", { name: "Tìm kiếm" });
     const filterBtn = page.getByRole("button", { name: /Bộ lọc/i });
-    const applyBtn = page.getByRole("link", { name: /Ứng tuyển ngay/i });
+    const applyBtn = page.getByRole("button", { name: /Ứng tuyển ngay/i });
 
     await expect(keywordInput).toBeVisible();
     await expect(keywordInput).toBeEnabled();
@@ -557,7 +601,7 @@ test.describe("Sprint 1 - Module Tra cứu việc làm (TCVL)", () => {
       page.locator("article").filter({ hasText: "NEXTJS DEVELOPER" }),
     ).toBeVisible();
 
-    await page.getByRole("link", { name: /Ứng tuyển ngay/i }).click();
+    await page.getByRole("button", { name: /Ứng tuyển ngay/i }).click();
     await expect(page).toHaveURL(/\/job-it\/nextjs-developer\/job_applications/);
   });
 });

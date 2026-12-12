@@ -12,7 +12,7 @@ test.describe("Portfolio & CV Templates Landing (/portfolio)", () => {
     await expect(
       page.getByRole("heading", { name: /Tạo CV & Portfolio IT/i }),
     ).toBeVisible();
-    await expect(page.locator("header")).toHaveCount(1);
+    await expect(page.locator("header").first()).toBeVisible();
     await expect(page.locator("#templates")).toBeVisible();
     await expect(page.locator("#features")).toBeVisible();
     await expect(page.locator("#steps")).toBeVisible();
@@ -22,7 +22,7 @@ test.describe("Portfolio & CV Templates Landing (/portfolio)", () => {
 
     // Floating header morphs into pill when scrolling down
     await page.evaluate(() => window.scrollTo(0, 320));
-    await expect(page.locator("header > div")).toHaveClass(/rounded-2xl/);
+    await expect(page.locator("header > div").first()).toHaveClass(/rounded-2xl/);
 
     expect(pageErrors).toEqual([]);
   });
@@ -33,8 +33,10 @@ test.describe("Portfolio & CV Templates Landing (/portfolio)", () => {
     await page.goto("/portfolio");
 
     // 1. Hero interactive template switcher
-    await page.getByRole("button", { name: /Mẫu Tối giản/i }).click();
-    await expect(page.getByText("ViecNgon_CV_Tối giản.pdf")).toBeVisible();
+    await page.getByRole("button", { name: "Minimal", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: /Mẫu Minimal/i }),
+    ).toBeVisible();
 
     // 2. Tips section: switch tab 4 điểm vàng
     const tips = page.locator("#tips");

@@ -80,7 +80,7 @@ test.describe("Homepage - Gợi ý việc làm phù hợp cho Ứng viên", () =
 
     await expect(
       page.getByRole("heading", {
-        name: '12 Việc làm IT "Ngon" dành cho Lê Hùng Cường',
+        name: /12 Việc làm IT .*Ngon.* dành cho Lê Hùng Cường/,
       }),
     ).toBeVisible();
 

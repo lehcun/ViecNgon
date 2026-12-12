@@ -39,13 +39,35 @@ test.describe("System - Cổng Quản trị viên (Admin Dashboard) & Xuất bá
     ).toBeVisible();
     await expect(page.getByText("VN-PAY-20261115")).toBeVisible();
 
-    // Xuất báo cáo tháng (.csv)
+    // Xuất báo cáo Excel (.xlsx) qua ExportReportModal
+    await page.route("**/admin/dashboard/export-report*", (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": 'attachment; filename="viecngon-bao-cao-summary.xlsx"',
+        },
+        body: Buffer.from("PK\u0003\u0004mock-xlsx"),
+      }),
+    );
+
+    await page.getByRole("button", { name: /^Xuất báo cáo$/i }).click();
+    const exportDialog = page.getByRole("dialog", {
+      name: "Xuất báo cáo Excel quản trị",
+    });
+    await expect(exportDialog).toBeVisible();
+
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: /Xuất báo cáo tháng/i }).click();
+    await exportDialog
+      .getByRole("button", { name: /Tải báo cáo Excel \(\.xlsx\)/i })
+      .click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(/^viecngon-bao-cao-.*\.csv$/);
+    expect(download.suggestedFilename()).toMatch(
+      /^viecngon-bao-cao-summary.*\.xlsx$/,
+    );
     await expect(
-      page.getByText("Đã xuất báo cáo tổng quan (CSV)!"),
+      page.getByText(/Đã xuất báo cáo thành công/i),
     ).toBeVisible();
 
     expect(pageErrors).toEqual([]);

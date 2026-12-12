@@ -148,7 +148,23 @@ test.describe("Sprint 1 - Module Quản lý hồ sơ ứng viên (HSUV)", () => 
   test("[GUI-HSUV01, FUNC-HSUV01 & FUNC-HSUV02] Trang Tổng quan hồ sơ hiển thị độ hoàn thiện và bật/tắt Cho phép tìm CV", async ({
     page,
   }) => {
-    await setupCandidateSessionWithBaseMocks(page);
+    const profileState = createMockCandidateProfile({ openToWork: true });
+    await setupCandidateSessionWithBaseMocks(page, { profile: profileState });
+
+    await page.route("**/candidate/profile", async (route) => {
+      if (route.request().method() === "PATCH") {
+        const body = route.request().postDataJSON() as {
+          trangThaiPortfolio?: "ON" | "OFF";
+        };
+        profileState.openToWork = body.trangThaiPortfolio === "ON";
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(profileState),
+        });
+      }
+      return route.fallback();
+    });
 
     // FUNC-HSUV01: Trang Tổng quan (/dashboard)
     await page.goto("/dashboard");
@@ -160,22 +176,25 @@ test.describe("Sprint 1 - Module Quản lý hồ sơ ứng viên (HSUV)", () => 
     ).toBeVisible();
     await expect(page.getByText("100%")).toBeVisible();
 
-    // GUI-HSUV01: Mục "Cho phép NTD tìm CV" trên Sidebar dẫn sang trang Cài đặt
-    const toggleLink = page.getByRole("link", { name: /Đang bật/i });
-    await expect(toggleLink).toBeVisible();
-    await toggleLink.click();
+    // GUI-HSUV01: Mục "Cho phép NTD tìm CV" trên Sidebar (switch) và điều hướng sang Cài đặt
+    const sidebarSwitch = page.getByRole("switch", { name: "Cho phép NTD tìm CV" });
+    await expect(sidebarSwitch).toBeVisible();
+    await expect(sidebarSwitch).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("link", { name: "Cài đặt tài khoản" }).click();
     await expect(page).toHaveURL(/\/settings$/);
 
     // FUNC-HSUV02: Bật/Tắt trạng thái "Hiển thị CV của bạn"
     await expect(
       page.getByRole("heading", { name: "Hiển thị CV của bạn" }),
     ).toBeVisible();
-    const cvToggleBtn = page.getByRole("button", { name: /^(Bật|Tắt)$/ });
-    await expect(cvToggleBtn).toHaveText("Bật");
-    await cvToggleBtn.click();
-    await expect(cvToggleBtn).toHaveText("Tắt");
-    await cvToggleBtn.click();
-    await expect(cvToggleBtn).toHaveText("Bật");
+    const cvSwitch = page
+      .getByRole("switch", { name: "Cho phép NTD tìm CV" })
+      .last();
+    await expect(cvSwitch).toHaveAttribute("aria-checked", "true");
+    await cvSwitch.click();
+    await expect(cvSwitch).toHaveAttribute("aria-checked", "false");
+    await cvSwitch.click();
+    await expect(cvSwitch).toHaveAttribute("aria-checked", "true");
   });
 
   test("[GUI-HSUV02..GUI-HSUV05 & FUNC-HSUV03..FUNC-HSUV05] Sửa Giới thiệu bản thân, Thêm Học vấn và Kinh nghiệm làm việc", async ({
@@ -333,13 +352,12 @@ test.describe("Sprint 1 - Module Quản lý hồ sơ ứng viên (HSUV)", () => 
     await page.getByRole("link", { name: /Xem và tải CV mẫu/i }).click();
     await expect(page).toHaveURL(/\/cv-template$/, { timeout: 15000 });
 
+    await expect(page.getByText("Mẫu CV", { exact: true })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Trình tạo CV chuẩn ATS" }),
-    ).toBeVisible();
-    const previewIframe = page.locator('iframe[title="CV Preview"]');
-    await expect(previewIframe).toBeVisible({ timeout: 20000 });
+      page.getByRole("heading", { name: "Nguyễn Quang Ý" }),
+    ).toBeVisible({ timeout: 20000 });
 
-    const downloadBtn = page.getByRole("button", { name: /Tải xuống/i });
+    const downloadBtn = page.getByRole("button", { name: "Tải xuống PDF" });
     await expect(downloadBtn).toBeEnabled();
 
     const downloadPromise = page.waitForEvent("download");
@@ -439,6 +457,23 @@ test.describe("Sprint 1 - Module Quản lý hồ sơ ứng viên (HSUV)", () => 
       experiences: [],
       portfolios: [],
       certificates: [],
+      defaultCvType: "ONLINE",
+      defaultCvFileId: "cv-gen-1",
+      defaultCvFile: {
+        id: "cv-gen-1",
+        fileName: "CV_Mau_Generated.pdf",
+        fileUrl: "https://cdn.viecngon.vn/cv/gen.pdf",
+        uploadedAt: new Date("2026-11-10T09:00:00.000Z"),
+      },
+      uploadedCvs: [
+        {
+          id: "cv-gen-1",
+          fileName: "CV_Mau_Generated.pdf",
+          fileUrl: "https://cdn.viecngon.vn/cv/gen.pdf",
+          source: "GENERATED",
+          uploadedAt: new Date("2026-11-10T09:00:00.000Z"),
+        },
+      ],
     });
     await setupCandidateSessionWithBaseMocks(page, { profile: lowProfile });
 
@@ -508,51 +543,48 @@ test.describe("Sprint 1 - Module Quản lý hồ sơ ứng viên (HSUV)", () => 
       page.getByText(/Ứng viên Fresher \/ mới ra trường/i),
     ).toBeVisible();
 
-    // Kiểm tra /cv-template
+    // Kiểm tra /cv-template bị khóa khi < 70%
     await page.goto("/cv-template");
     await expect(
       page.getByRole("heading", {
-        name: /Cần hoàn thiện tối thiểu 70% hồ sơ để tạo và xem CV/i,
+        name: /Cần hoàn thiện hồ sơ tối thiểu 70%/i,
       }),
     ).toBeVisible();
-    await expect(page.locator('iframe[title="CV Preview"]')).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: /Chọn mẫu này/i }),
-    ).toBeDisabled();
-    await expect(
-      page.getByRole("button", { name: /Phóng to/i }),
-    ).toBeDisabled();
-    await expect(
-      page.getByRole("button", { name: /Tải xuống/i }),
-    ).toBeDisabled();
-
-    // Kiểm tra /cv/personalCV
-    await page.goto("/cv/personalCV");
-    await expect(
-      page.getByText(/Hoàn thiện tối thiểu 70% hồ sơ để mở xem/i),
+      page.getByRole("link", { name: /Cập nhật hồ sơ ngay/i }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /Mở file/i }),
+      page.getByRole("button", { name: "Dùng mẫu CV này" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Tải xuống PDF" }),
     ).toBeDisabled();
 
-    // Kiểm tra /job-it/nextjs-developer/job_applications
+    // Kiểm tra /cv/personalCV (Thư viện CV + khóa Open-to-Work dưới 70%)
+    await page.goto("/cv/personalCV");
+    await expect(
+      page.getByRole("heading", { name: /Thư viện CV của tôi/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Ứng tuyển bằng PDF tự tải lên không cần hồ sơ đạt 70%/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("switch", { name: "Cho phép NTD tìm CV" }),
+    ).toBeDisabled();
+
+    // Kiểm tra /job-it/nextjs-developer/job_applications khi < 70%
     await page.goto("/job-it/nextjs-developer/job_applications");
     const existingRadio = page.locator(
       'input[name="cvOption"][value="existing"]',
     );
-    const newRadio = page.locator('input[name="cvOption"][value="new"]');
+    const uploadRadio = page.locator('input[name="cvOption"][value="upload"]');
     await expect(existingRadio).toBeDisabled();
-    await expect(newRadio).toBeChecked();
+    await expect(uploadRadio).toBeChecked();
 
-    await page
-      .locator("#cvUrl")
-      .fill("https://drive.google.com/file/d/external-resume/view");
     await page.getByRole("button", { name: /Nộp đơn ứng tuyển/i }).click();
-
-    await expect.poll(() => capturedApplyBody).not.toBeNull();
-    expect(capturedApplyBody?.["fileCvUrl"]).toBe(
-      "https://drive.google.com/file/d/external-resume/view",
-    );
-    expect(capturedApplyBody?.["maCvFile"]).toBeUndefined();
+    await expect(
+      page.getByText(/Vui lòng chọn và tải lên file CV PDF/i),
+    ).toBeVisible();
+    expect(capturedApplyBody).toBeNull();
   });
 });

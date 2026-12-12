@@ -52,7 +52,15 @@ test.describe("Sprint 1 - Module Nhận thông báo (NTB)", () => {
   test("[FUNC-NTB05 & FUNC-NTB06] Đánh dấu đã đọc 1 thông báo và Đánh dấu đã đọc tất cả", async ({
     page,
   }) => {
-    const notifications = createMockNotifications();
+    const notifications = createMockNotifications().map((item, idx) =>
+      idx === 0
+        ? {
+            ...item,
+            title: "Cập nhật hệ thống ViecNgon",
+            content: "MoMo vừa cập nhật thông tin trang giới thiệu công ty.",
+          }
+        : item,
+    );
     await setupCandidateSessionWithBaseMocks(page, { notifications });
 
     await page.route("**/candidate/notifications/*/read", (route) => {
@@ -86,8 +94,8 @@ test.describe("Sprint 1 - Module Nhận thông báo (NTB)", () => {
     const unreadTab = page.getByRole("button", { name: /Chưa đọc/i });
     await expect(unreadTab).toContainText("2");
 
-    // FUNC-NTB05: Nhấn vào 1 thông báo chưa đọc -> số chưa đọc giảm còn 1
-    await page.getByText("Thư mời phỏng vấn từ MoMo").click();
+    // FUNC-NTB05: Nhấn vào 1 thông báo chưa đọc không chuyển trang -> số chưa đọc giảm còn 1
+    await page.getByText("Cập nhật hệ thống ViecNgon").click();
     await expect(unreadTab).toContainText("1");
 
     // FUNC-NTB06: Nhấn nút "Đã đọc tất cả" -> số chưa đọc về 0 và hiện toast
@@ -101,7 +109,15 @@ test.describe("Sprint 1 - Module Nhận thông báo (NTB)", () => {
   test("[FUNC-NTB02] Nhận thông báo mới cập nhật số đếm trên chuông thông báo", async ({
     page,
   }) => {
-    const notifications = createMockNotifications();
+    const notifications = createMockNotifications().map((item, idx) =>
+      idx === 0
+        ? {
+            ...item,
+            title: "Cập nhật hệ thống ViecNgon",
+            content: "MoMo vừa cập nhật thông tin trang giới thiệu công ty.",
+          }
+        : item,
+    );
     await setupCandidateSessionWithBaseMocks(page, { notifications });
 
     await page.goto("/notifications");

@@ -24,7 +24,7 @@ test.describe("Xác thực & Phân quyền RBAC Middleware", () => {
     await expect(page.getByPlaceholder("Nhập họ và tên")).toBeVisible();
     await expect(
       page.getByRole("button", { name: /Đăng ký bằng email/i }),
-    ).toBeDisabled();
+    ).toBeEnabled();
 
     await page.goto("/employer/login");
     await expect(
@@ -49,29 +49,39 @@ test.describe("Xác thực & Phân quyền RBAC Middleware", () => {
     const submitBtn = page.getByRole("button", {
       name: /Đăng ký bằng email/i,
     });
-    await expect(submitBtn).toBeDisabled();
-
-    // Tick đồng ý điều khoản mới cho phép bấm Đăng ký
-    await page.locator("#emailTerms").check();
     await expect(submitBtn).toBeEnabled();
 
+    // Chưa tick điều khoản -> báo lỗi inline dưới #emailTerms
     await page.locator("#name").fill("Nguyễn Văn An");
     await page.locator("#email").fill("an.nguyen@viecngon.vn");
     await page.locator("#password").fill("abc123");
     await submitBtn.click();
+    await expect(page.locator("#emailTerms-error")).toContainText(
+      "Điều khoản dịch vụ",
+    );
 
-    await expect(
-      page.getByText("Mật khẩu chưa thỏa mãn tất cả các điều kiện bảo mật."),
-    ).toBeVisible();
+    // Tick điều khoản nhưng mật khẩu yếu -> báo lỗi inline dưới #password
+    await page.locator("#emailTerms").check();
+    await submitBtn.click();
+    await expect(page.locator("#password-error")).toContainText(
+      "Mật khẩu phải có ít nhất 8 ký tự.",
+    );
 
-    // Nhập mật khẩu hợp lệ đủ 5 quy tắc và mock API signup thành công
+    // Nhập mật khẩu hợp lệ đủ 5 quy tắc và mock API register/candidate thành công
     let signupCalled = false;
-    await page.route("**/auth/signup", async (route) => {
+    await page.route("**/auth/register/candidate", async (route) => {
       signupCalled = true;
       await route.fulfill({
         status: 201,
         contentType: "application/json",
-        body: JSON.stringify({ message: "Đăng ký thành công" }),
+        body: JSON.stringify({
+          requiresEmailVerification: true,
+          otpMode: true,
+          email: "an.nguyen@viecngon.vn",
+          cooldownSeconds: 60,
+          expiresInSeconds: 900,
+          message: "Đã gửi mã OTP",
+        }),
       });
     });
 

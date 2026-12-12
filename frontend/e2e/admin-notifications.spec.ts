@@ -38,7 +38,7 @@ async function setupAdminNotificationsMockApi(
     },
   ];
 
-  await page.route("http://localhost:3001/notifications*", async (route) => {
+  await page.route("http://localhost:3001/notifications**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const pathname = url.pathname;

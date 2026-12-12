@@ -95,6 +95,24 @@ test.describe("P0 Security, Honesty, KYB, Freemium Quota & Real Interviews", () 
         }),
       }),
     );
+    await page.route("**/auth/register/employer/request-otp", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          cooldownSeconds: 60,
+          expiresInSeconds: 900,
+          message: "Đã gửi mã OTP.",
+        }),
+      }),
+    );
+    await page.route("**/auth/register/employer/verify-otp", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ verifiedEmailToken: "verified-tok-kyb" }),
+      }),
+    );
     await page.route("**/auth/register/employer/upload-license", (route) =>
       route.fulfill({
         status: 201,
@@ -135,7 +153,14 @@ test.describe("P0 Security, Honesty, KYB, Freemium Quota & Real Interviews", () 
     await page.locator("#password").fill("Password123!");
     await page.locator("#confirmPassword").fill("Password123!");
     await page
-      .getByRole("button", { name: /Tiếp tục — Thông tin doanh nghiệp/i })
+      .getByRole("button", { name: /Tiếp tục — Xác thực email/i })
+      .click();
+
+    for (let i = 0; i < 6; i += 1) {
+      await page.locator(`#otp-digit-${i}`).fill(String(i + 1));
+    }
+    await page
+      .getByRole("button", { name: /Xác thực & Sang Bước 2/i })
       .click();
 
     await page.getByLabel(/Tên công ty/i).fill("KYB Tech JSC");
