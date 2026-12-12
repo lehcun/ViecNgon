@@ -160,19 +160,36 @@ export default function AdminUserDetailDrawer({
                     {detail.email}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${ROLE_META[detail.vaiTro].badgeClass}`}
-                    >
-                      {ROLE_META[detail.vaiTro].label}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_META[detail.trangThai].badgeClass}`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${STATUS_META[detail.trangThai].dotClass}`}
-                      />
-                      {STATUS_META[detail.trangThai].label}
-                    </span>
+                    {(() => {
+                      const roleInfo = ROLE_META[detail.vaiTro] ?? {
+                        label: detail.vaiTro,
+                        badgeClass:
+                          "bg-surface-muted text-text-secondary border border-border-default",
+                      };
+                      const statusInfo = STATUS_META[detail.trangThai] ?? {
+                        label: detail.trangThai,
+                        badgeClass:
+                          "bg-surface-muted text-text-secondary border border-border-default",
+                        dotClass: "bg-text-muted",
+                      };
+                      return (
+                        <>
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${roleInfo.badgeClass}`}
+                          >
+                            {roleInfo.label}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusInfo.badgeClass}`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${statusInfo.dotClass}`}
+                            />
+                            {statusInfo.label}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

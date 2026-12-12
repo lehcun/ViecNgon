@@ -36,7 +36,13 @@ export function TransferOwnerModal({
       aria-modal="true"
       aria-label="Xác nhận chuyển quyền Owner doanh nghiệp"
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isPending) onClose();
+        }}
+        aria-hidden="true"
+      />
       <form
         onSubmit={handleConfirm}
         className="relative z-10 w-full max-w-md bg-surface-card border border-border-default rounded-2xl shadow-xl overflow-hidden"

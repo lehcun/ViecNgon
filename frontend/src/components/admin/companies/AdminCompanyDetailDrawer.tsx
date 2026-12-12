@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { AdminCompanyPostItem } from "@viecngon/types";
 import { useAdminCompanyDetail } from "@/hooks/admin/useAdminCompanies";
+import { toSafeHttpUrl } from "@/lib/formatters";
 import { COMPANY_KYB_META, formatCompanyDate } from "./adminCompaniesMeta";
 
 interface AdminCompanyDetailDrawerProps {
@@ -45,9 +46,20 @@ export default function AdminCompanyDetailDrawer({
   isSubmitting,
 }: AdminCompanyDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<"kyb" | "posts">("kyb");
-  const { data: company, isLoading } = useAdminCompanyDetail(companyId);
+  const { data: company, isLoading, isError, refetch } =
+    useAdminCompanyDetail(companyId);
 
   if (!companyId) return null;
+
+  const kybMeta = company
+    ? (COMPANY_KYB_META[company.trangThaiXacThuc] ?? {
+        label: company.trangThaiXacThuc,
+        badgeClass:
+          "bg-surface-muted text-text-secondary border border-border-default",
+        dotClass: "bg-text-muted",
+      })
+    : null;
+  const safeLicenseUrl = toSafeHttpUrl(company?.giayPhepKdUrl);
 
   return (
     <div
@@ -56,7 +68,13 @@ export default function AdminCompanyDetailDrawer({
       aria-modal="true"
       aria-label="Chi tiết doanh nghiệp & KYB"
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isSubmitting) onClose();
+        }}
+        aria-hidden="true"
+      />
 
       <div className="relative z-10 w-full max-w-2xl bg-surface-card h-full shadow-2xl border-l border-border-default flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-border-default flex items-center justify-between gap-3 shrink-0">
@@ -110,11 +128,24 @@ export default function AdminCompanyDetailDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {isLoading || !company ? (
+          {isLoading ? (
             <div className="space-y-4 animate-pulse">
               <div className="h-24 rounded-xl bg-surface-muted" />
               <div className="h-36 rounded-xl bg-surface-subtle" />
               <div className="h-28 rounded-xl bg-surface-muted" />
+            </div>
+          ) : isError || !company ? (
+            <div className="text-center py-12">
+              <p className="text-sm font-medium text-danger-text">
+                Không thể tải hồ sơ chi tiết doanh nghiệp.
+              </p>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="mt-3 px-4 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+              >
+                Thử lại
+              </button>
             </div>
           ) : activeTab === "kyb" ? (
             <>
@@ -123,11 +154,13 @@ export default function AdminCompanyDetailDrawer({
                   <span className="text-xs font-semibold text-text-muted uppercase">
                     Trạng thái xác thực hiện tại
                   </span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${COMPANY_KYB_META[company.trangThaiXacThuc].badgeClass}`}
-                  >
-                    {COMPANY_KYB_META[company.trangThaiXacThuc].label}
-                  </span>
+                  {kybMeta && (
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${kybMeta.badgeClass}`}
+                    >
+                      {kybMeta.label}
+                    </span>
+                  )}
                 </div>
 
                 {company.lyDoTuChoiKyb && (
@@ -165,9 +198,9 @@ export default function AdminCompanyDetailDrawer({
                   </div>
                   <div>
                     <p className="text-text-muted">Giấy phép kinh doanh</p>
-                    {company.giayPhepKdUrl ? (
+                    {safeLicenseUrl ? (
                       <a
-                        href={company.giayPhepKdUrl}
+                        href={safeLicenseUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-primary font-semibold hover:underline mt-0.5"
@@ -176,6 +209,10 @@ export default function AdminCompanyDetailDrawer({
                         Mở tài liệu GPKD
                         <ExternalLink size={12} />
                       </a>
+                    ) : company.giayPhepKdUrl ? (
+                      <p className="text-warning-text font-medium mt-0.5">
+                        Đường dẫn GPKD không hợp lệ
+                      </p>
                     ) : (
                       <p className="text-warning-text font-medium mt-0.5">
                         Chưa tải lên GPKD

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { AdminJobListItem } from "@viecngon/types";
 import { useAdminJobDetail } from "@/hooks/admin/useAdminJobs";
+import { sanitizeRichHtml } from "@/lib/formatters";
 import { JOB_STATUS_META, formatSalaryRange } from "./AdminJobsTable";
 
 interface AdminJobDetailDrawerProps {
@@ -109,21 +110,31 @@ export default function AdminJobDetailDrawer({
           ) : (
             <>
               <div>
-                <div className="flex flex-wrap items-center gap-2 mb-2">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${JOB_STATUS_META[detail.trangThai].badgeClass}`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${JOB_STATUS_META[detail.trangThai].dotClass}`}
-                    />
-                    {JOB_STATUS_META[detail.trangThai].label}
-                  </span>
-                  {detail.nhanQuangCao && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-vip-light text-vip border border-vip-border">
-                      {detail.nhanQuangCao}
-                    </span>
-                  )}
-                </div>
+                {(() => {
+                  const statusMeta = JOB_STATUS_META[detail.trangThai] ?? {
+                    label: detail.trangThai,
+                    badgeClass:
+                      "bg-surface-muted text-text-secondary border border-border-default",
+                    dotClass: "bg-text-muted",
+                  };
+                  return (
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusMeta.badgeClass}`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`}
+                        />
+                        {statusMeta.label}
+                      </span>
+                      {detail.nhanQuangCao && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-vip-light text-vip border border-vip-border">
+                          {detail.nhanQuangCao}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <h3 className="text-xl font-bold text-text-primary">
                   {detail.tenCongViec}
@@ -231,7 +242,9 @@ export default function AdminJobDetailDrawer({
                   {detail.moTa ? (
                     <div
                       className="prose prose-sm max-w-none text-text-secondary bg-surface-page border border-border-default rounded-xl p-4"
-                      dangerouslySetInnerHTML={{ __html: detail.moTa }}
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizeRichHtml(detail.moTa),
+                      }}
                     />
                   ) : (
                     <p className="text-xs text-text-muted">Chưa có mô tả.</p>
@@ -246,7 +259,7 @@ export default function AdminJobDetailDrawer({
                     <div
                       className="prose prose-sm max-w-none text-text-secondary bg-surface-page border border-border-default rounded-xl p-4"
                       dangerouslySetInnerHTML={{
-                        __html: detail.yeuCauCongViec,
+                        __html: sanitizeRichHtml(detail.yeuCauCongViec),
                       }}
                     />
                   ) : (
@@ -261,7 +274,9 @@ export default function AdminJobDetailDrawer({
                     </h4>
                     <div
                       className="prose prose-sm max-w-none text-text-secondary bg-surface-page border border-border-default rounded-xl p-4"
-                      dangerouslySetInnerHTML={{ __html: detail.phucLoi }}
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizeRichHtml(detail.phucLoi),
+                      }}
                     />
                   </section>
                 )}

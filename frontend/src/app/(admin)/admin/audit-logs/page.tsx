@@ -178,17 +178,19 @@ export default function AdminAuditLogsPage() {
         onClose={() => setSelectedLog(null)}
       />
 
-      <AdminAuditCleanupModal
-        isOpen={cleanupOpen}
-        isSubmitting={cleanupMutation.isPending}
-        onClose={() => setCleanupOpen(false)}
-        onConfirm={(retentionDays) =>
-          cleanupMutation.mutate(
-            { retentionDays },
-            { onSuccess: () => setCleanupOpen(false) },
-          )
-        }
-      />
+      {cleanupOpen && (
+        <AdminAuditCleanupModal
+          isOpen={cleanupOpen}
+          isSubmitting={cleanupMutation.isPending}
+          onClose={() => setCleanupOpen(false)}
+          onConfirm={(retentionDays) =>
+            cleanupMutation.mutate(
+              { retentionDays },
+              { onSuccess: () => setCleanupOpen(false) },
+            )
+          }
+        />
+      )}
     </div>
   );
 }

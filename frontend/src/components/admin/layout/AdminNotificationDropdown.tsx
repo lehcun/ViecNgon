@@ -156,6 +156,19 @@ export default function AdminNotificationDropdown() {
                   </div>
                 ))}
               </div>
+            ) : listQuery.isError ? (
+              <div className="py-10 px-6 text-center space-y-3">
+                <p className="text-sm font-medium text-danger-text">
+                  Không thể tải danh sách thông báo.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void listQuery.refetch()}
+                  className="px-3.5 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                >
+                  Thử lại
+                </button>
+              </div>
             ) : items.length === 0 ? (
               <div className="py-10 px-6 text-center">
                 <div className="w-12 h-12 rounded-full bg-surface-muted text-text-muted flex items-center justify-center mx-auto mb-3">

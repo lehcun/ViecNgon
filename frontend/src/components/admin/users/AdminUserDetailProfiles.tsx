@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { AdminUserDetailResponse } from "@viecngon/types";
 import { useModerateAdminKyb } from "@/hooks/admin/useAdminUsers";
+import { toSafeHttpUrl } from "@/lib/formatters";
 
 interface AdminUserDetailProfilesProps {
   userId?: string;
@@ -34,6 +35,9 @@ export default function AdminUserDetailProfiles({
     useModerateAdminKyb();
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const safeCandidateCvUrl = toSafeHttpUrl(candidateProfile?.cvUrl);
+  const safeWebsiteUrl = toSafeHttpUrl(recruiterProfile?.website, true);
+  const safeLicenseUrl = toSafeHttpUrl(recruiterProfile?.giayPhepKdUrl);
   return (
     <>
       {candidateProfile && (
@@ -74,9 +78,9 @@ export default function AdminUserDetailProfiles({
                   </span>
                 )}
               </div>
-              {candidateProfile.cvUrl && (
+              {safeCandidateCvUrl && (
                 <a
-                  href={candidateProfile.cvUrl}
+                  href={safeCandidateCvUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
@@ -149,14 +153,18 @@ export default function AdminUserDetailProfiles({
             {recruiterProfile.website && (
               <p className="truncate">
                 <span className="text-text-muted">Website:</span>{" "}
-                <a
-                  href={recruiterProfile.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                >
-                  {recruiterProfile.website}
-                </a>
+                {safeWebsiteUrl ? (
+                  <a
+                    href={safeWebsiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    {recruiterProfile.website}
+                  </a>
+                ) : (
+                  <span>{recruiterProfile.website}</span>
+                )}
               </p>
             )}
             {(recruiterProfile.moHinhCongTy || recruiterProfile.quyMo) && (
@@ -202,6 +210,11 @@ export default function AdminUserDetailProfiles({
                       <ShieldAlert size={12} />
                       Từ chối KYB
                     </span>
+                  ) : recruiterProfile.trangThaiXacThuc === "BI_DINH_CHI" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-danger-soft text-danger-text border border-danger-border">
+                      <ShieldAlert size={12} />
+                      Đã đình chỉ
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-light text-warning-text border border-warning-border">
                       <Clock size={12} />
@@ -237,9 +250,9 @@ export default function AdminUserDetailProfiles({
                   {recruiterProfile.maSoThue || "Chưa cung cấp"}
                 </strong>
               </p>
-              {recruiterProfile.giayPhepKdUrl ? (
+              {safeLicenseUrl ? (
                 <a
-                  href={recruiterProfile.giayPhepKdUrl}
+                  href={safeLicenseUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
@@ -254,7 +267,9 @@ export default function AdminUserDetailProfiles({
                 </p>
               )}
 
-              {userId && recruiterProfile.trangThaiXacThuc !== "DA_XAC_THUC" && (
+              {userId &&
+                recruiterProfile.trangThaiXacThuc !== "DA_XAC_THUC" &&
+                recruiterProfile.trangThaiXacThuc !== "BI_DINH_CHI" && (
                 <div className="pt-2 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -313,9 +328,12 @@ export default function AdminUserDetailProfiles({
                             },
                           )
                         }
-                        className="h-8 px-3 rounded-lg bg-danger hover:bg-danger-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-danger hover:bg-danger-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
-                        Xác nhận từ chối KYB
+                        {isModeratingKyb && (
+                          <Loader2 size={13} className="animate-spin" />
+                        )}
+                        <span>Xác nhận từ chối KYB</span>
                       </button>
                     </div>
                   )}

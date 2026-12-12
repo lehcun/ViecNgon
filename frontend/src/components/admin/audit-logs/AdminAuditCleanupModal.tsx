@@ -27,7 +27,13 @@ export default function AdminAuditCleanupModal({
       aria-modal="true"
       aria-label="Dọn dẹp nhật ký hệ thống cũ"
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isSubmitting) onClose();
+        }}
+        aria-hidden="true"
+      />
 
       <div className="relative z-10 w-full max-w-md bg-surface-card border border-border-default rounded-2xl shadow-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">

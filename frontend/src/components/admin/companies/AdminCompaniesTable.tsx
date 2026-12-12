@@ -38,6 +38,7 @@ interface AdminCompaniesTableProps {
   kybStatus: CompanyKybStatus | "ALL";
   isLoading: boolean;
   isFetching: boolean;
+  isSubmitting?: boolean;
   isError: boolean;
   errorMessage?: string;
   onSearchChange: (val: string) => void;
@@ -69,6 +70,7 @@ export default function AdminCompaniesTable({
   kybStatus,
   isLoading,
   isFetching,
+  isSubmitting = false,
   isError,
   errorMessage,
   onSearchChange,
@@ -213,7 +215,12 @@ export default function AdminCompaniesTable({
             </thead>
             <tbody className="divide-y divide-border-default text-sm">
               {items.map((company) => {
-                const meta = COMPANY_KYB_META[company.trangThaiXacThuc];
+                const meta = COMPANY_KYB_META[company.trangThaiXacThuc] ?? {
+                  label: company.trangThaiXacThuc,
+                  badgeClass:
+                    "bg-surface-muted text-text-secondary border border-border-default",
+                  dotClass: "bg-text-muted",
+                };
                 const hasLogo = isValidCompanyMediaUrl(company.logoUrl);
 
                 return (
@@ -230,6 +237,7 @@ export default function AdminCompaniesTable({
                               alt={company.tenCongTy}
                               width={40}
                               height={40}
+                              unoptimized
                               className="w-full h-full object-cover"
                             />
                           ) : (
@@ -300,10 +308,11 @@ export default function AdminCompaniesTable({
                           company.trangThaiXacThuc !== "BI_DINH_CHI" && (
                             <button
                               type="button"
+                              disabled={isSubmitting}
                               onClick={() => onApproveKyb(company)}
                               title="Duyệt KYB & Cấp tick xanh"
                               aria-label={`Duyệt KYB ${company.tenCongTy}`}
-                              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-success text-white hover:opacity-90 text-xs font-semibold"
+                              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-success text-white hover:opacity-90 text-xs font-semibold disabled:opacity-50"
                             >
                               <ShieldCheck size={14} />
                               Duyệt
@@ -313,10 +322,11 @@ export default function AdminCompaniesTable({
                         {company.trangThaiXacThuc !== "BI_DINH_CHI" && (
                           <button
                             type="button"
+                            disabled={isSubmitting}
                             onClick={() => onOpenSuspend(company)}
                             title="Đình chỉ công ty"
                             aria-label={`Đình chỉ ${company.tenCongTy}`}
-                            className="p-2 rounded-lg border border-danger-border bg-surface-card hover:bg-danger-soft text-danger-text"
+                            className="p-2 rounded-lg border border-danger-border bg-surface-card hover:bg-danger-soft text-danger-text disabled:opacity-50"
                           >
                             <ShieldAlert size={14} />
                           </button>

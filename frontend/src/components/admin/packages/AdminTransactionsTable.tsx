@@ -130,7 +130,12 @@ export default function AdminTransactionsTable({
             </thead>
             <tbody className="divide-y divide-border-default text-sm">
               {items.map((tx) => {
-                const statusInfo = TX_STATUS_META[tx.trangThaiTT];
+                const statusInfo = TX_STATUS_META[tx.trangThaiTT] ?? {
+                  label: tx.trangThaiTT,
+                  badgeClass:
+                    "bg-surface-muted text-text-secondary border border-border-default",
+                  dotClass: "bg-text-muted",
+                };
                 const isPending = tx.trangThaiTT === "CHO_THANH_TOAN";
 
                 return (

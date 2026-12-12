@@ -12,6 +12,7 @@ import {
   Underline,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { sanitizeRichHtml } from "@/lib/formatters";
 
 interface RichTextSectionEditorProps {
   id: string;
@@ -205,7 +206,7 @@ export function RichTextSectionEditor({
             ) : (
               <div
                 className="prose prose-sm prose-slate max-w-none text-text-secondary leading-relaxed"
-                dangerouslySetInnerHTML={{ __html: value }}
+                dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(value) }}
               />
             )}
           </div>

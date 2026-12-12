@@ -41,7 +41,12 @@ export default function AdminTransactionDetailDrawer({
 }: AdminTransactionDetailDrawerProps) {
   if (!transaction) return null;
 
-  const statusInfo = TX_STATUS_META[transaction.trangThaiTT];
+  const statusInfo = TX_STATUS_META[transaction.trangThaiTT] ?? {
+    label: transaction.trangThaiTT,
+    badgeClass:
+      "bg-surface-muted text-text-secondary border border-border-default",
+    dotClass: "bg-text-muted",
+  };
   const isPending = transaction.trangThaiTT === "CHO_THANH_TOAN";
 
   return (

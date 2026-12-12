@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Users } from "lucide-react";
 import type { ApplicationItem, EmployerScope } from "@viecngon/types";
@@ -32,6 +32,8 @@ import CandidateApplicationCard from "@/components/employer/CandidateApplication
 import ReassignJobModal from "@/components/employer/jobs/ReassignJobModal";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 
+const subscribeNoop = () => () => {};
+
 function EmployerApplicationsInner({
   initialStatusParam,
   initialQuickParam,
@@ -43,9 +45,15 @@ function EmployerApplicationsInner({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
   const { recruiterProfile } = useRecruiterProfile();
-  const companyRole = recruiterProfile?.companyRole ?? "RECRUITER";
-  const companyName = recruiterProfile?.company?.name;
+  const activeProfile = isHydrated ? recruiterProfile : undefined;
+  const companyRole = activeProfile?.companyRole ?? "RECRUITER";
+  const companyName = activeProfile?.company?.name;
   const isOwner = companyRole === "OWNER";
   const currentScope: EmployerScope =
     isOwner && searchParams.get("scope") === "company" ? "company" : "mine";

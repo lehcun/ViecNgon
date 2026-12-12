@@ -227,15 +227,17 @@ export function CompanyProfileHeaderBanner({
                   <Loader2 size={22} className="animate-spin text-white" />
                 </div>
               )}
-              <button
-                type="button"
-                title="Đổi logo công ty"
-                onClick={onTriggerLogoUpload}
-                disabled={uploadingTarget === "logo"}
-                className="absolute bottom-1 right-1 p-1.5 bg-white text-text-secondary hover:text-primary rounded-full shadow-md transition"
-              >
-                <Pencil size={12} />
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  title="Đổi logo công ty"
+                  onClick={onTriggerLogoUpload}
+                  disabled={uploadingTarget === "logo"}
+                  className="absolute bottom-1 right-1 p-1.5 bg-white text-text-secondary hover:text-primary rounded-full shadow-md transition"
+                >
+                  <Pencil size={12} />
+                </button>
+              )}
             </div>
 
             <div className="min-w-0 space-y-2">

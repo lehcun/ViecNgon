@@ -135,7 +135,12 @@ export default function AdminJobsTable({
             </thead>
             <tbody className="divide-y divide-border-default text-sm">
               {items.map((job) => {
-                const statusInfo = JOB_STATUS_META[job.trangThai];
+                const statusInfo = JOB_STATUS_META[job.trangThai] ?? {
+                  label: job.trangThai,
+                  badgeClass:
+                    "bg-surface-muted text-text-secondary border border-border-default",
+                  dotClass: "bg-text-muted",
+                };
                 const canApprove =
                   job.trangThai === "CHO_DUYET" ||
                   job.trangThai === "TU_CHOI" ||

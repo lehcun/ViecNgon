@@ -78,6 +78,7 @@ export default function EmployerDashboardDropdown() {
               alt="HR Avatar"
               width={50}
               height={50}
+              unoptimized
               className="rounded-full object-cover w-full h-full"
             />
           ) : (

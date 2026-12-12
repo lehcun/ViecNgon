@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface CompanyLogoProps {
@@ -18,6 +19,23 @@ const SIZE_MAP: Record<NonNullable<CompanyLogoProps["size"]>, string> = {
   xl: "w-20 h-20 text-xl",
 };
 
+const SIZE_PX_MAP: Record<NonNullable<CompanyLogoProps["size"]>, string> = {
+  sm: "40px",
+  md: "48px",
+  lg: "64px",
+  xl: "80px",
+};
+
+function isValidLogoSrc(src?: string | null): src is string {
+  if (!src) return false;
+  const trimmed = src.trim();
+  return (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("/")
+  );
+}
+
 function getInitials(name?: string | null): string {
   if (!name) return "VN";
   const parts = name.trim().split(/\s+/);
@@ -34,15 +52,16 @@ export function CompanyLogo({
   shape = "rounded",
   className,
 }: CompanyLogoProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   const shapeClass = shape === "circle" ? "rounded-full" : "rounded-lg";
-  const showFallback = !src || hasError;
+  const validSrc = isValidLogoSrc(src) ? src : null;
+  const showFallback = !validSrc || failedSrc === validSrc;
 
   return (
     <div
       className={cn(
-        "shrink-0 border border-border-default bg-surface-card flex items-center justify-center overflow-hidden",
+        "relative shrink-0 border border-border-default bg-surface-card flex items-center justify-center overflow-hidden",
         SIZE_MAP[size],
         shapeClass,
         showFallback && "bg-primary-light text-primary font-bold",
@@ -52,12 +71,14 @@ export function CompanyLogo({
       {showFallback ? (
         <span aria-hidden="true">{getInitials(name)}</span>
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
+        <Image
+          src={validSrc}
           alt={name ? `Logo ${name}` : "Logo"}
-          className="w-full h-full object-cover"
-          onError={() => setHasError(true)}
+          fill
+          unoptimized
+          sizes={SIZE_PX_MAP[size]}
+          className="object-cover"
+          onError={() => setFailedSrc(validSrc)}
         />
       )}
     </div>

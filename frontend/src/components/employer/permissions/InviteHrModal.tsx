@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { Loader2, Mail, UserPlus, X } from "lucide-react";
 import { useCreateTeamInvite } from "@/hooks/employer/useEmployerTeamManagement";
+import { FieldError, getFieldA11yProps } from "@/components/ui/FormField";
+import { validateEmail } from "@/lib/validation";
 
 interface InviteHrModalProps {
   isOpen: boolean;
@@ -10,20 +12,28 @@ interface InviteHrModalProps {
 }
 
 export function InviteHrModal({ isOpen, onClose }: InviteHrModalProps) {
-  const [email, setEmail] = useState("");
-  const { mutate: createInvite, isPending } = useCreateTeamInvite();
-
   if (!isOpen) return null;
+  return <InviteHrModalContent onClose={onClose} />;
+}
+
+function InviteHrModalContent({ onClose }: { onClose: () => void }) {
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const { mutate: createInvite, isPending } = useCreateTeamInvite();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
     const trimmed = email.trim();
-    if (!trimmed) return;
+    const err = validateEmail(trimmed);
+    if (err) {
+      setEmailError(err);
+      return;
+    }
     createInvite(
       { email: trimmed },
       {
         onSuccess: () => {
-          setEmail("");
           onClose();
         },
       },
@@ -37,9 +47,16 @@ export function InviteHrModal({ isOpen, onClose }: InviteHrModalProps) {
       aria-modal="true"
       aria-label="Mời nhân sự HR qua Email"
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isPending) onClose();
+        }}
+        aria-hidden="true"
+      />
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="relative z-10 w-full max-w-md bg-surface-card border border-border-default rounded-2xl shadow-xl overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-border-default flex items-center justify-between">
@@ -84,14 +101,19 @@ export function InviteHrModal({ isOpen, onClose }: InviteHrModalProps) {
               <input
                 id="invite-hr-email"
                 type="email"
-                required
                 maxLength={100}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (emailError) setEmailError(validateEmail(e.target.value));
+                }}
+                onBlur={() => setEmailError(validateEmail(email))}
                 placeholder="hr.new@company.vn"
                 className="w-full h-10 pl-9 pr-3 rounded-lg border border-border-default bg-surface-card text-sm text-text-primary placeholder:text-text-placeholder focus:outline-none focus:border-primary"
+                {...getFieldA11yProps("invite-hr-email", emailError)}
               />
             </div>
+            <FieldError id="invite-hr-email-error" message={emailError} />
           </div>
         </div>
 

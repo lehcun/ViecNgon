@@ -92,6 +92,8 @@ export default function SpotlightBannerForm({
       const res = await uploadCover(file);
       setBannerCoverUrl(res.url);
       toast.success("Đã tải ảnh nền lên thành công");
+    } catch {
+      // Toast error handled by useSpotlightBanner
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -99,6 +101,7 @@ export default function SpotlightBannerForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || isUploadingCover) return;
     const coverUrlErr = validateUrl(bannerCoverUrl, {
       required: false,
       label: "đường dẫn ảnh nền",
@@ -109,14 +112,18 @@ export default function SpotlightBannerForm({
       return;
     }
 
-    await saveBanner({
-      bannerCoverUrl: bannerCoverUrl.trim() || null,
-      bannerCity: bannerCity.trim() || null,
-      bannerTagline: bannerTagline.trim() || null,
-      bannerBadgeText: bannerBadgeText.trim() || "TOP HIRING",
-      selectedJobIds: selectedJobIds.slice(0, 5),
-    });
-    onClose();
+    try {
+      await saveBanner({
+        bannerCoverUrl: bannerCoverUrl.trim() || null,
+        bannerCity: bannerCity.trim() || null,
+        bannerTagline: bannerTagline.trim() || null,
+        bannerBadgeText: bannerBadgeText.trim() || "TOP HIRING",
+        selectedJobIds: selectedJobIds.slice(0, 5),
+      });
+      onClose();
+    } catch {
+      // Toast error handled by useSpotlightBanner
+    }
   };
 
   return (

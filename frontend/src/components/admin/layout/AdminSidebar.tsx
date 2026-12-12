@@ -13,7 +13,6 @@ import {
   Code2,
   Bell,
   ScrollText,
-  HelpCircle,
 } from "lucide-react";
 import LogoViecNgon from "@/components/LogoViecNgon";
 import { useAdminMetrics } from "@/hooks/admin/useAdminDashboard";
@@ -206,15 +205,7 @@ export default function AdminSidebar() {
       </div>
 
       {/* Footer Sidebar */}
-      <div className="p-4 border-t border-slate-800 shrink-0 space-y-2">
-        <Link
-          href="/admin/audit-logs"
-          className="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-        >
-          <HelpCircle size={16} />
-          <span>Nhật ký hệ thống</span>
-        </Link>
-
+      <div className="p-4 border-t border-slate-800 shrink-0">
         <div className="text-[11px] text-slate-400 text-center font-mono">
           ViecNgon Admin · Portal
         </div>

@@ -19,7 +19,7 @@ import {
 import type { ApplicationItem } from "@viecngon/types";
 import { CompanyLogo } from "@/components/ui/CompanyLogo";
 import { StatusBadge, getAiScoreTone } from "@/components/ui/StatusBadge";
-import { formatDateVN } from "@/lib/formatters";
+import { formatDateVN, toSafeHttpUrl } from "@/lib/formatters";
 
 interface CandidateApplicationCardProps {
   application: ApplicationItem;
@@ -156,21 +156,24 @@ export default function CandidateApplicationCard({
 
       {/* Thao tác review nhanh (không sửa status trực tiếp tại danh sách) */}
       <div className="flex flex-wrap items-center gap-2 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border-default">
-        {application.cvUrl ? (
-          <a
-            href={application.cvUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-text-primary bg-surface-muted hover:bg-surface-subtle border border-border-default rounded-lg transition-colors"
-          >
-            <FileText size={14} className="text-primary" />
-            <span>Xem CV PDF</span>
-          </a>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-text-placeholder bg-surface-page border border-border-default rounded-lg">
-            Chưa có CV PDF
-          </span>
-        )}
+        {(() => {
+          const safeCvUrl = toSafeHttpUrl(application.cvUrl);
+          return safeCvUrl ? (
+            <a
+              href={safeCvUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-text-primary bg-surface-muted hover:bg-surface-subtle border border-border-default rounded-lg transition-colors"
+            >
+              <FileText size={14} className="text-primary" />
+              <span>Xem CV PDF</span>
+            </a>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-text-placeholder bg-surface-page border border-border-default rounded-lg">
+              Chưa có CV PDF
+            </span>
+          );
+        })()}
 
         {isReadOnly && (
           <>

@@ -77,12 +77,14 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <ExportReportModal
-        open={exportModalOpen}
-        isExporting={exportReportMutation.isPending}
-        onClose={() => setExportModalOpen(false)}
-        onExport={handleExportReport}
-      />
+      {exportModalOpen && (
+        <ExportReportModal
+          open={exportModalOpen}
+          isExporting={exportReportMutation.isPending}
+          onClose={() => setExportModalOpen(false)}
+          onExport={handleExportReport}
+        />
+      )}
 
       {/* Hàng 1: 4 Thẻ chỉ số tổng quan */}
       <MetricCardGrid />

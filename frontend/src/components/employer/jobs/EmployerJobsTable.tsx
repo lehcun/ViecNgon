@@ -163,7 +163,7 @@ export default function EmployerJobsTable({
                   <td className="py-4 px-4 align-top text-center">
                     <div className="flex flex-col items-center gap-1">
                       <Link
-                        href="/applications"
+                        href={`/applications?jobId=${job.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1 bg-primary-light hover:bg-primary/15 text-primary font-semibold rounded-lg transition-colors"
                         title="Xem danh sách ứng viên đã nộp"
                       >
@@ -266,7 +266,7 @@ export default function EmployerJobsTable({
                               isHidden ? "Hiện lại tin" : "Tạm dừng hiển thị"
                             }
                           >
-                            <EyeOff size={15} />
+                            {isHidden ? <Eye size={15} /> : <EyeOff size={15} />}
                           </button>
                         )}
 

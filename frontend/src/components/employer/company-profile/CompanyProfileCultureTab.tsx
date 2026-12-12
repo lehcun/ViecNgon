@@ -4,6 +4,7 @@ import React from "react";
 import { Award, Images, Plus, Sparkles, Trash2, Users } from "lucide-react";
 import type { CompanyInfo } from "@viecngon/types";
 import { RichTextSectionEditor } from "./RichTextSectionEditor";
+import { sanitizeRichHtml } from "@/lib/formatters";
 
 interface CompanyProfileCultureTabProps {
   companyForm: Partial<CompanyInfo>;
@@ -124,7 +125,7 @@ export function CompanyProfileCultureTab({
           rawValue.includes("<") ? (
             <div
               className="prose prose-sm prose-slate max-w-none text-text-secondary leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: rawValue }}
+              dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(rawValue) }}
             />
           ) : (
             <div className="flex flex-wrap gap-2">

@@ -52,6 +52,7 @@ function createInitialUsers(): AdminUserListItem[] {
         "https://cdn.haitrieu.com/wp-content/uploads/2022/01/Logo-FPT.png",
       companyName: "TechCorp Vietnam",
       companySlug: "techcorp-vietnam",
+      companyRole: "RECRUITER",
     },
     {
       maTaiKhoan: "uv-locked-1",
@@ -91,7 +92,7 @@ async function setupAdminUsersMockApi(page: import("@playwright/test").Page) {
     recruiters: list.filter((u) => u.vaiTro === "NHATUYENDUNG").length,
   });
 
-  await page.route("http://localhost:3001/admin/users*", async (route) => {
+  await page.route("http://localhost:3001/admin/users**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const pathname = url.pathname;
@@ -128,7 +129,7 @@ async function setupAdminUsersMockApi(page: import("@playwright/test").Page) {
     if (req.method() === "PATCH" && pathname.endsWith("/role")) {
       const id = pathname.split("/")[3];
       const body = JSON.parse(req.postData() || "{}") as {
-        vaiTro: AdminUserRole;
+        vaiTroTrongCongTy?: "OWNER" | "RECRUITER";
       };
       const target = users.find((u) => u.maTaiKhoan === id);
       if (!target) {
@@ -137,7 +138,7 @@ async function setupAdminUsersMockApi(page: import("@playwright/test").Page) {
           body: JSON.stringify({ message: "Không tìm thấy" }),
         });
       }
-      target.vaiTro = body.vaiTro;
+      target.companyRole = body.vaiTroTrongCongTy ?? "OWNER";
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -166,6 +167,19 @@ async function setupAdminUsersMockApi(page: import("@playwright/test").Page) {
         body: JSON.stringify({
           message: `Đã xóa tài khoản ${removed.email} khỏi hệ thống.`,
           deletedId: removed.maTaiKhoan,
+        }),
+      });
+    }
+
+    // GET /admin/users/:id/delete-check
+    if (req.method() === "GET" && pathname.endsWith("/delete-check")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          canDelete: true,
+          suggestLock: false,
+          blockers: [],
         }),
       });
     }
@@ -277,8 +291,8 @@ test.describe("Admin - Quản lý tài khoản người dùng (/admin/users)", (
 
     await expect(page.getByText("Nguyễn Văn An")).toBeVisible();
     await expect(page.getByText("TechCorp Vietnam")).toBeVisible();
-    await expect(page.getByText("Chưa kích hoạt").first()).toBeVisible();
-    await expect(page.getByText("Đã khóa").first()).toBeVisible();
+    await expect(page.locator("tbody").getByText("Chưa kích hoạt").first()).toBeVisible();
+    await expect(page.locator("tbody").getByText("Đã khóa").first()).toBeVisible();
     await expect(page.getByText(/Tổng cộng:.*4.*tài khoản/)).toBeVisible();
 
     // Nút Xóa bộ lọc luôn hiện sẵn ở trạng thái disabled khi chưa lọc
@@ -291,8 +305,8 @@ test.describe("Admin - Quản lý tài khoản người dùng (/admin/users)", (
       page.getByRole("button", { name: "Khóa tài khoản admin@viecngon.vn" }),
     ).toBeDisabled();
     await expect(
-      page.getByRole("button", { name: "Phân quyền admin@viecngon.vn" }),
-    ).toBeDisabled();
+      page.getByRole("button", { name: "Đổi chức vụ công ty admin@viecngon.vn" }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Xóa tài khoản admin@viecngon.vn" }),
     ).toBeDisabled();
@@ -366,14 +380,14 @@ test.describe("Admin - Quản lý tài khoản người dùng (/admin/users)", (
       page.getByText("Đã kích hoạt tài khoản hr@techcorp.vn."),
     ).toBeVisible();
 
-    // 3. Phân quyền Quản trị viên
+    // 3. Đổi chức vụ công ty (HR -> OWNER) cho tài khoản Nhà tuyển dụng
     await page
-      .getByRole("button", { name: "Phân quyền hr@techcorp.vn" })
+      .getByRole("button", { name: "Đổi chức vụ công ty hr@techcorp.vn" })
       .click();
     const roleDialog = page.getByRole("dialog", {
-      name: "Phân quyền quản trị tài khoản",
+      name: "Đổi chức vụ Nhà tuyển dụng",
     });
-    await roleDialog.getByLabel("Chọn vai trò mới").selectOption("ADMIN");
+    await roleDialog.getByLabel("Chọn chức vụ trong công ty").selectOption("OWNER");
     await roleDialog.getByRole("button", { name: "Lưu phân quyền" }).click();
     await expect(
       page.getByText("Đã cập nhật vai trò của hr@techcorp.vn."),

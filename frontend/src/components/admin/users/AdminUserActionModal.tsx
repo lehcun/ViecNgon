@@ -56,7 +56,7 @@ export default function AdminUserActionModal({
   } = useAdminUserDeleteCheck(user.maTaiKhoan, mode === "delete");
 
   const isDeleteBlocked =
-    mode === "delete" && Boolean(deleteCheck && !deleteCheck.canDelete);
+    mode === "delete" && deleteCheck?.canDelete === false;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,7 +91,13 @@ export default function AdminUserActionModal({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isSubmitting) onClose();
+        }}
+        aria-hidden="true"
+      />
 
       <form
         onSubmit={handleSubmit}
@@ -171,7 +177,7 @@ export default function AdminUserActionModal({
               </div>
 
               <ul className="space-y-2">
-                {deleteCheck.blockers.map((blocker) => (
+                {(deleteCheck.blockers ?? []).map((blocker) => (
                   <li
                     key={blocker.code}
                     className="rounded-lg bg-surface-card border border-warning-border/70 p-2.5 text-xs"
