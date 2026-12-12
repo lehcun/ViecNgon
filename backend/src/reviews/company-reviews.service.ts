@@ -5,11 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type {
   CompanyReviewsResponse,
   PublicCompanyReviewItem,
   ReviewModerationStatus,
 } from '@viecngon/types';
+import { isPrismaErrorCode } from '../candidate/candidate-skills.helper';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCompanyReviewDto } from './dto/create-company-review.dto';
 import { ReportCompanyReviewDto } from './dto/report-company-review.dto';
@@ -77,9 +79,30 @@ export class CompanyReviewsService {
     };
   }
 
+  private async notifyAdmins(
+    tx: Prisma.TransactionClient,
+    title: string,
+    content: string,
+  ): Promise<void> {
+    const admins = await tx.taiKhoan.findMany({
+      where: { vaiTro: 'ADMIN', deletedAt: null },
+      select: { maTaiKhoan: true },
+    });
+    if (admins.length === 0) return;
+    await tx.thongBao.createMany({
+      data: admins.map((admin) => ({
+        maTaiKhoan: admin.maTaiKhoan,
+        tieuDe: title.slice(0, 150),
+        noiDung: content.slice(0, 500),
+        trangThai: 'CHUA_DOC',
+      })),
+    });
+  }
+
   async getCompanyReviews(
     companyId: string,
     currentUserId?: string,
+    options?: { take?: number; skip?: number },
   ): Promise<CompanyReviewsResponse> {
     const company = await this.prisma.congTy.findUnique({
       where: { maCongTy: companyId },
@@ -89,6 +112,9 @@ export class CompanyReviewsService {
       throw new NotFoundException('Không tìm thấy thông tin công ty.');
     }
 
+    const take = Math.min(100, Math.max(1, options?.take ?? 50));
+    const skip = Math.max(0, options?.skip ?? 0);
+
     const approvedRows = await this.prisma.danhGia.findMany({
       where: {
         maDoiTuongDuocDanhGia: companyId,
@@ -97,6 +123,8 @@ export class CompanyReviewsService {
         deletedAt: null,
       },
       orderBy: { ngayDanhGia: 'desc' },
+      take,
+      skip,
       select: PUBLIC_REVIEW_SELECT,
     });
 
@@ -143,21 +171,6 @@ export class CompanyReviewsService {
       throw new NotFoundException('Không tìm thấy thông tin công ty.');
     }
 
-    const duplicated = await this.prisma.danhGia.findFirst({
-      where: {
-        maNguoiDanhGia: userId,
-        maDoiTuongDuocDanhGia: companyId,
-        loaiDoiTuong: 'CONGTY',
-        deletedAt: null,
-      },
-      select: { maDanhGia: true },
-    });
-    if (duplicated) {
-      throw new ConflictException(
-        'Bạn đã gửi đánh giá cho công ty này rồi. Mỗi tài khoản chỉ được đánh giá 1 lần.',
-      );
-    }
-
     const avgRating = Number(
       (
         (dto.diemLuongPhucLoi +
@@ -169,57 +182,68 @@ export class CompanyReviewsService {
       ).toFixed(1),
     );
 
-    const created = await this.prisma.$transaction(async (tx) => {
-      const review = await tx.danhGia.create({
-        data: {
-          maNguoiDanhGia: userId,
-          maDoiTuongDuocDanhGia: companyId,
-          loaiDoiTuong: 'CONGTY',
-          anDanh: true,
-          daXacThuc: false,
-          trangThai: 'CHO_DUYET',
-          rating: avgRating,
-          diemLuongPhucLoi: dto.diemLuongPhucLoi,
-          diemDaoTao: dto.diemDaoTao,
-          diemQuanLy: dto.diemQuanLy,
-          diemVanHoa: dto.diemVanHoa,
-          diemVanPhong: dto.diemVanPhong,
-          khuyenLamViec: dto.khuyenLamViec,
-          coOtTot: dto.coOtTot,
-          tieuDe: dto.tieuDe.trim().slice(0, 100),
-          noiDung: (dto.noiDung ?? '').trim().slice(0, 500) || null,
-          noiDungUuDiem: (dto.noiDungUuDiem ?? '').trim() || null,
-          noiDungCaiThien: (dto.noiDungCaiThien ?? '').trim() || null,
+    let created: SelectedPublicReview;
+    try {
+      created = await this.prisma.$transaction(
+        async (tx) => {
+          const duplicated = await tx.danhGia.findFirst({
+            where: {
+              maNguoiDanhGia: userId,
+              maDoiTuongDuocDanhGia: companyId,
+              loaiDoiTuong: 'CONGTY',
+              deletedAt: null,
+            },
+            select: { maDanhGia: true },
+          });
+          if (duplicated) {
+            throw new ConflictException(
+              'Bạn đã gửi đánh giá cho công ty này rồi. Mỗi tài khoản chỉ được đánh giá 1 lần.',
+            );
+          }
+
+          const review = await tx.danhGia.create({
+            data: {
+              maNguoiDanhGia: userId,
+              maDoiTuongDuocDanhGia: companyId,
+              loaiDoiTuong: 'CONGTY',
+              anDanh: true,
+              daXacThuc: false,
+              trangThai: 'CHO_DUYET',
+              rating: avgRating,
+              diemLuongPhucLoi: dto.diemLuongPhucLoi,
+              diemDaoTao: dto.diemDaoTao,
+              diemQuanLy: dto.diemQuanLy,
+              diemVanHoa: dto.diemVanHoa,
+              diemVanPhong: dto.diemVanPhong,
+              khuyenLamViec: dto.khuyenLamViec,
+              coOtTot: dto.coOtTot,
+              tieuDe: dto.tieuDe.trim().slice(0, 100),
+              noiDung: (dto.noiDung ?? '').trim().slice(0, 500) || null,
+              noiDungUuDiem: (dto.noiDungUuDiem ?? '').trim() || null,
+              noiDungCaiThien: (dto.noiDungCaiThien ?? '').trim() || null,
+            },
+            select: PUBLIC_REVIEW_SELECT,
+          });
+
+          const companyLabel = company.tenCongTy || 'doanh nghiệp';
+          await this.notifyAdmins(
+            tx,
+            `Đánh giá công ty mới chờ duyệt: ${companyLabel}`,
+            `Có bài đánh giá mới (${avgRating}/5 sao) dành cho ${companyLabel} đang chờ Quản trị viên kiểm duyệt tại mục Kiểm duyệt đánh giá.`,
+          );
+
+          return review;
         },
-        select: PUBLIC_REVIEW_SELECT,
-      });
-
-      const admins = await tx.taiKhoan.findMany({
-        where: { vaiTro: 'ADMIN', deletedAt: null },
-        select: { maTaiKhoan: true },
-      });
-
-      if (admins.length > 0) {
-        const companyLabel = company.tenCongTy || 'doanh nghiệp';
-        await tx.thongBao.createMany({
-          data: admins.map((admin) => ({
-            maTaiKhoan: admin.maTaiKhoan,
-            tieuDe: `Đánh giá công ty mới chờ duyệt: ${companyLabel}`.slice(
-              0,
-              150,
-            ),
-            noiDung:
-              `Có bài đánh giá mới (${avgRating}/5 sao) dành cho ${companyLabel} đang chờ Quản trị viên kiểm duyệt tại mục Kiểm duyệt đánh giá.`.slice(
-                0,
-                500,
-              ),
-            trangThai: 'CHUA_DOC',
-          })),
-        });
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (isPrismaErrorCode(error, 'P2034')) {
+        throw new ConflictException(
+          'Bạn đã gửi đánh giá cho công ty này rồi. Mỗi tài khoản chỉ được đánh giá 1 lần.',
+        );
       }
-
-      return review;
-    });
+      throw error;
+    }
 
     return this.mapPublicReview(created);
   }
@@ -276,34 +300,30 @@ export class CompanyReviewsService {
     const companyName = recruiter.congTy?.tenCongTy || 'Doanh nghiệp';
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.danhGia.update({
-        where: { maDanhGia: reviewId },
+      const updated = await tx.danhGia.updateMany({
+        where: {
+          maDanhGia: reviewId,
+          biBaoCao: false,
+          trangThai: 'DA_DUYET',
+          deletedAt: null,
+        },
         data: {
           biBaoCao: true,
           lyDoBaoCao: cleanReason,
           ngayBaoCao: new Date(),
         },
       });
-
-      const admins = await tx.taiKhoan.findMany({
-        where: { vaiTro: 'ADMIN', deletedAt: null },
-        select: { maTaiKhoan: true },
-      });
-
-      if (admins.length > 0) {
-        await tx.thongBao.createMany({
-          data: admins.map((admin) => ({
-            maTaiKhoan: admin.maTaiKhoan,
-            tieuDe: `Báo cáo vi phạm đánh giá từ ${companyName}`.slice(0, 150),
-            noiDung:
-              `${companyName} vừa báo cáo vi phạm bài đánh giá "${review.tieuDe || ''}". Lý do: ${cleanReason}`.slice(
-                0,
-                500,
-              ),
-            trangThai: 'CHUA_DOC',
-          })),
-        });
+      if (updated.count === 0) {
+        throw new ConflictException(
+          'Bài đánh giá này đã được báo cáo lên Quản trị viên trước đó.',
+        );
       }
+
+      await this.notifyAdmins(
+        tx,
+        `Báo cáo vi phạm đánh giá từ ${companyName}`,
+        `${companyName} vừa báo cáo vi phạm bài đánh giá "${review.tieuDe || ''}". Lý do: ${cleanReason}`,
+      );
     });
 
     return {

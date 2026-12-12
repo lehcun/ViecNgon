@@ -79,7 +79,13 @@ export default function AdminSkillModal({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isSubmitting) onClose();
+        }}
+        aria-hidden="true"
+      />
 
       <form
         onSubmit={handleSubmit}

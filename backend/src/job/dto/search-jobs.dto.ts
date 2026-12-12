@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsBoolean,
   Min,
+  Max,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
@@ -85,6 +86,7 @@ export class SearchJobsDto {
   @Type(() => Number)
   @IsNumber()
   @Min(1)
+  @Max(50)
   limit?: number = 10;
 }
 

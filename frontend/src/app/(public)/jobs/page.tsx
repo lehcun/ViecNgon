@@ -13,6 +13,7 @@ import { JobDetailResponse } from "@viecngon/types";
 import {
   DetailPaneSkeleton,
   EmptyState,
+  ErrorState,
   JobCardSkeleton,
 } from "@/components/ui/StateViews";
 
@@ -25,6 +26,8 @@ function JobsPageContent() {
     currentFilters,
     activeFilterCount,
     isLoading,
+    isError,
+    refetch,
     updateFilter,
     updateMultipleFilters,
     clearAllFilters,
@@ -76,6 +79,13 @@ function JobsPageContent() {
             <div className="hidden lg:block lg:col-span-7 sticky top-20 self-start">
               <DetailPaneSkeleton />
             </div>
+          </div>
+        ) : isError ? (
+          <div className="max-w-xl mx-auto my-8">
+            <ErrorState
+              message="Không thể tải danh sách việc làm. Vui lòng thử lại."
+              onRetry={() => void refetch()}
+            />
           </div>
         ) : jobs.length === 0 ? (
           <div className="max-w-xl mx-auto my-8">

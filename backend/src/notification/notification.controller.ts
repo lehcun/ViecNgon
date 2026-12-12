@@ -12,7 +12,7 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { NotificationService } from './notification.service';
 import { GetNotificationsDto } from './dto/get-notifications.dto';
 
-@Controller('notifications')
+@Controller(['notifications', 'candidate/notifications'])
 @UseGuards(jwtAuthGuard.JwtAuthGuard)
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}

@@ -4,6 +4,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { ApplyParsedCvDto } from './dto/apply-parsed-cv.dto';
 import { CreateCvFileDto } from './dto/cv-file.dto';
 import { parseSafeDate, truncateText } from './candidate.mapper';
+import { resolveCandidateSkills } from './candidate-skills.helper';
 
 export const MAX_CANDIDATE_CV_FILES = 5;
 
@@ -12,14 +13,14 @@ export async function createCandidateCvFile(
   maUngVien: string,
   dto: CreateCvFileDto,
 ) {
-  const existingCount = await prisma.fileCv.count({ where: { maUngVien } });
-  if (existingCount >= MAX_CANDIDATE_CV_FILES) {
-    throw new BadRequestException(
-      'Thư viện CV đã đủ 5 bản. Vui lòng xóa bớt CV cũ trước khi tải lên.',
-    );
-  }
-
   return prisma.$transaction(async (tx) => {
+    const existingCount = await tx.fileCv.count({ where: { maUngVien } });
+    if (existingCount >= MAX_CANDIDATE_CV_FILES) {
+      throw new BadRequestException(
+        'Thư viện CV đã đủ 5 bản. Vui lòng xóa bớt CV cũ trước khi tải lên.',
+      );
+    }
+
     const safeUrl = truncateText(dto.fileUrl, 255) || dto.fileUrl;
     const safeName = truncateText(dto.fileName, 255) || 'CV_ViecNgon.pdf';
     const newFileCv = await tx.fileCv.create({
@@ -201,42 +202,22 @@ export async function applyParsedCvToCandidate(
     }
 
     if (uniqueSkillsMap.size > 0) {
-      const [allSkills, allAliases] = await Promise.all([
-        tx.kyNang.findMany({
-          select: { maKyNang: true, tenKyNang: true },
-        }),
-        tx.skillAlias.findMany({
-          select: { tenAlias: true, maKyNang: true },
-        }),
-      ]);
-      const skillLookup = new Map<string, string>(
-        allSkills.map((s) => [s.tenKyNang.trim().toLowerCase(), s.maKyNang]),
+      const resolved = await resolveCandidateSkills(
+        tx,
+        Array.from(uniqueSkillsMap.values()),
+        'AI_PARSER',
       );
-      for (const alias of allAliases) {
-        const aliasKey = alias.tenAlias.trim().toLowerCase();
-        if (!skillLookup.has(aliasKey)) {
-          skillLookup.set(aliasKey, alias.maKyNang);
-        }
-      }
-
-      for (const [key, skillItem] of uniqueSkillsMap.entries()) {
-        let maKyNang = skillLookup.get(key);
-        if (!maKyNang) {
-          const createdSkill = await tx.kyNang.create({
-            data: {
-              tenKyNang: skillItem.name,
-              trangThai: 'CHO_DUYET',
-              nguonTao: 'AI_PARSER',
-            },
-          });
-          maKyNang = createdSkill.maKyNang;
-          skillLookup.set(key, maKyNang);
-        }
-
+      for (const skill of resolved) {
         await tx.ungVienKyNang.upsert({
-          where: { maUngVien_maKyNang: { maUngVien, maKyNang } },
-          update: { ...(skillItem.level ? { mucDo: skillItem.level } : {}) },
-          create: { maUngVien, maKyNang, mucDo: skillItem.level },
+          where: {
+            maUngVien_maKyNang: { maUngVien, maKyNang: skill.maKyNang },
+          },
+          update: { ...(skill.mucDo ? { mucDo: skill.mucDo } : {}) },
+          create: {
+            maUngVien,
+            maKyNang: skill.maKyNang,
+            mucDo: skill.mucDo,
+          },
         });
       }
     }
@@ -244,6 +225,13 @@ export async function applyParsedCvToCandidate(
     const safeFileUrl = truncateText(dto.fileUrl, 255);
     const safeFileName = truncateText(dto.fileName, 255);
     if (safeFileUrl && safeFileName) {
+      const existingCvCount = await tx.fileCv.count({ where: { maUngVien } });
+      if (existingCvCount >= MAX_CANDIDATE_CV_FILES) {
+        throw new BadRequestException(
+          'Thư viện CV đã đủ 5 bản. Vui lòng xóa bớt CV cũ trước khi tải lên.',
+        );
+      }
+
       const createdFileCv = await tx.fileCv.create({
         data: { tenFile: safeFileName, fileUrl: safeFileUrl, maUngVien },
       });

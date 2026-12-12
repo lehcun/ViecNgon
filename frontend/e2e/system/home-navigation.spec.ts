@@ -204,7 +204,10 @@ test.describe("Trang chủ & Điều hướng tìm việc IT", () => {
     ).toBeVisible({ timeout: 12000 });
 
     shouldFail = false;
-    await page.getByRole("button", { name: /Thử lại/i }).click();
+    await page
+      .locator("#top-companies")
+      .getByRole("button", { name: /Thử lại/i })
+      .click();
     await expect(
       page.getByRole("heading", { name: "FPT Software" }),
     ).toBeVisible();

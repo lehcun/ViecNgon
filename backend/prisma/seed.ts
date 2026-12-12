@@ -5,9 +5,6 @@ import { seedAuditLogs } from './seed-audit-logs';
 const prisma = new PrismaClient();
 
 const DEMO_PASSWORD = '123456';
-// Giữ nguyên bcrypt hash thực tế của tài khoản hr@codegym.com (Nguyễn Văn Minh)
-const CODEGYM_PASSWORD_HASH =
-  '$2b$10$ybc27g9qw3VZKWSGAopbOuATc4V8nVk6rEU/Z0E5eueITVI6lJU6C';
 const CODEGYM_LICENSE_URL =
   'https://res.cloudinary.com/dbvlsf9bi/image/upload/v1796451092/viecngon_business_licenses/fvs05rcmfr7aiui50im5.jpg';
 const SAMPLE_LICENSE_URL =
@@ -71,6 +68,7 @@ async function clearDatabase(): Promise<void> {
   await prisma.congTy.deleteMany();
   await prisma.emailVerificationToken.deleteMany();
   await prisma.passwordResetToken.deleteMany();
+  await prisma.pendingRegistration.deleteMany();
   await prisma.taiKhoan.deleteMany();
 }
 
@@ -553,7 +551,6 @@ async function main(): Promise<void> {
     phone: '0235114233',
     title: 'HR Manager',
     companyId: ctyCodeGym.maCongTy,
-    passwordHash: CODEGYM_PASSWORD_HASH,
   });
 
   const { tk: tkHRCuong, ntd: hrMomoCuong } = await createOwnerHr({

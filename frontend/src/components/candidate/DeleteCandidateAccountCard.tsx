@@ -21,6 +21,14 @@ export function DeleteCandidateAccountCard({
     ? confirmPhrase.trim().toUpperCase() === "XOA TAI KHOAN"
     : password.length > 0;
 
+  const closeModal = () => {
+    if (isPending) return;
+    setPassword("");
+    setConfirmPhrase("");
+    setReason("");
+    setIsOpen(false);
+  };
+
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit || isPending) return;
@@ -70,7 +78,7 @@ export function DeleteCandidateAccountCard({
         >
           <div
             className="fixed inset-0"
-            onClick={() => !isPending && setIsOpen(false)}
+            onClick={closeModal}
             aria-hidden="true"
           />
           <form
@@ -88,7 +96,7 @@ export function DeleteCandidateAccountCard({
               </div>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={closeModal}
                 disabled={isPending}
                 aria-label="Đóng hộp thoại"
                 className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-muted"
@@ -165,7 +173,7 @@ export function DeleteCandidateAccountCard({
             <div className="px-6 py-4 border-t border-border-default bg-surface-page flex justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={closeModal}
                 disabled={isPending}
                 className="h-9 px-4 rounded-lg border border-border-default bg-surface-card text-xs font-semibold text-text-secondary hover:bg-surface-muted cursor-pointer"
               >

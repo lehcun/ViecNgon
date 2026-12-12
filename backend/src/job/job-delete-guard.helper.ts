@@ -23,6 +23,9 @@ const FINISHED_APPLICATION_KEYS = new Set([
   'KHÔNG PHÙ HỢP',
   'BỊ LOẠI',
   'DA_NGHI_VIEC',
+  'DA_RUT',
+  'ĐÃ RÚT',
+  'ĐÃ RÚT ĐƠN',
 ]);
 
 const CLOSED_INTERVIEW_STATUS_KEYS = new Set([

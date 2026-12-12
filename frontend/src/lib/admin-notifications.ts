@@ -57,27 +57,6 @@ export function classifyAdminNotification(
   return { category: "system", href: "/admin/notifications" };
 }
 
-export function formatRelativeTimeVi(dateInput: string | Date): string {
-  const past = new Date(dateInput);
-  if (Number.isNaN(past.getTime())) return "—";
-  const diffMs = Date.now() - past.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return "Vừa xong";
-  if (diffMins < 60) return `${diffMins} phút trước`;
-  if (diffHours < 24) return `${diffHours} giờ trước`;
-  if (diffDays === 1) return "Hôm qua";
-  if (diffDays < 7) return `${diffDays} ngày trước`;
-
-  return past.toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-}
-
 export async function requestNotificationApi<T>(
   endpoint: string,
   options: RequestInit = {},

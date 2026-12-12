@@ -186,8 +186,8 @@ export default function CandidateEvaluationCard({
           icon={<MessageSquareText size={22} />}
           title="Chưa có phiếu đánh giá nào"
           description="Hãy thêm nhận xét sau buổi phỏng vấn để đội ngũ tuyển dụng dễ dàng so sánh và ra quyết định."
-          actionLabel="Tạo phiếu đánh giá đầu tiên"
-          onAction={handleOpenModal}
+          actionLabel={readOnly ? undefined : "Tạo phiếu đánh giá đầu tiên"}
+          onAction={readOnly ? undefined : handleOpenModal}
         />
       ) : (
         <div className="space-y-3.5">

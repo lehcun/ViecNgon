@@ -98,49 +98,72 @@ test.describe("Inline Form Validation (Auth & Input Fields)", () => {
     await expect(page.locator("#emailTerms-error")).toHaveCount(0);
   });
 
-  test("Employer Consult Multi-step: Validate inline Bước 1 trước khi sang Bước 2 và validate Bước 2", async ({
+  test("Employer Registration Multi-step: Validate inline Bước 1, OTP, và Bước 2", async ({
     page,
   }) => {
+    await page.route("**/auth/register/employer/request-otp", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          cooldownSeconds: 60,
+          expiresInSeconds: 900,
+          message: "Mã OTP đã gửi.",
+        }),
+      }),
+    );
+    await page.route("**/auth/register/employer/verify-otp", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ verifiedEmailToken: "verified-tok-1" }),
+      }),
+    );
+
     await page.goto("/employer");
 
-    await page.getByRole("button", { name: /Tiếp tục để nhận tư vấn/i }).click();
-    await expect(page.locator("#fullName-error")).toContainText(
+    await page.getByRole("button", { name: /Tiếp tục — Xác thực email/i }).click();
+    await expect(page.locator("#employerName-error")).toContainText(
       "Vui lòng nhập họ và tên.",
     );
     await expect(page.locator("#phone-error")).toContainText(
       "Vui lòng nhập số điện thoại.",
     );
-    await expect(page.locator("#agreed-error")).toContainText(
-      "Bạn cần đồng ý với Điều khoản dịch vụ",
-    );
 
-    await page.locator("#fullName").fill("Trần HR");
+    await page.locator("#employerName").fill("Trần HR");
     await page.locator("#email").fill("hr@congty.vn");
     await page.locator("#phone").fill("0912345678");
-    await page.locator("#company").fill("Công ty Công Nghệ ABC");
     await page.locator("#title").fill("HR Manager");
-    await page.locator("#location").selectOption("HCM");
-    await page.locator("#website").fill("not-a-url");
-    await page.locator("#agreed").check();
+    await page.locator("#password").fill("Password123!");
+    await page.locator("#confirmPassword").fill("Mismatch123!");
 
-    await page.getByRole("button", { name: /Tiếp tục để nhận tư vấn/i }).click();
-    await expect(page.locator("#website-error")).toContainText(
-      "không đúng định dạng URL",
+    await page.getByRole("button", { name: /Tiếp tục — Xác thực email/i }).click();
+    await expect(page.locator("#confirmPassword-error")).toContainText(
+      "Mật khẩu xác nhận không khớp",
     );
 
-    await page.locator("#website").fill("https://congty.vn");
-    await page.getByRole("button", { name: /Tiếp tục để nhận tư vấn/i }).click();
+    await page.locator("#confirmPassword").fill("Password123!");
+    await page.getByRole("button", { name: /Tiếp tục — Xác thực email/i }).click();
 
     await expect(
-      page.getByRole("heading", { name: /Hoàn tất thông tin/i }),
+      page.getByRole("heading", { name: /Nhập mã xác thực|Xác thực email doanh nghiệp/i }),
     ).toBeVisible();
+    for (let i = 0; i < 6; i += 1) {
+      await page.locator(`#otp-digit-${i}`).fill(String(i + 1));
+    }
+    await page.getByRole("button", { name: /Xác thực & Sang Bước 2/i }).click();
 
-    await page.getByRole("button", { name: /Gửi yêu cầu tư vấn/i }).click();
-    await expect(page.locator("#budget-error")).toContainText(
-      "Vui lòng chọn ngân sách tuyển dụng",
+    await expect(page.locator("#companyName")).toBeVisible();
+
+    await page.getByRole("button", { name: /Hoàn tất đăng ký doanh nghiệp/i }).click();
+    await expect(page.locator("#companyName-error")).toContainText(
+      "Vui lòng nhập tên công ty.",
     );
-    await expect(page.locator("#hiringDemand-error")).toContainText(
-      "Vui lòng nhập số lượng nhân sự dự kiến.",
+    await expect(page.locator("#taxCode-error")).toContainText(
+      "Vui lòng nhập Mã số thuế doanh nghiệp.",
+    );
+    await expect(page.locator("#agreed-error")).toContainText(
+      "Bạn cần đồng ý với",
     );
   });
 

@@ -26,8 +26,14 @@ export default function EmployerNotificationDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } =
-    useEmployerNotifications({
+  const {
+    notifications,
+    unreadCount,
+    isLoading,
+    markAsRead,
+    markAllAsRead,
+    isMarkingAllRead,
+  } = useEmployerNotifications({
       filter: "ALL",
       page: 1,
       limit: 5,
@@ -96,7 +102,8 @@ export default function EmployerNotificationDropdown() {
               <button
                 type="button"
                 onClick={() => markAllAsRead()}
-                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1 transition-colors cursor-pointer"
+                disabled={isMarkingAllRead}
+                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Check size={14} /> Đã đọc tất cả
               </button>

@@ -129,16 +129,16 @@ test.describe("Nhà tuyển dụng: Bảng giá 4 cấp, Chiến dịch & Banner
     await page.goto("/pricing");
 
     await expect(
-      page.getByRole("heading", { name: "Gói Cơ Bản / Basic" }),
+      page.getByRole("heading", { name: "Gói Cơ Bản" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Gói Tiêu Chuẩn / Standard" }),
+      page.getByRole("heading", { name: "Gói Tiêu Chuẩn" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Gói VIP Đẩy Tin / Pro" }),
+      page.getByRole("heading", { name: "Gói VIP Đẩy Tin" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Gói Kim Cương / Diamond" }),
+      page.getByRole("heading", { name: "Gói Kim Cương" }),
     ).toBeVisible();
     await expect(page.getByText("Phổ biến nhất").first()).toBeVisible();
     await expect(page.getByText("Miễn phí")).toBeVisible();
@@ -176,6 +176,13 @@ test.describe("Nhà tuyển dụng: Bảng giá 4 cấp, Chiến dịch & Banner
 
     await page.goto("/pricing");
     await page.getByRole("button", { name: "Chọn Gói Kim Cương" }).click();
+    const confirmDialog = page.getByRole("dialog", {
+      name: "Xác nhận đơn hàng gói dịch vụ",
+    });
+    await expect(confirmDialog).toBeVisible();
+    await confirmDialog
+      .getByRole("button", { name: "Xác nhận thanh toán" })
+      .click();
 
     await expect.poll(() => purchasedPackageId).toBe("pkg-diamond");
     await expect(page).toHaveURL(/\/campaigns/);

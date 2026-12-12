@@ -109,14 +109,26 @@ export async function extractIdentityFromPdfBuffer(
   }
 }
 
+export function isTrustedCloudinaryUrl(fileUrl?: string | null): boolean {
+  if (!fileUrl) return false;
+  try {
+    const parsed = new URL(fileUrl.trim());
+    return (
+      parsed.protocol === 'https:' && parsed.hostname === 'res.cloudinary.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function extractIdentityFromPdfUrl(
   fileUrl?: string | null,
 ): Promise<ExtractedCvIdentity> {
-  if (!fileUrl || !/^https?:\/\//i.test(fileUrl) || process.env.JEST_WORKER_ID) {
+  if (!isTrustedCloudinaryUrl(fileUrl) || process.env.JEST_WORKER_ID) {
     return { ...EMPTY_EXTRACTED };
   }
   try {
-    const res = await fetch(fileUrl, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(fileUrl!, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return { ...EMPTY_EXTRACTED };
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > 6 * 1024 * 1024) return { ...EMPTY_EXTRACTED };
@@ -184,9 +196,7 @@ export function evaluateCvIdentity(
     .filter((token) => token.length >= 2);
   if (nameTokens.length > 0) {
     const headerTokens = new Set(
-      normalizeVietnameseText(extracted.headerText)
-        .split(' ')
-        .filter(Boolean),
+      normalizeVietnameseText(extracted.headerText).split(' ').filter(Boolean),
     );
     const matchedCount = nameTokens.filter((token) =>
       headerTokens.has(token),

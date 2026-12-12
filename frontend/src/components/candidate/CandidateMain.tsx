@@ -32,7 +32,7 @@ export { calculateProfileCompletion };
 
 const CandidateMain = () => {
   const { candidateProfile, isLoading, isError } = useCandidateProfile();
-  const { appliedJobs } = useAppliedJobs();
+  const { appliedJobs, isError: isAppliedJobsError } = useAppliedJobs();
   const { user } = useAuthStore();
 
   const profileCompletion = calculateProfileCompletion(candidateProfile);
@@ -72,7 +72,7 @@ const CandidateMain = () => {
   const displayEmail =
     candidateProfile?.account?.email || user?.email || "Chưa cập nhật email";
 
-  const appliedCount = appliedJobs.length;
+  const appliedCount = isAppliedJobsError ? "—" : appliedJobs.length;
   const skillsCount = candidateProfile?.skills?.length ?? 0;
   const experiencesCount = candidateProfile?.experiences?.length ?? 0;
 

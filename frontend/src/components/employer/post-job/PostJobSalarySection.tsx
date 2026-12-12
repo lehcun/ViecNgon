@@ -8,6 +8,7 @@ import {
   getInputClassName,
 } from "@/components/ui/FormField";
 import type { JobFormState } from "@viecngon/types";
+import { getTodayLocalDateString } from "@/lib/formatters";
 
 interface PostJobSalarySectionProps {
   formData: JobFormState;
@@ -72,7 +73,7 @@ export default function PostJobSalarySection({
               id="ngayHetHan"
               type="date"
               name="ngayHetHan"
-              min={new Date().toISOString().split("T")[0]}
+              min={getTodayLocalDateString()}
               value={formData.ngayHetHan}
               onChange={onInputChange}
               onBlur={() =>

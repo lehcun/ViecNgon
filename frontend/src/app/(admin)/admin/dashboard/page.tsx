@@ -59,7 +59,7 @@ export default function AdminDashboardPage() {
           </Link>
 
           <Link
-            href="/admin/users"
+            href="/admin/companies"
             className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-surface-card hover:bg-surface-muted border border-border-default text-text-primary text-sm font-semibold transition-colors"
           >
             <Building2 size={16} className="text-primary" />
@@ -77,12 +77,14 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <ExportReportModal
-        open={exportModalOpen}
-        isExporting={exportReportMutation.isPending}
-        onClose={() => setExportModalOpen(false)}
-        onExport={handleExportReport}
-      />
+      {exportModalOpen && (
+        <ExportReportModal
+          open={exportModalOpen}
+          isExporting={exportReportMutation.isPending}
+          onClose={() => setExportModalOpen(false)}
+          onExport={handleExportReport}
+        />
+      )}
 
       {/* Hàng 1: 4 Thẻ chỉ số tổng quan */}
       <MetricCardGrid />

@@ -36,6 +36,22 @@ export const RICH_TEXT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     span: ['style'],
     p: ['style'],
   },
+  allowedStyles: {
+    span: {
+      color: [
+        /^#[0-9a-f]{3,6}$/i,
+        /^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/i,
+      ],
+      'text-align': [/^left$/, /^right$/, /^center$/, /^justify$/],
+    },
+    p: {
+      color: [
+        /^#[0-9a-f]{3,6}$/i,
+        /^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/i,
+      ],
+      'text-align': [/^left$/, /^right$/, /^center$/, /^justify$/],
+    },
+  },
   allowedSchemes: ['http', 'https', 'mailto'],
   allowProtocolRelative: false,
   transformTags: {

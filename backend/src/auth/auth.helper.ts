@@ -3,6 +3,9 @@ import { MailerService } from '@nestjs-modules/mailer';
 import { createHash, randomInt } from 'crypto';
 import type express from 'express';
 import { BRAND_CONSTANTS } from '../common/constants/brand.constants';
+import { escapeHtml } from '../common/utils/html.util';
+
+export { escapeHtml };
 
 export function getBaseAuthCookieOptions(): express.CookieOptions {
   const isProd = process.env.NODE_ENV === 'production';
@@ -34,6 +37,7 @@ export function getAuthCookieOptions(): express.CookieOptions {
 export interface GoogleJwtPayload {
   sub: string;
   email: string;
+  email_verified?: boolean;
   name?: string;
   picture?: string;
 }
@@ -98,13 +102,16 @@ export async function fetchGoogleUserInfo(
       );
     }
     const payload = (await res.json()) as GoogleJwtPayload;
-    if (!payload) {
+    if (!payload?.sub || !payload?.email || payload.email_verified === false) {
       throw new UnauthorizedException(
-        'Không lấy được thông tin email từ tài khoản Google!',
+        'Không lấy được thông tin email đã xác thực từ tài khoản Google!',
       );
     }
     return payload;
-  } catch {
+  } catch (err) {
+    if (err instanceof UnauthorizedException) {
+      throw err;
+    }
     throw new UnauthorizedException('Xác thực Google Token thất bại!');
   }
 }
@@ -118,14 +125,16 @@ export async function sendEmployerPendingEmailHelper(
 ): Promise<void> {
   const frontendUrl =
     process.env.FRONTEND_URL?.trim() || 'http://localhost:3000';
+  const safeEmployerName = escapeHtml(employerName);
+  const safeCompanyName = escapeHtml(companyName);
   try {
     await mailerService.sendMail({
       to: email,
       subject: `[ViecNgon] Đã tiếp nhận hồ sơ doanh nghiệp ${companyName}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
-          <h2 style="color: #0f172a;">Xin chào ${employerName},</h2>
-          <p>Cảm ơn bạn đã đăng ký tài khoản Nhà tuyển dụng cho doanh nghiệp <strong>${companyName}</strong> trên <strong>ViecNgon</strong>.</p>
+          <h2 style="color: #0f172a;">Xin chào ${safeEmployerName},</h2>
+          <p>Cảm ơn bạn đã đăng ký tài khoản Nhà tuyển dụng cho doanh nghiệp <strong>${safeCompanyName}</strong> trên <strong>ViecNgon</strong>.</p>
           <p>Hồ sơ doanh nghiệp của bạn đã được chuyển tới Quản trị viên để xác thực thông tin (dự kiến trong vòng 24 giờ làm việc).</p>
           <p>Ngay khi tài khoản được kích hoạt, chúng tôi sẽ gửi email thông báo để bạn có thể đăng nhập tại <a href="${frontendUrl}/employer/login" style="color: #2563eb; font-weight: 600;">Cổng Nhà tuyển dụng ViecNgon</a>.</p>
           <p style="margin-top: 24px; font-size: 13px; color: #64748b;">Cần hỗ trợ nhanh? Liên hệ ${BRAND_CONSTANTS.SUPPORT_EMAIL} hoặc hotline ${BRAND_CONSTANTS.HOTLINE}.</p>
@@ -148,13 +157,14 @@ export function buildResetPasswordEmailHtml(params: {
   const portalLabel = params.isEmployer
     ? 'Nhà tuyển dụng ViecNgon'
     : 'Ứng viên ViecNgon';
+  const safeName = escapeHtml(params.displayName);
   return `
     <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; color: #0f172a;">
       <div style="margin-bottom: 20px;">
         <span style="display: inline-block; padding: 6px 12px; border-radius: 8px; background: #eff6ff; color: #2563eb; font-weight: 700; font-size: 14px;">ViecNgon • ${portalLabel}</span>
       </div>
       <h2 style="margin: 0 0 12px; font-size: 20px; color: #0f172a;">Đặt lại mật khẩu tài khoản</h2>
-      <p style="margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: #334155;">Xin chào <strong>${params.displayName}</strong>,</p>
+      <p style="margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: #334155;">Xin chào <strong>${safeName}</strong>,</p>
       <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;">
         Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng nhấn nút bên dưới để tạo mật khẩu mới (liên kết có hiệu lực trong <strong>15 phút</strong> và chỉ sử dụng được một lần):
       </p>
@@ -173,13 +183,14 @@ export function buildGoogleReminderEmailHtml(params: {
   displayName: string;
   loginUrl: string;
 }): string {
+  const safeName = escapeHtml(params.displayName);
   return `
     <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; color: #0f172a;">
       <div style="margin-bottom: 20px;">
         <span style="display: inline-block; padding: 6px 12px; border-radius: 8px; background: #eff6ff; color: #2563eb; font-weight: 700; font-size: 14px;">ViecNgon</span>
       </div>
       <h2 style="margin: 0 0 12px; font-size: 20px; color: #0f172a;">Tài khoản liên kết với Google</h2>
-      <p style="margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: #334155;">Xin chào <strong>${params.displayName}</strong>,</p>
+      <p style="margin: 0 0 12px; font-size: 14px; line-height: 1.6; color: #334155;">Xin chào <strong>${safeName}</strong>,</p>
       <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;">
         Tài khoản ViecNgon của bạn được đăng ký thông qua Google nên không sử dụng mật khẩu riêng. Vui lòng quay lại trang đăng nhập và chọn nút <strong>Đăng nhập với Google</strong>.
       </p>

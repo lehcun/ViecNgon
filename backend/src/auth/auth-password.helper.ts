@@ -23,7 +23,7 @@ export async function changeAccountPassword(
   if (!user) {
     throw new NotFoundException('Tài khoản không tồn tại trên hệ thống!');
   }
-  if (user.provider === 'GOOGLE' || !user.matKhau) {
+  if (!user.matKhau) {
     throw new BadRequestException(
       'Tài khoản Google không hỗ trợ tính năng đổi mật khẩu!',
     );

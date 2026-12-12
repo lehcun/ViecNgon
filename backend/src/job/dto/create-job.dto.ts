@@ -4,10 +4,12 @@ import {
   IsNumber,
   IsDateString,
   IsArray,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateJobDto {
   @IsString()
+  @MaxLength(150)
   tenCongViec: string;
 
   @IsOptional()
@@ -36,35 +38,43 @@ export class CreateJobDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   capBac?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   thanhPho?: string;
 
   @IsString()
+  @MaxLength(50)
   loaiHinh: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   hinhThucLamViec?: string;
 
+  @IsOptional()
   @IsDateString()
-  ngayDang: string;
+  ngayDang?: string;
 
   @IsOptional()
   @IsDateString()
   ngayHetHan?: string;
 
   @IsString()
+  @MaxLength(30)
   trangThai: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   maTaiKhoan?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   maChiNhanh?: string | null;
 
   @IsArray()

@@ -64,6 +64,7 @@ export class AiMatchService {
     { data: AiMatchResult; expiresAt: number }
   >();
   private readonly previewCacheTtlMs = 15 * 60 * 1000;
+  private readonly maxPreviewCacheEntries = 500;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -106,11 +107,14 @@ export class AiMatchService {
 
     const cacheKey = `${candidate.maUngVien}_${job.maCongViec}`;
     const cachedEntry = this.previewCache.get(cacheKey);
-    if (cachedEntry && Date.now() < cachedEntry.expiresAt) {
-      return {
-        ...cachedEntry.data,
-        cached: true,
-      };
+    if (cachedEntry) {
+      if (Date.now() < cachedEntry.expiresAt) {
+        return {
+          ...cachedEntry.data,
+          cached: true,
+        };
+      }
+      this.previewCache.delete(cacheKey);
     }
 
     const result = await this.evaluateMatch(candidate, job);
@@ -121,12 +125,27 @@ export class AiMatchService {
       cached: false,
     };
 
-    this.previewCache.set(cacheKey, {
-      data: resultWithMeta,
-      expiresAt: Date.now() + this.previewCacheTtlMs,
-    });
+    this.setPreviewCache(cacheKey, resultWithMeta);
 
     return resultWithMeta;
+  }
+
+  private setPreviewCache(key: string, data: AiMatchResult): void {
+    const now = Date.now();
+    for (const [k, entry] of this.previewCache.entries()) {
+      if (entry.expiresAt <= now) {
+        this.previewCache.delete(k);
+      }
+    }
+    while (this.previewCache.size >= this.maxPreviewCacheEntries) {
+      const oldestKey = this.previewCache.keys().next().value;
+      if (!oldestKey) break;
+      this.previewCache.delete(oldestKey);
+    }
+    this.previewCache.set(key, {
+      data,
+      expiresAt: now + this.previewCacheTtlMs,
+    });
   }
 
   /**

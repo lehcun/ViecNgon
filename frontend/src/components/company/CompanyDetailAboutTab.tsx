@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import type { CompanyDetailResponse } from "@viecngon/types";
+import { sanitizeRichHtml, toSafeHttpUrl } from "@/lib/formatters";
 import CompanyBranchesMap from "./CompanyBranchesMap";
 
 function CountryFlagIcon({ country }: { country?: string | null }) {
@@ -214,7 +215,9 @@ export function CompanyDetailAboutTab({
         {company.description ? (
           <div
             className="prose prose-sm prose-slate max-w-none text-text-secondary leading-relaxed mb-6"
-            dangerouslySetInnerHTML={{ __html: company.description }}
+            dangerouslySetInnerHTML={{
+              __html: sanitizeRichHtml(company.description),
+            }}
           />
         ) : (
           <p className="text-sm text-text-muted italic mb-6">
@@ -250,27 +253,31 @@ export function CompanyDetailAboutTab({
           </div>
         )}
 
-        {company.website && (
-          <div className="bg-surface-page border border-border-default rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2 mb-0.5">
-                <Globe size={16} className="text-primary" /> Website chính thức
-              </h3>
-              <p className="text-xs text-text-muted">
-                Tìm hiểu thêm về sản phẩm và văn hóa doanh nghiệp
-              </p>
+        {(() => {
+          const safeWebsiteUrl = toSafeHttpUrl(company.website, true);
+          if (!safeWebsiteUrl) return null;
+          return (
+            <div className="bg-surface-page border border-border-default rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2 mb-0.5">
+                  <Globe size={16} className="text-primary" /> Website chính thức
+                </h3>
+                <p className="text-xs text-text-muted">
+                  Tìm hiểu thêm về sản phẩm và văn hóa doanh nghiệp
+                </p>
+              </div>
+              <a
+                href={safeWebsiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-9 inline-flex items-center gap-1.5 px-4 bg-surface-card border border-primary text-primary text-xs font-semibold rounded-lg hover:bg-primary-light transition-colors shrink-0"
+              >
+                <span>Truy cập website</span>
+                <ExternalLink size={14} />
+              </a>
             </div>
-            <a
-              href={company.website.startsWith("http") ? company.website : `https://${company.website}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="h-9 inline-flex items-center gap-1.5 px-4 bg-surface-card border border-primary text-primary text-xs font-semibold rounded-lg hover:bg-primary-light transition-colors shrink-0"
-            >
-              <span>Truy cập website</span>
-              <ExternalLink size={14} />
-            </a>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {(company.expertise || company.skills.length > 0) && (
@@ -283,7 +290,9 @@ export function CompanyDetailAboutTab({
           {company.expertise && company.expertise.includes("<") ? (
             <div
               className="prose prose-sm prose-slate max-w-none text-text-secondary leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: company.expertise }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeRichHtml(company.expertise),
+              }}
             />
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -310,7 +319,9 @@ export function CompanyDetailAboutTab({
           {company.benefits && (
             <div
               className="prose prose-sm prose-slate max-w-none text-text-secondary leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: company.benefits }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeRichHtml(company.benefits),
+              }}
             />
           )}
           {cultureImages.length > 0 && (
@@ -352,7 +363,9 @@ export function CompanyDetailAboutTab({
           </div>
           <div
             className="prose prose-sm prose-slate max-w-none text-text-secondary leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: company.aboutMe }}
+            dangerouslySetInnerHTML={{
+              __html: sanitizeRichHtml(company.aboutMe),
+            }}
           />
         </div>
       )}

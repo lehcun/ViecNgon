@@ -15,7 +15,7 @@ test.describe("Sprint 2 - Module Sàng lọc ứng viên (SLUV)", () => {
     let apps = createMockEmployerApplications();
     let updatedStatusPayload: Record<string, unknown> | null = null;
 
-    await page.route("http://localhost:3001/applications/employer", (route) =>
+    await page.route("http://localhost:3001/applications/employer*", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -45,50 +45,45 @@ test.describe("Sprint 2 - Module Sàng lọc ứng viên (SLUV)", () => {
 
     await page.goto("/applications");
 
-    // GUI-SLUV: Quay lại Tổng quan, tìm kiếm, dropdown trạng thái, AI badge
+    // GUI-SLUV: Tiêu đề trang, AI badge, bỏ dropdown inline, hiện Xem CV PDF + Chi tiết & Xử lý
     await expect(
-      page.getByRole("link", { name: /Quay lại Tổng quan/i }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: /Hồ sơ ứng viên đã nộp/i }),
+      page.getByRole("heading", { name: /Quản lý ứng viên nộp đơn/i }),
     ).toBeVisible();
     await expect(page.getByText("AI 88%")).toBeVisible();
+    await expect(
+      page.locator('select[aria-label^="Cập nhật trạng thái hồ sơ"]'),
+    ).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Xem CV PDF" }).first()).toHaveAttribute(
       "href",
       "https://cdn.viecngon.vn/cv/nguyen-quang-y.pdf",
     );
+    await expect(
+      page.getByRole("link", { name: /Chi tiết & Xử lý/ }).first(),
+    ).toHaveAttribute("href", "/applications/app-em-1");
 
     // FUNC-SLUV01: Tìm kiếm theo tên ứng viên
     const searchInput = page.getByPlaceholder(
-      /Tìm theo tên ứng viên, email hoặc vị trí tuyển dụng/i,
+      /Tìm tên ứng viên, vị trí, email, kỹ năng/i,
     );
     await searchInput.fill("Nguyễn Quang Ý");
     await expect(page.getByText("Nguyễn Quang Ý")).toBeVisible();
     await expect(page.getByText("Lê Hoàng Nam")).toHaveCount(0);
     await searchInput.fill("");
 
-    // FUNC-SLUV03: Lọc theo trạng thái "Phỏng vấn"
-    const statusFilter = page.getByLabel("Lọc theo trạng thái hồ sơ");
-    await statusFilter.selectOption("PHONG_VAN");
+    // FUNC-SLUV03: Lọc theo tab "Phỏng vấn"
+    await page.getByRole("tab", { name: /Phỏng vấn/i }).click();
     await expect(page.getByText("Lê Hoàng Nam")).toBeVisible();
     await expect(page.getByText("Nguyễn Quang Ý")).toHaveCount(0);
 
-    // FUNC-SLUV04: Lọc theo trạng thái "Chưa phù hợp" (BI_LOAI)
-    await statusFilter.selectOption("BI_LOAI");
+    // FUNC-SLUV04: Lọc theo tab "Từ chối" (BI_LOAI)
+    await page.getByRole("tab", { name: /Từ chối/i }).click();
     await expect(page.getByText("Phạm Minh Đức")).toBeVisible();
     await expect(page.getByText("Lê Hoàng Nam")).toHaveCount(0);
 
-    // Đổi về Tất cả và cập nhật trạng thái inline của ứng viên đầu tiên
-    await statusFilter.selectOption("ALL");
-    await page
-      .getByLabel("Cập nhật trạng thái hồ sơ của Nguyễn Quang Ý")
-      .selectOption("DANG_XEM_XET");
-    await expect
-      .poll(() => updatedStatusPayload)
-      .toMatchObject({ status: "DANG_XEM_XET" });
-    await expect(
-      page.getByText("Đã cập nhật trạng thái ứng viên!"),
-    ).toBeVisible();
+    // Chuyển về Tất cả -> bấm "Chi tiết & Xử lý" điều hướng sang trang xử lý chi tiết
+    await page.getByRole("tab", { name: /Tất cả/i }).click();
+    await page.getByRole("link", { name: /Chi tiết & Xử lý/ }).first().click();
+    await expect(page).toHaveURL(/\/applications\/app-em-1$/);
   });
 });
 

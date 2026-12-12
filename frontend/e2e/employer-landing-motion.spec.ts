@@ -98,7 +98,7 @@ test.describe("Employer Landing Page Motion & Polish (/employer)", () => {
     const footer = page.locator("#contact");
     await footer.scrollIntoViewIfNeeded();
     await expect(footer.getByText("1900 6868")).toBeVisible();
-    await expect(footer.getByText("love@viecngon.vn")).toBeVisible();
+    await expect(footer.getByText("support@viecngo.id.vn")).toBeVisible();
   });
 
   test("Responsive: Không tràn ngang ở Desktop 1440px và Mobile 390px", async ({

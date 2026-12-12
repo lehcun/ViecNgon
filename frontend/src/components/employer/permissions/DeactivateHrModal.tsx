@@ -50,7 +50,13 @@ export function DeactivateHrModal({
       aria-modal="true"
       aria-label="Vô hiệu hóa nhân sự và chuyển giao công việc"
     >
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div
+        className="fixed inset-0"
+        onClick={() => {
+          if (!isPending) onClose();
+        }}
+        aria-hidden="true"
+      />
       <form
         onSubmit={handleSubmit}
         className="relative z-10 w-full max-w-md bg-surface-card border border-border-default rounded-2xl shadow-xl overflow-hidden"

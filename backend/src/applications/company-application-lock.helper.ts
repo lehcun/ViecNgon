@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import type {
   CompanyApplicationLock,
   CompanyApplicationLockReason,
@@ -41,7 +42,7 @@ export interface CandidateJobApplicationState {
   companyApplicationLock: CompanyApplicationLock | null;
 }
 
-function formatDdMmYyyy(date: Date): string {
+export function formatDdMmYyyy(date: Date): string {
   const vn = new Date(date.getTime() + 7 * 60 * 60 * 1000);
   const d = String(vn.getUTCDate()).padStart(2, '0');
   const m = String(vn.getUTCMonth() + 1).padStart(2, '0');
@@ -130,7 +131,7 @@ export function resolveCompanyLockFromRows(
 }
 
 export async function findCompanyApplicationLock(
-  prisma: PrismaService,
+  prisma: PrismaService | Prisma.TransactionClient,
   maUngVien: string,
   maCongTy: string,
   excludeJobId: string,
@@ -161,7 +162,7 @@ export async function findCompanyApplicationLock(
 }
 
 export async function assertCanApplyToCompany(
-  prisma: PrismaService,
+  prisma: PrismaService | Prisma.TransactionClient,
   maUngVien: string,
   maCongTy: string | null | undefined,
   excludeJobId: string,

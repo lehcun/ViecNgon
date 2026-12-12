@@ -16,6 +16,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ACTIVE_JOB_STATUS_KEYS = new Set([
   'DANG_TUYEN',
   'DA_DUYET',
+  'ACTIVE',
   'ĐANG TUYỂN',
   'ĐANG NHẬN HỒ SƠ',
 ]);
@@ -107,10 +108,14 @@ export async function fetchCandidatesForEmployer(
   prisma: PrismaService,
   maTaiKhoan: string,
   requestedScope?: string,
+  pagination?: { page?: number; limit?: number },
 ): Promise<ApplicationItem[]> {
   const ctx = await getEmployerContext(prisma, maTaiKhoan);
   const scope = resolveEffectiveEmployerScope(ctx, requestedScope);
   const { startOfTodayVN, endOfTodayVN } = getVnTodayRange(new Date());
+  const take = Math.min(200, Math.max(1, Number(pagination?.limit) || 200));
+  const page = Math.max(1, Number(pagination?.page) || 1);
+  const skip = (page - 1) * take;
 
   const applications = await prisma.donXinViec.findMany({
     where: {
@@ -120,6 +125,8 @@ export async function fetchCandidatesForEmployer(
           ? { nhaTuyenDung: { maCongTy: ctx.maCongTy } }
           : { maNTD: ctx.maNTD },
     },
+    skip,
+    take,
     include: {
       ungVien: {
         select: {

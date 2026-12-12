@@ -1,7 +1,20 @@
 import { Prisma } from '@prisma/client';
 import { canonicalCityKey } from 'src/company/company.mapper';
-import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { SearchJobsDto } from './dto/search-jobs.dto';
+
+export const PUBLIC_ACTIVE_JOB_STATUSES = [
+  'DA_DUYET',
+  'DANG_TUYEN',
+  'Đang tuyển',
+  'ACTIVE',
+] as const;
+
+export const PUBLIC_ACTIVE_COMPANY_WHERE: Prisma.NhaTuyenDungWhereInput = {
+  congTy: {
+    deletedAt: null,
+    trangThaiXacThuc: { not: 'BI_DINH_CHI' },
+  },
+};
 
 const SALARY_RANGE_MAP: Record<string, Prisma.CongViecWhereInput> = {
   UNDER_10: {
@@ -69,11 +82,9 @@ const SALARY_RANGE_MAP: Record<string, Prisma.CongViecWhereInput> = {
 
 function appendSalaryFilter(
   andConditions: Prisma.CongViecWhereInput[],
-  filters: SearchJobsDto | GetJobsFilterDto,
+  filters: SearchJobsDto,
 ) {
-  const { mucLuongMin, mucLuongMax, salaryRange, negotiable } =
-    filters as SearchJobsDto;
-  const legacySalary = (filters as GetJobsFilterDto).mucLuong;
+  const { mucLuongMin, mucLuongMax, salaryRange, negotiable } = filters;
 
   if (negotiable || salaryRange === 'NEGOTIABLE') {
     andConditions.push({
@@ -109,19 +120,10 @@ function appendSalaryFilter(
     }
     return;
   }
-
-  if (legacySalary) {
-    andConditions.push({
-      OR: [
-        { mucLuongToiDa: { gte: Number(legacySalary) } },
-        { mucLuongToiThieu: { gte: Number(legacySalary) } },
-      ],
-    });
-  }
 }
 
 export function buildPublicJobsWhere(
-  filters: SearchJobsDto | GetJobsFilterDto,
+  filters: SearchJobsDto,
   now: Date,
 ): Prisma.CongViecWhereInput {
   const {
@@ -134,17 +136,12 @@ export function buildPublicJobsWhere(
     skills,
     moHinhCongTy,
     postedWithin,
-  } = filters as SearchJobsDto;
+  } = filters;
 
   const andConditions: Prisma.CongViecWhereInput[] = [
     { deletedAt: null },
-    {
-      OR: [
-        { trangThai: 'DA_DUYET' },
-        { trangThai: 'Đang tuyển' },
-        { trangThai: 'ACTIVE' },
-      ],
-    },
+    { trangThai: { in: [...PUBLIC_ACTIVE_JOB_STATUSES] } },
+    { nhaTuyenDung: PUBLIC_ACTIVE_COMPANY_WHERE },
     { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
   ];
 

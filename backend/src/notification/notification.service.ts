@@ -24,7 +24,7 @@ export class NotificationService {
     query: GetNotificationsDto,
   ): Promise<NotificationListResponse> {
     const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Number(query.limit) || 20);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
 
     const keyword = query.q?.trim();
@@ -45,21 +45,39 @@ export class NotificationService {
       ];
     }
 
-    const [items, totalFiltered, unreadCount, readCount] = await Promise.all([
+    const [items, groupedCounts, keywordTotal] = await Promise.all([
       this.prisma.thongBao.findMany({
         where: whereCondition,
         orderBy: { ngayTao: 'desc' },
         skip,
         take: limit,
       }),
-      this.prisma.thongBao.count({ where: whereCondition }),
-      this.prisma.thongBao.count({
-        where: { maTaiKhoan, trangThai: 'CHUA_DOC' },
+      this.prisma.thongBao.groupBy({
+        by: ['trangThai'],
+        where: { maTaiKhoan },
+        _count: { _all: true },
       }),
-      this.prisma.thongBao.count({
-        where: { maTaiKhoan, trangThai: 'DA_DOC' },
-      }),
+      keyword
+        ? this.prisma.thongBao.count({ where: whereCondition })
+        : Promise.resolve(null),
     ]);
+
+    let unreadCount = 0;
+    let readCount = 0;
+    for (const row of groupedCounts) {
+      const count = row._count._all;
+      if (row.trangThai === 'CHUA_DOC') unreadCount = count;
+      else if (row.trangThai === 'DA_DOC') readCount = count;
+    }
+
+    let totalFiltered = unreadCount + readCount;
+    if (keywordTotal !== null) {
+      totalFiltered = keywordTotal;
+    } else if (query.filter === NotificationFilter.UNREAD) {
+      totalFiltered = unreadCount;
+    } else if (query.filter === NotificationFilter.READ) {
+      totalFiltered = readCount;
+    }
 
     const data: NotificationItemResponse[] = items.map((noti) => ({
       id: noti.maThongBao,
@@ -100,28 +118,24 @@ export class NotificationService {
   // 3. ĐÁNH DẤU 1 THÔNG BÁO LÀ ĐÃ ĐỌC (KIỂM TRA QUYỀN SỞ HỮU CHỐNG IDOR)
   // =========================================================================
   async markAsRead(maThongBao: string, maTaiKhoan: string) {
-    const noti = await this.prisma.thongBao.findFirst({
+    const result = await this.prisma.thongBao.updateMany({
       where: {
         maThongBao,
         maTaiKhoan,
       },
+      data: { trangThai: 'DA_DOC' },
     });
 
-    if (!noti) {
+    if (result.count === 0) {
       throw new NotFoundException(
         'Không tìm thấy thông báo hoặc bạn không có quyền thao tác.',
       );
     }
 
-    const updated = await this.prisma.thongBao.update({
-      where: { maThongBao },
-      data: { trangThai: 'DA_DOC' },
-    });
-
     return {
       message: 'Đã đánh dấu thông báo là đã đọc',
-      id: updated.maThongBao,
-      status: updated.trangThai,
+      id: maThongBao,
+      status: 'DA_DOC',
     };
   }
 
@@ -152,27 +166,22 @@ export class NotificationService {
     maThongBao: string,
     maTaiKhoan: string,
   ): Promise<DeleteNotificationResponse> {
-    const existing = await this.prisma.thongBao.findFirst({
+    const result = await this.prisma.thongBao.deleteMany({
       where: {
         maThongBao,
         maTaiKhoan,
       },
-      select: { maThongBao: true },
     });
 
-    if (!existing) {
+    if (result.count === 0) {
       throw new NotFoundException(
         'Không tìm thấy thông báo hoặc bạn không có quyền xóa.',
       );
     }
 
-    await this.prisma.thongBao.delete({
-      where: { maThongBao },
-    });
-
     return {
       message: 'Đã xóa thông báo.',
-      deletedCount: 1,
+      deletedCount: result.count,
     };
   }
 
@@ -196,17 +205,5 @@ export class NotificationService {
           : 'Không có thông báo đã đọc nào để xóa.',
       deletedCount: result.count,
     };
-  }
-
-  // Phương thức tương thích ngược cho endpoint cũ
-  async getMyNotifications(
-    maTaiKhoan: string,
-  ): Promise<NotificationItemResponse[]> {
-    const res = await this.getNotifications(maTaiKhoan, {
-      page: 1,
-      limit: 20,
-      filter: NotificationFilter.ALL,
-    });
-    return res.data;
   }
 }

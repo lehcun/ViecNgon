@@ -5,6 +5,7 @@ import {
   formatRelativeTimeVN,
   formatSalaryRange,
   formatVnd,
+  sanitizeRichHtml,
   stripHtmlTags,
 } from "./formatters";
 
@@ -56,6 +57,9 @@ describe("formatters", () => {
       expect(formatRelativeTimeVN("2026-11-14T10:00:00.000Z")).toBe(
         "3 ngày trước",
       );
+      expect(formatRelativeTimeVN("2026-11-17T09:00:10.000Z")).toBe(
+        "59 phút trước",
+      );
       expect(formatRelativeTimeVN("invalid")).toBe("");
       expect(formatRelativeTimeVN(null)).toBe("");
 
@@ -70,6 +74,27 @@ describe("formatters", () => {
         "Hello ViecNgon",
       );
       expect(stripHtmlTags(`<${"<".repeat(2000)}script`)).toBe("");
+    });
+  });
+
+  describe("sanitizeRichHtml", () => {
+    it("chặn XSS qua onerror, svg và javascript scheme nhưng giữ HTML an toàn", () => {
+      expect(sanitizeRichHtml('<img src=x/onerror=alert(1)>')).toBe("");
+      expect(sanitizeRichHtml("<svg/onload=alert(1)>")).toBe("");
+      expect(sanitizeRichHtml("<script>alert(1)</script>")).toBe("");
+      expect(
+        sanitizeRichHtml('<a href="javajavascript:script:alert(1)">Click</a>'),
+      ).toBe('<a rel="noopener noreferrer nofollow">Click</a>');
+      expect(
+        sanitizeRichHtml('<a href="java&#x09;script:alert(1)">Click</a>'),
+      ).toBe('<a rel="noopener noreferrer nofollow">Click</a>');
+      expect(
+        sanitizeRichHtml(
+          '<p><strong>Hello</strong> <a href="https://viecngo.id.vn">link</a></p>',
+        ),
+      ).toBe(
+        '<p><strong>Hello</strong> <a href="https://viecngo.id.vn" rel="noopener noreferrer nofollow">link</a></p>',
+      );
     });
   });
 });

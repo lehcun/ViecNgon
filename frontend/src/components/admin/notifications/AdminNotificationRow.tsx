@@ -11,9 +11,9 @@ import {
   UserPlus,
 } from "lucide-react";
 import type { NotificationItemResponse } from "@viecngon/types";
+import { formatRelativeTimeVN } from "@/lib/formatters";
 import {
   classifyAdminNotification,
-  formatRelativeTimeVi,
   type AdminNotificationCategory,
 } from "@/hooks/admin/useAdminNotifications";
 
@@ -116,7 +116,7 @@ export default function AdminNotificationRow({
             {notif.content}
           </p>
           <p className="text-[11px] text-text-muted mt-1.5 pl-4">
-            {formatRelativeTimeVi(notif.createdAt)}
+            {formatRelativeTimeVN(notif.createdAt) || "—"}
           </p>
         </div>
       </div>

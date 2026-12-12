@@ -392,6 +392,74 @@ export async function setupEmployerSessionWithBaseMocks(page: Page) {
     }),
   );
 
+  await page.route("http://localhost:3001/campaigns/quota", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        paidCreditsRemaining: 5,
+        freeMonthlyLimit: 3,
+        freeMonthlyUsed: 0,
+        freeMonthlyRemaining: 3,
+        totalAvailableCredits: 8,
+      }),
+    }),
+  );
+
+  await page.route("http://localhost:3001/recruiter/dashboard/overview*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        role: "OWNER",
+        effectiveScope: "mine",
+        canSwitchScope: true,
+        companyName: "VNG Corporation",
+        recruiterName: "Trần HR Manager",
+        range: "7d",
+        kpis: {
+          totalJobs: { count: 4, changeThisMonth: 1 },
+          activeJobs: { count: 3 },
+          pendingJobs: { count: 1, avgReviewTimeText: "~2h xét duyệt" },
+          totalApplications: { count: 15, percentChangeThisWeek: 10 },
+        },
+        trend: [
+          { date: "2026-12-01", label: "T2", applications: 3 },
+          { date: "2026-12-02", label: "T3", applications: 4 },
+        ],
+        funnel: {
+          newApplications: 5,
+          reviewed: 4,
+          interview: 3,
+          hired: 1,
+        },
+        actionQueue: {
+          unreviewedApplicationsCount: 2,
+          highMatchUnreviewedCount: 1,
+          todayInterviewsCount: 0,
+          todayInterviewTimes: [],
+          hasOnlineInterviewToday: false,
+          expiringJobsCount: 0,
+          nearestExpiringJob: null,
+        },
+        recentJobs: [
+          {
+            id: "job-em-1",
+            title: "Senior Next.js Engineer",
+            slug: "senior-nextjs-engineer",
+            status: "DANG_TUYEN",
+            applicationsCount: 10,
+            highMatchCount: 2,
+            isVip: true,
+            adLabel: "HOT",
+            postedAt: "2026-11-10T08:00:00.000Z",
+          },
+        ],
+        recentApplicants: [],
+      }),
+    }),
+  );
+
   await page.route("http://localhost:3001/employer/profile", async (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({

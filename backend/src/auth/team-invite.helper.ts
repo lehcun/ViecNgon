@@ -3,8 +3,10 @@ import { JwtService } from '@nestjs/jwt';
 import type { AcceptTeamInvitePreviewResponse } from '@viecngon/types';
 import * as bcrypt from 'bcrypt';
 import type { AuditLogService } from '../audit/audit-log.service';
+import { toCanonicalEmail } from '../common/utils/email-canonical.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeCompanySeatQuota } from '../recruiter/recruiter-seat-limit.helper';
+import { normalizeRegistrationEmail } from './auth-anti-spam.helper';
 import { hashResetToken } from './auth.helper';
 import type { AcceptTeamInviteDto } from './dto/accept-team-invite.dto';
 
@@ -104,8 +106,17 @@ export async function acceptTeamInviteHelper(
       );
     }
 
-    const existingAccount = await tx.taiKhoan.findUnique({
-      where: { email: invite.email },
+    const normalizedEmail = normalizeRegistrationEmail(invite.email);
+    const canonicalEmail = toCanonicalEmail(normalizedEmail);
+    const orClauses: Array<{ email?: string; canonicalEmail?: string }> = [
+      { email: normalizedEmail },
+      { canonicalEmail },
+    ];
+    if (canonicalEmail !== normalizedEmail) {
+      orClauses.push({ email: canonicalEmail });
+    }
+    const existingAccount = await tx.taiKhoan.findFirst({
+      where: { OR: orClauses },
       select: { maTaiKhoan: true },
     });
     if (existingAccount) {
@@ -139,7 +150,8 @@ export async function acceptTeamInviteHelper(
 
     const account = await tx.taiKhoan.create({
       data: {
-        email: invite.email,
+        email: normalizedEmail,
+        canonicalEmail,
         matKhau: hashedPassword,
         tenNguoiDung: fullName,
         sdt: phone,

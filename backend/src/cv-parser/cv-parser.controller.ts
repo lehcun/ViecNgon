@@ -66,7 +66,7 @@ export class CvParserController {
       );
     }
 
-    const parsed = await this.cvParserService.parseCvPdf(file);
+    const cvText = await this.cvParserService.extractTextFromPdf(file.buffer);
 
     if (!account?.aiDataConsentAt && aiConsentAccepted === 'true') {
       await this.prisma.taiKhoan.update({
@@ -86,6 +86,6 @@ export class CvParserController {
       });
     }
 
-    return parsed;
+    return this.cvParserService.parseCvPdf(file, cvText);
   }
 }

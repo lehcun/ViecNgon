@@ -21,6 +21,7 @@ interface CompanyProfileSidebarProps {
   setActiveTab: React.Dispatch<React.SetStateAction<ProfileTab>>;
   onSelectBranch: (localKey: string) => void;
   onAddBranch: () => void;
+  readOnly?: boolean;
 }
 
 export function CompanyProfileSidebar({
@@ -37,6 +38,7 @@ export function CompanyProfileSidebar({
   setActiveTab,
   onSelectBranch,
   onAddBranch,
+  readOnly = false,
 }: CompanyProfileSidebarProps) {
   return (
     <div className="space-y-6">
@@ -69,7 +71,14 @@ export function CompanyProfileSidebar({
               <div className="flex flex-wrap gap-1.5">
                 {missingFields.slice(0, 5).map((field) => {
                   const meta = MISSING_FIELD_META[field];
-                  return (
+                  return readOnly ? (
+                    <span
+                      key={field}
+                      className="px-2 py-1 rounded-md bg-surface-card text-text-secondary border border-primary-subtle text-[11px] font-semibold"
+                    >
+                      {meta?.label ?? field}
+                    </span>
+                  ) : (
                     <button
                       key={field}
                       type="button"
@@ -170,13 +179,15 @@ export function CompanyProfileSidebar({
               Chi nhánh &amp; Trụ sở
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab("branches")}
-            className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
-          >
-            Chỉnh sửa
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("branches")}
+              className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+            >
+              Chỉnh sửa
+            </button>
+          )}
         </div>
 
         <div className="space-y-3">
@@ -215,16 +226,18 @@ export function CompanyProfileSidebar({
           ) : (
             <div className="p-4 bg-surface-page border border-dashed border-border-default rounded-xl text-center space-y-2">
               <p className="text-xs text-text-muted">Chưa có chi nhánh nào.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("branches");
-                  onAddBranch();
-                }}
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                + Thêm chi nhánh ngay
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("branches");
+                    onAddBranch();
+                  }}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  + Thêm chi nhánh ngay
+                </button>
+              )}
             </div>
           )}
         </div>

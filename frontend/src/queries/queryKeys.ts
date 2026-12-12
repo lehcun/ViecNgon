@@ -126,6 +126,11 @@ export const adminPackageKeys = {
     [...adminPackageKeys.transactions(), params] as const,
 };
 
+// --- QUẢN LÝ TỪ ĐIỂN KỸ NĂNG (DÙNG CHUNG) ---
+export const skillKeys = {
+  all: ["allSkill"] as const,
+};
+
 // --- QUẢN LÝ TỪ ĐIỂN KỸ NĂNG (ADMIN) ---
 export const adminSkillKeys = {
   all: ["admin", "skills"] as const,

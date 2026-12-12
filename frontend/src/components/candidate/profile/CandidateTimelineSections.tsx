@@ -2,6 +2,7 @@
 
 import { Edit3, PlusCircle, Trash2, Briefcase, GraduationCap } from "lucide-react";
 import type { CandidateProfileResponse } from "@viecngon/types";
+import { sanitizeRichHtml } from "@/lib/formatters";
 
 interface CandidateTimelineSectionsProps {
   experiences: CandidateProfileResponse["experiences"];
@@ -85,7 +86,9 @@ export default function CandidateTimelineSections({
               {item.description && (
                 <div
                   className="text-sm text-text-secondary prose prose-sm max-w-none mt-2 leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: item.description }}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeRichHtml(item.description),
+                  }}
                 />
               )}
             </div>

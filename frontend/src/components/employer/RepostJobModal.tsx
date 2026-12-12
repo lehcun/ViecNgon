@@ -18,6 +18,7 @@ import {
   getFieldA11yProps,
   getInputClassName,
 } from "@/components/ui/FormField";
+import { getTodayLocalDateString } from "@/lib/formatters";
 
 interface RepostJobModalProps {
   isOpen: boolean;
@@ -27,22 +28,28 @@ interface RepostJobModalProps {
   onClose: () => void;
 }
 
-export default function RepostJobModal({
-  isOpen,
+function getDefaultExpirationDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 30);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export default function RepostJobModal(props: RepostJobModalProps) {
+  if (!props.isOpen) return null;
+  return <RepostJobModalContent key={props.jobId} {...props} />;
+}
+
+function RepostJobModalContent({
   jobId,
   jobTitle,
-  currentDeadline,
   onClose,
 }: RepostJobModalProps) {
   const router = useRouter();
   const { mutate: repostJob, isPending } = useRepostJob();
-
-  // Mặc định gợi ý +30 ngày kể từ hôm nay
-  const getDefaultExpirationDate = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return d.toISOString().split("T")[0];
-  };
+  const todayLocal = getTodayLocalDateString();
 
   const [newDeadline, setNewDeadline] = useState<string>(
     getDefaultExpirationDate(),
@@ -50,17 +57,15 @@ export default function RepostJobModal({
   const [deadlineError, setDeadlineError] = useState<string>("");
   const [option, setOption] = useState<"DIRECT" | "EDIT">("DIRECT");
 
-  if (!isOpen) return null;
-
   const validateDeadline = (val: string): string => {
     if (!val) return "Vui lòng chọn hạn nộp hồ sơ mới.";
-    const today = new Date().toISOString().split("T")[0];
-    if (val < today) return "Hạn nộp hồ sơ mới phải từ hôm nay trở đi.";
+    if (val < todayLocal) return "Hạn nộp hồ sơ mới phải từ hôm nay trở đi.";
     return "";
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
 
     if (option === "EDIT") {
       onClose();
@@ -74,7 +79,7 @@ export default function RepostJobModal({
       return;
     }
 
-    const isoDeadline = new Date(newDeadline).toISOString();
+    const isoDeadline = new Date(`${newDeadline}T00:00:00`).toISOString();
     repostJob(
       {
         jobId,
@@ -149,7 +154,7 @@ export default function RepostJobModal({
               name="newDeadline"
               type="date"
               value={newDeadline}
-              min={new Date().toISOString().split("T")[0]}
+              min={todayLocal}
               onChange={(e) => {
                 setNewDeadline(e.target.value);
                 if (deadlineError) {

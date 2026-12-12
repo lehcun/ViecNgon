@@ -74,7 +74,7 @@ async function setupAdminPackagesMockApi(
     },
   ];
 
-  await page.route("http://localhost:3001/admin/packages*", async (route) => {
+  await page.route("http://localhost:3001/admin/packages**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const pathname = url.pathname;

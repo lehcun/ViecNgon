@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useUpdateCandidateProfile } from "@/hooks/candidate/useUpdateCandidateProfile";
 import { useUploadCandidateAvatar } from "@/hooks/candidate/useUploadCandidateAvatar";
@@ -145,7 +145,15 @@ export default function PersonalInfoModal({
   const handleSave = (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!validateAll(formData)) {
-      if (errors.avatarUrl) setShowAvatarInput(true);
+      if (
+        validateUrl(formData.avatarUrl, {
+          required: false,
+          label: "đường dẫn ảnh đại diện",
+          maxLength: 255,
+        }) !== ""
+      ) {
+        setShowAvatarInput(true);
+      }
       return;
     }
 
@@ -228,7 +236,8 @@ export default function PersonalInfoModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-2 rounded-full transition-colors"
+            disabled={isPending || isUploadingAvatar}
+            className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-2 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X size={24} />
           </button>
@@ -278,17 +287,19 @@ export default function PersonalInfoModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 rounded-lg transition-colors"
+            disabled={isPending || isUploadingAvatar}
+            className="px-6 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Huỷ
           </button>
           <button
             type="submit"
             form="personal-info-form"
-            disabled={isPending}
-            className="px-8 py-2.5 text-sm font-bold text-white bg-primary hover:bg-primary-hover shadow-md shadow-primary/20 rounded-lg transition-all active:scale-95 disabled:bg-slate-400 disabled:cursor-not-allowed"
+            disabled={isPending || isUploadingAvatar}
+            className="inline-flex items-center gap-2 px-8 py-2.5 text-sm font-bold text-white bg-primary hover:bg-primary-hover shadow-md shadow-primary/20 rounded-lg transition-all active:scale-95 disabled:bg-slate-400 disabled:cursor-not-allowed"
           >
-            {isPending ? "Đang lưu..." : "Lưu"}
+            {isPending && <Loader2 size={15} className="animate-spin" />}
+            <span>{isPending ? "Đang lưu..." : "Lưu"}</span>
           </button>
         </div>
       </div>

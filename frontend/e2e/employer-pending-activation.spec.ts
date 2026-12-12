@@ -73,10 +73,10 @@ test.describe("Employer - Tài khoản Nhà tuyển dụng chưa kích hoạt (C
     await expect(
       page.getByText(/Tài khoản Nhà tuyển dụng.*đang chờ Quản trị viên kích hoạt/),
     ).toBeVisible();
-    await expect(page.getByText(/Hỗ trợ: love@viecngon\.vn/)).toBeVisible();
+    await expect(page.getByText(/Hỗ trợ: support@viecngo\.id\.vn/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Nhà tuyển dụng" }),
+      page.getByRole("link", { name: "Nhà tuyển dụng", exact: true }),
     ).toBeHidden();
 
     expect(pageErrors).toEqual([]);
@@ -88,10 +88,10 @@ test.describe("Employer - Tài khoản Nhà tuyển dụng chưa kích hoạt (C
     await setupPendingEmployerSession(page);
 
     await page.goto("/employer-dashboard");
-    await expect(page).toHaveURL("http://localhost:3000/");
+    await expect(page).toHaveURL(/\/employer\/pending-approval$/);
 
     await page.goto("/post-job");
-    await expect(page).toHaveURL("http://localhost:3000/");
+    await expect(page).toHaveURL(/\/employer\/pending-approval$/);
   });
 
   test("[Phức tạp] Đăng xuất trên Header hoạt động và đưa về trạng thái khách vãng lai", async ({
@@ -99,6 +99,9 @@ test.describe("Employer - Tài khoản Nhà tuyển dụng chưa kích hoạt (C
   }) => {
     await setupPendingEmployerSession(page);
     await page.goto("/");
+
+    const logoutBtn = page.getByRole("button", { name: "Đăng xuất" });
+    await expect(logoutBtn).toBeVisible();
 
     await page.route("http://localhost:3001/auth/me", (route) =>
       route.fulfill({
@@ -108,7 +111,7 @@ test.describe("Employer - Tài khoản Nhà tuyển dụng chưa kích hoạt (C
       }),
     );
 
-    await page.getByRole("button", { name: "Đăng xuất" }).click();
+    await logoutBtn.click();
     await expect(page).toHaveURL("http://localhost:3000/");
   });
 });

@@ -74,14 +74,19 @@ describe('deleteCandidateAccountHelper', () => {
         fileCvUrl: null,
         maFileCv: null,
         cvSnapshotJson: null,
+        identityCheckJson: null,
         chiTiet: null,
       },
     });
+    expect(
+      prisma.donXinViec.updateMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(prisma.fileCv.deleteMany.mock.invocationCallOrder[0]);
     expect(prisma.taiKhoan.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { maTaiKhoan: 'tk-1' },
         data: expect.objectContaining({
           email: 'deleted+tk-1@deleted.viecngo.id.vn',
+          canonicalEmail: null,
           tenNguoiDung: 'Tài khoản đã xóa',
           trangThai: 'KHOA',
           matKhau: null,

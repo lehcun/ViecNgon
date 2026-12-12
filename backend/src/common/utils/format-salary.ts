@@ -36,6 +36,14 @@ function parseSalaryToNumber(val: SalaryInput): number {
   return Number(val) || 0;
 }
 
+function formatMillions(val: number): string {
+  if (val >= 1_000_000) {
+    const m = val / 1_000_000;
+    return Number.isInteger(m) ? `${m}` : m.toFixed(1).replace(/\.0$/, '');
+  }
+  return val.toLocaleString('vi-VN');
+}
+
 /**
  * Chuyển đổi mức lương thành chuỗi hiển thị thân thiện
  */
@@ -55,19 +63,23 @@ export function formatSalaryDisplay(
     return fallbackText;
   }
 
-  // 1. Hiển thị ngắn gọn theo "triệu"
+  // 1. Hiển thị ngắn gọn theo "triệu" hoặc "VNĐ" nếu dưới 1 triệu
   if (style === 'compact') {
-    const minInMillion = min > 0 ? (min / 1000000).toFixed(0) : null;
-    const maxInMillion = max > 0 ? (max / 1000000).toFixed(0) : null;
-
-    if (minInMillion && maxInMillion) {
-      return `${minInMillion} - ${maxInMillion} triệu`;
+    if (min > 0 && max > 0) {
+      if (min >= 1_000_000 || max >= 1_000_000) {
+        return `${formatMillions(min)} - ${formatMillions(max)} triệu`;
+      }
+      return `${min.toLocaleString('vi-VN')} - ${max.toLocaleString('vi-VN')} VNĐ`;
     }
-    if (minInMillion) {
-      return `Từ ${minInMillion} triệu`;
+    if (min > 0) {
+      return min >= 1_000_000
+        ? `Từ ${formatMillions(min)} triệu`
+        : `Từ ${min.toLocaleString('vi-VN')} VNĐ`;
     }
-    if (maxInMillion) {
-      return `Lên đến ${maxInMillion} triệu`;
+    if (max > 0) {
+      return max >= 1_000_000
+        ? `Lên đến ${formatMillions(max)} triệu`
+        : `Lên đến ${max.toLocaleString('vi-VN')} VNĐ`;
     }
   }
 

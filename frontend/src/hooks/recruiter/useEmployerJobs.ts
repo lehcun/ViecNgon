@@ -94,7 +94,7 @@ export function useRepostJob() {
     onSuccess: () => {
       toast.success("Đăng lại và gia hạn tin tuyển dụng thành công!");
       void queryClient.invalidateQueries({ queryKey: EMPLOYER_JOBS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ["recruiterMetrics"] });
+      void queryClient.invalidateQueries({ queryKey: recruiterKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Đã xảy ra lỗi khi đăng lại tin tuyển dụng.");
@@ -186,7 +186,7 @@ export function useDeleteEmployerJob() {
     onSuccess: () => {
       toast.success("Đã xóa tin tuyển dụng thành công!");
       void queryClient.invalidateQueries({ queryKey: EMPLOYER_JOBS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ["recruiterMetrics"] });
+      void queryClient.invalidateQueries({ queryKey: recruiterKeys.all });
     },
     onError: (error) => {
       toast.error(error.message || "Đã xảy ra lỗi khi xóa tin tuyển dụng.");
@@ -247,7 +247,6 @@ export function useReassignEmployerJob() {
       void queryClient.invalidateQueries({ queryKey: ["employerJobDetail", variables.jobId] });
       void queryClient.invalidateQueries({ queryKey: applicationKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["application-detail"] });
-      void queryClient.invalidateQueries({ queryKey: ["employer-application"] });
     },
     onError: (error) => {
       toast.error(error.message || "Lỗi khi bàn giao người phụ trách.");

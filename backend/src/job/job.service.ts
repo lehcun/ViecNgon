@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type {
   CompanyHrMemberItem,
   EmployerJobDetailResponse,
@@ -19,7 +20,6 @@ import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateJobDto } from './dto/create-job.dto';
 import { GetEmployerJobsQueryDto } from './dto/get-employer-jobs-query.dto';
-import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { ReassignJobDto } from './dto/reassign-job.dto';
 import { RepostJobDto } from './dto/repost-job.dto';
 import { SearchJobsDto } from './dto/search-jobs.dto';
@@ -109,78 +109,87 @@ export class JobService {
       rawRequestedStatus === 'NHAP' || rawRequestedStatus === 'Nháp';
     const enforcedStatus = isDraft ? 'NHAP' : 'CHO_DUYET';
 
-    const createdJobResult = await this.prisma.$transaction(async (tx) => {
-      let priorityLevel = 0;
-      let promotionBadge: string | null = null;
-      let fundedCampaignId: string | null = null;
-      let computedDeadline = jobData.ngayHetHan;
+    const createdJobResult = await this.prisma.$transaction(
+      async (tx) => {
+        let priorityLevel = 0;
+        let promotionBadge: string | null = null;
+        let fundedCampaignId: string | null = null;
+        let computedDeadline = jobData.ngayHetHan;
 
-      if (!isDraft) {
-        const quota = await consumeJobPostingQuota(
-          tx,
-          nhaTuyenDung.maCongTy,
-          now,
-        );
-        priorityLevel = quota.priorityLevel;
-        promotionBadge = quota.promotionBadge;
-        fundedCampaignId = quota.maMua;
+        if (!isDraft) {
+          const quota = await consumeJobPostingQuota(
+            tx,
+            nhaTuyenDung.maCongTy,
+            now,
+          );
+          priorityLevel = quota.priorityLevel;
+          promotionBadge = quota.promotionBadge;
+          fundedCampaignId = quota.maMua;
 
-        if (!computedDeadline && quota.defaultDurationDays) {
-          const autoExpire = new Date(now);
-          autoExpire.setDate(autoExpire.getDate() + quota.defaultDurationDays);
-          computedDeadline = autoExpire.toISOString();
+          if (!computedDeadline && quota.defaultDurationDays) {
+            const autoExpire = new Date(now);
+            autoExpire.setDate(autoExpire.getDate() + quota.defaultDurationDays);
+            computedDeadline = autoExpire.toISOString();
+          }
         }
-      }
 
-      const createdJob = await tx.congViec.create({
-        data: {
-          ...jobData,
-          trangThai: enforcedStatus,
-          ngayHetHan: computedDeadline,
-          lastRefreshedAt: now,
-          doUuTien: priorityLevel,
-          nhanQuangCao: promotionBadge ? promotionBadge.slice(0, 30) : null,
-          maMua: fundedCampaignId,
-          slug: uniqueSlug,
-          moTa: cleanMoTa,
-          yeuCauCongViec: cleanYeuCau,
-          phucLoi: cleanPhucLoi,
-          maChiNhanh: validatedChiNhanhId,
-          maNTD: nhaTuyenDung.maNTD,
-          congViecKyNangs: {
-            create: kyNangs.map((id) => ({ maKyNang: id })),
+        const createdJob = await tx.congViec.create({
+          data: {
+            ...jobData,
+            tenCongViec: jobData.tenCongViec.trim().slice(0, 150),
+            loaiHinh: jobData.loaiHinh.trim().slice(0, 50),
+            hinhThucLamViec: jobData.hinhThucLamViec?.trim().slice(0, 50) || null,
+            capBac: jobData.capBac?.trim().slice(0, 50) || null,
+            thanhPho: jobData.thanhPho?.trim().slice(0, 100) || null,
+            ngayDang: now,
+            trangThai: enforcedStatus,
+            ngayHetHan: computedDeadline,
+            lastRefreshedAt: now,
+            doUuTien: priorityLevel,
+            nhanQuangCao: promotionBadge ? promotionBadge.slice(0, 30) : null,
+            maMua: fundedCampaignId,
+            slug: uniqueSlug,
+            moTa: cleanMoTa,
+            yeuCauCongViec: cleanYeuCau,
+            phucLoi: cleanPhucLoi,
+            maChiNhanh: validatedChiNhanhId,
+            maNTD: nhaTuyenDung.maNTD,
+            congViecKyNangs: {
+              create: kyNangs.map((id) => ({ maKyNang: id })),
+            },
           },
-        },
-      });
-
-      if (!isDraft) {
-        const activeAdmins = await tx.taiKhoan.findMany({
-          where: {
-            vaiTro: 'ADMIN',
-            trangThai: 'HOATDONG',
-            deletedAt: null,
-          },
-          select: { maTaiKhoan: true },
         });
 
-        if (activeAdmins.length > 0) {
-          const rawTitle = `Tin tuyển dụng mới chờ duyệt: ${createdJob.tenCongViec}`;
-          const tieuDe =
-            rawTitle.length <= 255 ? rawTitle : `${rawTitle.slice(0, 254)}…`;
-
-          await tx.thongBao.createMany({
-            data: activeAdmins.map((admin) => ({
-              maTaiKhoan: admin.maTaiKhoan,
-              tieuDe,
-              noiDung: `Doanh nghiệp vừa đăng tin tuyển dụng "${createdJob.tenCongViec}" đang chờ Quản trị viên kiểm duyệt trước khi hiển thị công khai.`,
-              trangThai: 'CHUA_DOC',
-            })),
+        if (!isDraft) {
+          const activeAdmins = await tx.taiKhoan.findMany({
+            where: {
+              vaiTro: 'ADMIN',
+              trangThai: 'HOATDONG',
+              deletedAt: null,
+            },
+            select: { maTaiKhoan: true },
           });
-        }
-      }
 
-      return createdJob;
-    });
+          if (activeAdmins.length > 0) {
+            const rawTitle = `Tin tuyển dụng mới chờ duyệt: ${createdJob.tenCongViec}`;
+            const tieuDe =
+              rawTitle.length <= 255 ? rawTitle : `${rawTitle.slice(0, 254)}…`;
+
+            await tx.thongBao.createMany({
+              data: activeAdmins.map((admin) => ({
+                maTaiKhoan: admin.maTaiKhoan,
+                tieuDe,
+                noiDung: `Doanh nghiệp vừa đăng tin tuyển dụng "${createdJob.tenCongViec}" đang chờ Quản trị viên kiểm duyệt trước khi hiển thị công khai.`,
+                trangThai: 'CHUA_DOC',
+              })),
+            });
+          }
+        }
+
+        return createdJob;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     void this.auditLog?.record({
       action: 'HR_CREATE_JOB',
@@ -196,53 +205,57 @@ export class JobService {
     return createdJobResult;
   }
 
-  async findAll() {
-    return this.prisma.congViec.findMany({
-      where: { trangThai: 'Đang tuyển' },
-      orderBy: { ngayDang: 'desc' },
-      include: { nhaTuyenDung: true },
-    });
-  }
+  async update(maCongViec: string, updateData: UpdateJobDto) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { kyNangs, ...fields } = updateData;
+    const dataToUpdate: Prisma.CongViecUpdateInput = {};
 
-  async findOne(maCongViec: string) {
-    await this.prisma.congViec.update({
-      where: { maCongViec },
-      data: { luotXem: { increment: 1 } },
-    });
-
-    const job = await this.prisma.congViec.findUnique({
-      where: { maCongViec },
-      include: {
-        nhaTuyenDung: true,
-        chiNhanh: true,
-        congViecKyNangs: { include: { kyNang: true } },
-      },
-    });
-
-    if (!job) {
-      throw new NotFoundException(
-        `Không tìm thấy công việc với mã: ${maCongViec}`,
-      );
+    if (fields.tenCongViec !== undefined) {
+      dataToUpdate.tenCongViec = fields.tenCongViec.trim().slice(0, 150);
+    }
+    if (fields.capBac !== undefined) {
+      dataToUpdate.capBac = fields.capBac?.trim().slice(0, 50) || null;
+    }
+    if (fields.loaiHinh !== undefined) {
+      dataToUpdate.loaiHinh = fields.loaiHinh.trim().slice(0, 50);
+    }
+    if (fields.hinhThucLamViec !== undefined) {
+      dataToUpdate.hinhThucLamViec =
+        fields.hinhThucLamViec?.trim().slice(0, 50) || null;
+    }
+    if (fields.thanhPho !== undefined) {
+      dataToUpdate.thanhPho = fields.thanhPho?.trim().slice(0, 100) || null;
+    }
+    if (fields.yeuCauKinhNghiem !== undefined) {
+      dataToUpdate.yeuCauKinhNghiem = fields.yeuCauKinhNghiem;
+    }
+    if (fields.mucLuongToiThieu !== undefined) {
+      dataToUpdate.mucLuongToiThieu = fields.mucLuongToiThieu;
+    }
+    if (fields.mucLuongToiDa !== undefined) {
+      dataToUpdate.mucLuongToiDa = fields.mucLuongToiDa;
+    }
+    if (fields.ngayHetHan !== undefined) {
+      dataToUpdate.ngayHetHan = fields.ngayHetHan
+        ? new Date(fields.ngayHetHan)
+        : null;
+    }
+    if (fields.trangThai !== undefined) {
+      dataToUpdate.trangThai = fields.trangThai.trim().slice(0, 30);
     }
 
-    return job;
-  }
-
-  async update(maCongViec: string, updateData: Partial<CreateJobDto>) {
-    const dataToUpdate: Record<string, any> = { ...updateData };
-
-    if (typeof updateData.moTa === 'string') {
-      dataToUpdate.moTa = sanitizeRichText(updateData.moTa);
+    if (typeof fields.moTa === 'string') {
+      dataToUpdate.moTa = sanitizeRichText(fields.moTa);
     }
-    if (typeof updateData.yeuCauCongViec === 'string') {
-      dataToUpdate.yeuCauCongViec = sanitizeRichText(updateData.yeuCauCongViec);
+    if (typeof fields.yeuCauCongViec === 'string') {
+      dataToUpdate.yeuCauCongViec = sanitizeRichText(fields.yeuCauCongViec);
     }
-    if (typeof updateData.phucLoi === 'string') {
-      dataToUpdate.phucLoi = sanitizeRichText(updateData.phucLoi);
+    if (typeof fields.phucLoi === 'string') {
+      dataToUpdate.phucLoi = sanitizeRichText(fields.phucLoi);
     }
 
-    if ('maChiNhanh' in updateData) {
-      const rawBranchId = updateData.maChiNhanh?.trim();
+    if ('maChiNhanh' in fields) {
+      const rawBranchId = fields.maChiNhanh?.trim();
       if (
         rawBranchId &&
         rawBranchId !== '' &&
@@ -252,16 +265,28 @@ export class JobService {
         const branchExists = await this.prisma.chiNhanh.findUnique({
           where: { maChiNhanh: rawBranchId },
         });
-        dataToUpdate.maChiNhanh = branchExists ? branchExists.maChiNhanh : null;
+        dataToUpdate.chiNhanh = branchExists
+          ? { connect: { maChiNhanh: branchExists.maChiNhanh } }
+          : { disconnect: true };
       } else {
-        dataToUpdate.maChiNhanh = null;
+        dataToUpdate.chiNhanh = { disconnect: true };
       }
     }
 
     dataToUpdate.ngayCapNhat = new Date();
-    return this.prisma.congViec.update({
-      where: { maCongViec },
-      data: dataToUpdate,
+    return this.prisma.$transaction(async (tx) => {
+      if (Array.isArray(kyNangs)) {
+        await tx.congViecKyNang.deleteMany({ where: { maCongViec } });
+        if (kyNangs.length > 0) {
+          await tx.congViecKyNang.createMany({
+            data: kyNangs.map((id) => ({ maCongViec, maKyNang: id })),
+          });
+        }
+      }
+      return tx.congViec.update({
+        where: { maCongViec },
+        data: dataToUpdate,
+      });
     });
   }
 
@@ -296,11 +321,7 @@ export class JobService {
     return { message: 'Xóa việc làm thành công' };
   }
 
-  async getJobBySlug(slug: string, userId?: string) {
-    return this.getJobDetail(slug, userId);
-  }
-
-  async getJobs(filters: SearchJobsDto | GetJobsFilterDto, userId?: string) {
+  async getJobs(filters: SearchJobsDto, userId?: string) {
     return getPublicJobs(this.prisma, filters, userId);
   }
 
@@ -309,13 +330,6 @@ export class JobService {
     userId?: string,
   ): Promise<JobDetailResponse> {
     return getPublicJobDetail(this.prisma, slugOrId, userId);
-  }
-
-  async getJobDetailBySlug(
-    slug: string,
-    userId?: string,
-  ): Promise<JobDetailResponse> {
-    return this.getJobDetail(slug, userId);
   }
 
   async getRelatedJobs(slugOrId: string): Promise<JobDetailResponse[]> {

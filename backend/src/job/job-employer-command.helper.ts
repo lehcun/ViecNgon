@@ -208,35 +208,38 @@ export async function repostEmployerJobRecord(
     );
   }
 
-  return prisma.$transaction(async (tx) => {
-    const quota = await consumeJobPostingQuota(tx, nhaTuyenDung.maCongTy, now);
+  return prisma.$transaction(
+    async (tx) => {
+      const quota = await consumeJobPostingQuota(tx, nhaTuyenDung.maCongTy, now);
 
-    const newDeadline = dto.ngayHetHanMoi
-      ? new Date(dto.ngayHetHanMoi)
-      : (() => {
-          const d = new Date(now);
-          d.setDate(d.getDate() + (quota.defaultDurationDays || 30));
-          return d;
-        })();
+      const newDeadline = dto.ngayHetHanMoi
+        ? new Date(dto.ngayHetHanMoi)
+        : (() => {
+            const d = new Date(now);
+            d.setDate(d.getDate() + (quota.defaultDurationDays || 30));
+            return d;
+          })();
 
-    return tx.congViec.update({
-      where: { maCongViec: jobId },
-      data: {
-        ngayDang: now,
-        ngayHetHan: newDeadline,
-        lastRefreshedAt: now,
-        trangThai: 'CHO_DUYET',
-        doUuTien: quota.priorityLevel,
-        nhanQuangCao: quota.promotionBadge,
-        maMua: quota.maMua,
-        ngayCapNhat: now,
-      },
-      include: {
-        chiNhanh: true,
-        congViecKyNangs: { include: { kyNang: true } },
-      },
-    });
-  });
+      return tx.congViec.update({
+        where: { maCongViec: jobId },
+        data: {
+          ngayDang: now,
+          ngayHetHan: newDeadline,
+          lastRefreshedAt: now,
+          trangThai: 'CHO_DUYET',
+          doUuTien: quota.priorityLevel,
+          nhanQuangCao: quota.promotionBadge,
+          maMua: quota.maMua,
+          ngayCapNhat: now,
+        },
+        include: {
+          chiNhanh: true,
+          congViecKyNangs: { include: { kyNang: true } },
+        },
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 }
 
 export async function toggleEmployerJobVisibility(

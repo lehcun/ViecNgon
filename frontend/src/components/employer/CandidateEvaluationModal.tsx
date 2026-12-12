@@ -57,6 +57,7 @@ export default function CandidateEvaluationModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!tieuDe.trim()) {
       setErrorMsg("Vui lòng nhập tiêu đề tóm tắt đánh giá ứng viên.");
       return;

@@ -6,12 +6,15 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AuditLogService } from 'src/audit/audit-log.service';
 import {
   assertCanAccessEmployerJob,
   getEmployerContext,
 } from 'src/common/utils/employer-scope.helper';
+import { sanitizeRichText } from 'src/common/utils/sanitize-html.util';
+import { PUBLIC_ACTIVE_JOB_STATUSES } from 'src/job/job-public-where.helper';
 import { fetchCandidatesForEmployer } from './employer-applications.helper';
 import { CreateDonXinViecDto } from './dto/create-don-xin-viec.dto';
 import type {
@@ -95,6 +98,7 @@ export class ApplicationsService {
             maCongTy: true,
             hoTen: true,
             taiKhoan: { select: { email: true, tenNguoiDung: true } },
+            congTy: { select: { deletedAt: true, trangThaiXacThuc: true } },
           },
         },
       },
@@ -104,7 +108,16 @@ export class ApplicationsService {
       throw new NotFoundException('Công việc này không tồn tại.');
     }
 
-    const publicJobStatuses = new Set(['DA_DUYET', 'Đang tuyển', 'ACTIVE']);
+    if (
+      job.nhaTuyenDung?.congTy?.deletedAt ||
+      job.nhaTuyenDung?.congTy?.trangThaiXacThuc === 'BI_DINH_CHI'
+    ) {
+      throw new BadRequestException(
+        'Doanh nghiệp này hiện không còn hoạt động hoặc đang bị tạm đình chỉ.',
+      );
+    }
+
+    const publicJobStatuses = new Set<string>(PUBLIC_ACTIVE_JOB_STATUSES);
     if (!publicJobStatuses.has(job.trangThai)) {
       throw new BadRequestException(
         'Tin tuyển dụng này hiện không ở trạng thái mở nhận hồ sơ.',
@@ -117,16 +130,7 @@ export class ApplicationsService {
       );
     }
 
-    // 3. Kiểm tra lịch sử ứng tuyển (chặn trùng khi đang mở, cho nộp lại sau 30 ngày nếu bị loại/đã rút)
-    await assertCanReapply(this.prisma, candidate.maUngVien, maCongViec);
-    await assertCanApplyToCompany(
-      this.prisma,
-      candidate.maUngVien,
-      job.nhaTuyenDung?.maCongTy,
-      maCongViec,
-    );
-
-    // 4. Xác định CV hợp lệ trong Thư viện CV (miễn >=70% khi nộp bằng file PDF UPLOAD) & chụp snapshot
+    // 3. Xác định CV hợp lệ trong Thư viện CV (miễn >=70% khi nộp bằng file PDF UPLOAD) & chụp snapshot
     if (!process.env.JEST_WORKER_ID && Array.isArray(candidate.danhSachFileCv)) {
       const targetFile = dto.maCvFile
         ? candidate.danhSachFileCv.find((f) => f.maFileCv === dto.maCvFile.trim())
@@ -156,36 +160,47 @@ export class ApplicationsService {
       candidate as unknown as CandidateProfilePayload,
     );
 
-    // 5. Tiến hành lưu Đơn xin việc & tạo thông báo cho HR phụ trách trong Transaction
+    // 4. Kiểm tra trùng đơn + khóa công ty và lưu Đơn xin việc trong Transaction Serializable
     const candidateDisplayName =
       candidate.tenUngVien || candidate.taiKhoan?.tenNguoiDung || 'Ứng viên';
-    const newApplication = await this.prisma.$transaction(async (tx) => {
-      const createdApp = await tx.donXinViec.create({
-        data: {
+    const newApplication = await this.prisma.$transaction(
+      async (tx) => {
+        await assertCanReapply(tx, candidate.maUngVien, maCongViec);
+        await assertCanApplyToCompany(
+          tx,
+          candidate.maUngVien,
+          job.nhaTuyenDung?.maCongTy,
           maCongViec,
-          maUngVien: candidate.maUngVien,
-          chiTiet: coverLetter || chiTiet || null,
-          fileCvUrl: finalCvUrl,
-          maFileCv,
-          cvSnapshotJson,
-          identityCheckJson,
-          ngayNop: new Date(),
-          trangThai: 'Chờ xử lý',
-        },
-      });
+        );
 
-      await tx.thongBao.create({
-        data: {
-          maTaiKhoan: job.nhaTuyenDung.maTaiKhoan,
-          tieuDe: `Ứng viên mới: ${candidateDisplayName}`.slice(0, 255),
-          noiDung: `${candidateDisplayName} vừa nộp hồ sơ ứng tuyển vào vị trí "${job.tenCongViec}".`,
-          trangThai: 'CHUA_DOC',
-          duongDan: `/applications/${createdApp.maDon}`.slice(0, 255),
-        },
-      });
+        const createdApp = await tx.donXinViec.create({
+          data: {
+            maCongViec,
+            maUngVien: candidate.maUngVien,
+            chiTiet: coverLetter || chiTiet || null,
+            fileCvUrl: finalCvUrl,
+            maFileCv,
+            cvSnapshotJson,
+            identityCheckJson,
+            ngayNop: new Date(),
+            trangThai: 'Chờ xử lý',
+          },
+        });
 
-      return createdApp;
-    });
+        await tx.thongBao.create({
+          data: {
+            maTaiKhoan: job.nhaTuyenDung.maTaiKhoan,
+            tieuDe: `Ứng viên mới: ${candidateDisplayName}`.slice(0, 255),
+            noiDung: `${candidateDisplayName} vừa nộp hồ sơ ứng tuyển vào vị trí "${job.tenCongViec}".`,
+            trangThai: 'CHUA_DOC',
+            duongDan: `/applications/${createdApp.maDon}`.slice(0, 255),
+          },
+        });
+
+        return createdApp;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
 
     const hrEmailAddress = job.nhaTuyenDung.taiKhoan?.email;
     if (hrEmailAddress) {
@@ -229,8 +244,17 @@ export class ApplicationsService {
     };
   }
 
-  async getCandidatesForEmployer(maTaiKhoan: string, requestedScope?: string) {
-    return fetchCandidatesForEmployer(this.prisma, maTaiKhoan, requestedScope);
+  async getCandidatesForEmployer(
+    maTaiKhoan: string,
+    requestedScope?: string,
+    pagination?: { page?: number; limit?: number },
+  ) {
+    return fetchCandidatesForEmployer(
+      this.prisma,
+      maTaiKhoan,
+      requestedScope,
+      pagination,
+    );
   }
 
   async updateApplicationStatus(
@@ -262,7 +286,7 @@ export class ApplicationsService {
       },
     });
 
-    if (!application) {
+    if (!application || application.deletedAt) {
       throw new NotFoundException('Không tìm thấy đơn ứng tuyển này.');
     }
 
@@ -408,7 +432,7 @@ export class ApplicationsService {
       },
     });
 
-    if (!application) {
+    if (!application || application.deletedAt) {
       throw new NotFoundException(
         'Không tìm thấy đơn ứng tuyển này hoặc đơn đã bị thu hồi.',
       );
@@ -570,7 +594,7 @@ export class ApplicationsService {
       },
     });
 
-    if (!application) {
+    if (!application || application.deletedAt) {
       throw new NotFoundException('Không tìm thấy đơn ứng tuyển này.');
     }
 
@@ -588,20 +612,25 @@ export class ApplicationsService {
       );
     }
 
+    const safeHtml = sanitizeRichText(content);
+    if (!safeHtml) {
+      throw new BadRequestException('Nội dung email không hợp lệ.');
+    }
+    const cleanSubject = subject.trim().slice(0, 200);
     const candidateEmail = application.ungVien.taiKhoan.email;
     const candidateAccountId = application.ungVien.taiKhoan.maTaiKhoan;
 
     // 2. Gửi Email thông qua NodeMailer
     await this.mailerService.sendMail({
       to: candidateEmail,
-      subject: subject,
-      html: content, // Vì Frontend xài React Quill gửi chuỗi HTML, ta map thẳng vào trường html
+      subject: cleanSubject,
+      html: safeHtml,
     });
 
     // 3. Lưu thông báo vào hệ thống cho Ứng viên thấy
     await this.prisma.thongBao.create({
       data: {
-        tieuDe: subject,
+        tieuDe: cleanSubject.slice(0, 255),
         noiDung:
           'Bạn có một email mới từ Nhà tuyển dụng. Vui lòng kiểm tra hộp thư email của bạn.',
         trangThai: 'CHUA_DOC',
@@ -650,7 +679,7 @@ export class ApplicationsService {
       },
     });
 
-    if (!application)
+    if (!application || application.deletedAt)
       throw new NotFoundException('Không tìm thấy đơn xin việc');
     if (employerAccountId) {
       const ctx = await getEmployerContext(this.prisma, employerAccountId);
@@ -766,6 +795,7 @@ export class ApplicationsService {
       module: 'APPLICATION',
       entityType: 'INTERVIEW',
       entityId: newInterview.maLich,
+      actorId: employerAccountId,
       actorRole: 'NHATUYENDUNG',
       summary: `NTD mời phỏng vấn "${dto.tieuDe}" cho đơn ${maDon}.`,
       metadata: {

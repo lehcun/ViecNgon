@@ -192,17 +192,26 @@ describe('Anti-Clone Email Canonicalization, MX Check & OTP Registration', () =>
         attempts: OTP_MAX_ATTEMPTS - 1,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
-      prisma.pendingRegistration.update.mockResolvedValue({});
+      prisma.pendingRegistration.update
+        .mockResolvedValueOnce({ attempts: OTP_MAX_ATTEMPTS })
+        .mockResolvedValueOnce({});
 
       await expect(
         service.verifyCandidateOtp({ email: canonical, otp: '999999' }),
       ).rejects.toThrow(BadRequestException);
 
-      expect(prisma.pendingRegistration.update).toHaveBeenCalledWith(
+      expect(prisma.pendingRegistration.update).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: { maPending: 'pend-2' },
+          data: { attempts: { increment: 1 } },
+        }),
+      );
+      expect(prisma.pendingRegistration.update).toHaveBeenNthCalledWith(
+        2,
         expect.objectContaining({
           where: { maPending: 'pend-2' },
           data: expect.objectContaining({
-            attempts: OTP_MAX_ATTEMPTS,
             expiresAt: expect.any(Date),
           }),
         }),

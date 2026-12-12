@@ -1,9 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Crown, UserCheck } from "lucide-react";
 import type { EmployerCompanyRole } from "@viecngon/types";
 import { cn } from "@/lib/utils";
+
+const subscribeNoop = () => () => {};
 
 interface EmployerRoleBadgeProps {
   role: EmployerCompanyRole;
@@ -20,6 +22,25 @@ export function EmployerRoleBadge({
   compact = false,
   className,
 }: EmployerRoleBadgeProps) {
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+
+  if (!isHydrated) {
+    return (
+      <span
+        data-testid="employer-role-badge"
+        aria-hidden="true"
+        className={cn(
+          "inline-block h-6 w-36 rounded-full bg-surface-subtle animate-pulse",
+          className,
+        )}
+      />
+    );
+  }
+
   const isOwner = role === "OWNER";
 
   const toneClass = isOwner

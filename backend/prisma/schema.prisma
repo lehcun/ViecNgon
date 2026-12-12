@@ -74,6 +74,7 @@ model EmailVerificationToken {
   taiKhoan   TaiKhoan @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Cascade)
 
   @@index([maTaiKhoan, createdAt])
+  @@index([expiresAt])
   @@map("EMAIL_VERIFICATION_TOKEN")
 }
 
@@ -88,6 +89,7 @@ model PasswordResetToken {
   taiKhoan   TaiKhoan @relation(fields: [maTaiKhoan], references: [maTaiKhoan], onDelete: Cascade)
 
   @@index([maTaiKhoan])
+  @@index([expiresAt])
   @@map("PASSWORD_RESET_TOKEN")
 }
 
@@ -263,6 +265,7 @@ model CongTy {
   muaQuangCaos  MuaQuangCao[]
   loiMoiHrs     TeamInvite[]
 
+  @@index([maSoThue])
   @@map("CONGTY")
 }
 

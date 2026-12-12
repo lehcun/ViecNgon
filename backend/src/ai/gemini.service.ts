@@ -88,22 +88,30 @@ export class GeminiService implements OnModuleInit {
         ...SAFE_STABLE_MODELS,
         ...dynamicFallbacks,
       ]),
-    ).filter((m) => !this.deadModels.has(m));
+    )
+      .filter((m) => !this.deadModels.has(m))
+      .slice(0, 3);
 
     const maxAttemptsPerModel = 2;
+    const totalBudgetMs = Math.max(timeoutMs * 2, 45_000);
+    const deadlineAt = Date.now() + totalBudgetMs;
     let lastError: unknown;
     let lastModel = model;
 
     for (const currentModel of candidateModels) {
+      if (Date.now() >= deadlineAt) break;
       lastModel = currentModel;
       for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt++) {
+        const remainingMs = deadlineAt - Date.now();
+        if (remainingMs <= 0) break;
+
         try {
           const response = await this.callGenerateContent({
             model: currentModel,
             prompt,
             systemInstruction,
             responseSchema,
-            timeoutMs,
+            timeoutMs: Math.min(timeoutMs, remainingMs),
             disableThinking,
           });
 
@@ -144,6 +152,9 @@ export class GeminiService implements OnModuleInit {
 
           if (isRetryable && attempt < maxAttemptsPerModel) {
             const delayMs = attempt * 1000;
+            if (Date.now() + delayMs >= deadlineAt) {
+              break;
+            }
             this.logger.warn(
               `Gemini API (${currentModel}) gặp lỗi tạm thời (lần ${attempt}/${maxAttemptsPerModel}), thử lại sau ${delayMs}ms...`,
             );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   UploadCloud,
@@ -31,6 +31,8 @@ export default function AiCvUploadModal({
   hasAiConsent = false,
 }: AiCvUploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const progressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [step, setStep] = useState<Step>("UPLOAD");
   const [progressStep, setProgressStep] = useState<1 | 2 | 3>(1);
   const [isDragging, setIsDragging] = useState(false);
@@ -49,9 +51,26 @@ export default function AiCvUploadModal({
   const { mutateAsync: applyParsedCv, isPending: isSaving } =
     useApplyParsedCv();
 
+  const clearTimers = () => {
+    if (progressTimerRef.current) {
+      clearTimeout(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+    if (previewTimerRef.current) {
+      clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearTimers(), []);
+
   if (!isOpen) return null;
 
+  const isBusy = isSaving || step === "PROCESSING";
+
   const resetAndClose = () => {
+    if (isBusy) return;
+    clearTimers();
     setStep("UPLOAD");
     setProgressStep(1);
     setFormData(null);
@@ -62,7 +81,10 @@ export default function AiCvUploadModal({
   };
 
   const handleFileProcess = async (file: File) => {
-    if (file.type !== "application/pdf") {
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       toast.error("Chỉ hỗ trợ file định dạng PDF.");
       return;
     }
@@ -77,23 +99,24 @@ export default function AiCvUploadModal({
       return;
     }
 
+    clearTimers();
     setStep("PROCESSING");
     setProgressStep(1);
 
-    const timer = setTimeout(() => setProgressStep(2), 800);
+    progressTimerRef.current = setTimeout(() => setProgressStep(2), 800);
 
     try {
       const res = await parseCv({
         file,
         aiConsentAccepted: hasAiConsent || aiConsented,
       });
-      clearTimeout(timer);
+      clearTimers();
       setProgressStep(3);
       setFormData(res.parsedData);
       setUploadedFileMeta(res.uploadedFile);
-      setTimeout(() => setStep("PREVIEW"), 350);
+      previewTimerRef.current = setTimeout(() => setStep("PREVIEW"), 350);
     } catch {
-      clearTimeout(timer);
+      clearTimers();
       setStep("UPLOAD");
     }
   };
@@ -121,15 +144,26 @@ export default function AiCvUploadModal({
   };
 
   const handleSaveProfile = async () => {
-    if (!formData) return;
-    await applyParsedCv({
-      ...formData,
-      fileName: uploadedFileMeta?.fileName,
-      fileUrl: uploadedFileMeta?.fileUrl,
-      setAsDefaultCv,
-      replaceExisting,
-    });
-    resetAndClose();
+    if (!formData || isSaving) return;
+    try {
+      await applyParsedCv({
+        ...formData,
+        fileName: uploadedFileMeta?.fileName,
+        fileUrl: uploadedFileMeta?.fileUrl,
+        setAsDefaultCv,
+        replaceExisting,
+      });
+      clearTimers();
+      setStep("UPLOAD");
+      setProgressStep(1);
+      setFormData(null);
+      setUploadedFileMeta(null);
+      setNewSkillInput("");
+      setAiConsented(hasAiConsent);
+      onClose();
+    } catch {
+      // Toast error handled by useApplyParsedCv
+    }
   };
 
   return (
@@ -152,7 +186,8 @@ export default function AiCvUploadModal({
           <button
             type="button"
             onClick={resetAndClose}
-            className="p-1.5 rounded-lg text-text-subtle hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer"
+            disabled={isBusy}
+            className="p-1.5 rounded-lg text-text-subtle hover:text-text-main hover:bg-surface-subtle transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Đóng"
           >
             <X size={20} />
@@ -280,7 +315,7 @@ export default function AiCvUploadModal({
             type="button"
             variant="ghost"
             onClick={resetAndClose}
-            disabled={isSaving}
+            disabled={isBusy}
           >
             Hủy
           </Button>

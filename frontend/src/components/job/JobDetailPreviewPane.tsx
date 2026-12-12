@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { JobDetailResponse } from "@viecngon/types";
+import { sanitizeRichHtml } from "@/lib/formatters";
 import {
   CompanyApplicationLockBanner,
   ReapplyCooldownBanner,
@@ -201,7 +202,9 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
         {job.description ? (
           <div
             className="text-sm text-text-secondary prose prose-sm prose-slate max-w-none leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: job.description }}
+            dangerouslySetInnerHTML={{
+              __html: sanitizeRichHtml(job.description),
+            }}
           />
         ) : (
           <p className="text-sm text-text-muted italic">Chưa có mô tả chi tiết.</p>
@@ -216,7 +219,9 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
           </h3>
           <div
             className="text-sm text-text-secondary prose prose-sm prose-slate max-w-none leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: job.requirements }}
+            dangerouslySetInnerHTML={{
+              __html: sanitizeRichHtml(job.requirements),
+            }}
           />
         </div>
       )}
@@ -229,7 +234,7 @@ export default function JobDetailPreviewPane({ job }: JobDetailPreviewPaneProps)
           </h3>
           <div
             className="text-sm text-text-secondary prose prose-sm prose-slate max-w-none leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: job.benefits }}
+            dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(job.benefits) }}
           />
         </div>
       )}

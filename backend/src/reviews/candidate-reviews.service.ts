@@ -13,9 +13,77 @@ import { CreateCandidateEvaluationDto } from './dto/create-candidate-evaluation.
 
 const EVALUABLE_STATUSES = new Set(['PHONG_VAN', 'DUOC_NHAN', 'BI_LOAI']);
 
+const EVALUATION_SELECT = {
+  maDanhGia: true,
+  rating: true,
+  diemChuyenMon: true,
+  diemThaiDo: true,
+  diemGiaiQuyetVanDe: true,
+  diemPhuHopVanHoa: true,
+  ketQuaDanhGia: true,
+  tieuDe: true,
+  noiDung: true,
+  chiaSeUngVien: true,
+  ngayDanhGia: true,
+  nguoiDanhGia: {
+    select: {
+      tenNguoiDung: true,
+      email: true,
+      nhaTuyenDung: {
+        select: { hoTen: true, chucVu: true },
+      },
+    },
+  },
+} as const;
+
+type SelectedEvaluationRow = {
+  maDanhGia: string;
+  rating: unknown;
+  diemChuyenMon: number | null;
+  diemThaiDo: number | null;
+  diemGiaiQuyetVanDe: number | null;
+  diemPhuHopVanHoa: number | null;
+  ketQuaDanhGia: string | null;
+  tieuDe: string | null;
+  noiDung: string | null;
+  chiaSeUngVien: boolean;
+  ngayDanhGia: Date;
+  nguoiDanhGia: {
+    tenNguoiDung: string | null;
+    email: string | null;
+    nhaTuyenDung: { hoTen: string | null; chucVu: string | null } | null;
+  };
+};
+
 @Injectable()
 export class CandidateReviewsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private mapEvaluation(
+    row: SelectedEvaluationRow,
+  ): CandidateEvaluationItemDto {
+    return {
+      id: row.maDanhGia,
+      evaluatorName:
+        row.nguoiDanhGia.nhaTuyenDung?.hoTen ||
+        row.nguoiDanhGia.tenNguoiDung ||
+        row.nguoiDanhGia.email ||
+        'Nhà tuyển dụng',
+      evaluatorRole:
+        row.nguoiDanhGia.nhaTuyenDung?.chucVu ||
+        'Nhà tuyển dụng / Hội đồng phỏng vấn',
+      rating: Number(row.rating ?? 0),
+      diemChuyenMon: row.diemChuyenMon ?? 0,
+      diemThaiDo: row.diemThaiDo ?? 0,
+      diemGiaiQuyetVanDe: row.diemGiaiQuyetVanDe ?? 0,
+      diemPhuHopVanHoa: row.diemPhuHopVanHoa ?? 0,
+      ketQuaDanhGia: (row.ketQuaDanhGia as CandidateEvalResult) || 'CAN_NHAC',
+      tieuDe: row.tieuDe ?? '',
+      noiDung: row.noiDung ?? '',
+      chiaSeUngVien: Boolean(row.chiaSeUngVien),
+      createdAt: row.ngayDanhGia.toISOString(),
+    };
+  }
 
   private async verifyApplicationOwnership(
     maDon: string,
@@ -37,8 +105,8 @@ export class CandidateReviewsService {
       );
     }
 
-    const application = await this.prisma.donXinViec.findUnique({
-      where: { maDon },
+    const application = await this.prisma.donXinViec.findFirst({
+      where: { maDon, deletedAt: null },
       select: {
         maDon: true,
         trangThai: true,
@@ -103,51 +171,10 @@ export class CandidateReviewsService {
         deletedAt: null,
       },
       orderBy: { ngayDanhGia: 'desc' },
-      select: {
-        maDanhGia: true,
-        rating: true,
-        diemChuyenMon: true,
-        diemThaiDo: true,
-        diemGiaiQuyetVanDe: true,
-        diemPhuHopVanHoa: true,
-        ketQuaDanhGia: true,
-        tieuDe: true,
-        noiDung: true,
-        chiaSeUngVien: true,
-        ngayDanhGia: true,
-        nguoiDanhGia: {
-          select: {
-            tenNguoiDung: true,
-            email: true,
-            nhaTuyenDung: {
-              select: { hoTen: true, chucVu: true },
-            },
-          },
-        },
-      },
+      select: EVALUATION_SELECT,
     });
 
-    return rows.map((row) => ({
-      id: row.maDanhGia,
-      evaluatorName:
-        row.nguoiDanhGia.nhaTuyenDung?.hoTen ||
-        row.nguoiDanhGia.tenNguoiDung ||
-        row.nguoiDanhGia.email ||
-        'Nhà tuyển dụng',
-      evaluatorRole:
-        row.nguoiDanhGia.nhaTuyenDung?.chucVu ||
-        'Nhà tuyển dụng / Hội đồng phỏng vấn',
-      rating: Number(row.rating ?? 0),
-      diemChuyenMon: row.diemChuyenMon ?? 0,
-      diemThaiDo: row.diemThaiDo ?? 0,
-      diemGiaiQuyetVanDe: row.diemGiaiQuyetVanDe ?? 0,
-      diemPhuHopVanHoa: row.diemPhuHopVanHoa ?? 0,
-      ketQuaDanhGia: (row.ketQuaDanhGia as CandidateEvalResult) || 'CAN_NHAC',
-      tieuDe: row.tieuDe ?? '',
-      noiDung: row.noiDung ?? '',
-      chiaSeUngVien: Boolean(row.chiaSeUngVien),
-      createdAt: row.ngayDanhGia.toISOString(),
-    }));
+    return rows.map((row) => this.mapEvaluation(row));
   }
 
   async createApplicationEvaluation(
@@ -197,26 +224,7 @@ export class CandidateReviewsService {
           noiDung: dto.noiDung.trim().slice(0, 500),
           chiaSeUngVien: dto.chiaSeUngVien,
         },
-        select: {
-          maDanhGia: true,
-          rating: true,
-          diemChuyenMon: true,
-          diemThaiDo: true,
-          diemGiaiQuyetVanDe: true,
-          diemPhuHopVanHoa: true,
-          ketQuaDanhGia: true,
-          tieuDe: true,
-          noiDung: true,
-          chiaSeUngVien: true,
-          ngayDanhGia: true,
-          nguoiDanhGia: {
-            select: {
-              tenNguoiDung: true,
-              email: true,
-              nhaTuyenDung: { select: { hoTen: true, chucVu: true } },
-            },
-          },
-        },
+        select: EVALUATION_SELECT,
       });
 
       if (dto.chiaSeUngVien && application.ungVien?.maTaiKhoan) {
@@ -243,27 +251,6 @@ export class CandidateReviewsService {
       return evaluation;
     });
 
-    return {
-      id: created.maDanhGia,
-      evaluatorName:
-        created.nguoiDanhGia.nhaTuyenDung?.hoTen ||
-        created.nguoiDanhGia.tenNguoiDung ||
-        created.nguoiDanhGia.email ||
-        'Nhà tuyển dụng',
-      evaluatorRole:
-        created.nguoiDanhGia.nhaTuyenDung?.chucVu ||
-        'Nhà tuyển dụng / Hội đồng phỏng vấn',
-      rating: Number(created.rating ?? 0),
-      diemChuyenMon: created.diemChuyenMon ?? 0,
-      diemThaiDo: created.diemThaiDo ?? 0,
-      diemGiaiQuyetVanDe: created.diemGiaiQuyetVanDe ?? 0,
-      diemPhuHopVanHoa: created.diemPhuHopVanHoa ?? 0,
-      ketQuaDanhGia:
-        (created.ketQuaDanhGia as CandidateEvalResult) || 'CAN_NHAC',
-      tieuDe: created.tieuDe ?? '',
-      noiDung: created.noiDung ?? '',
-      chiaSeUngVien: Boolean(created.chiaSeUngVien),
-      createdAt: created.ngayDanhGia.toISOString(),
-    };
+    return this.mapEvaluation(created);
   }
 }

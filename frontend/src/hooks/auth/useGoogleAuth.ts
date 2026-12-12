@@ -1,5 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
+import type { User } from "@viecngon/types";
 import { useAuthStore } from "@/store/authStore";
+
+interface GoogleAuthResponse {
+  message: string;
+  user: User;
+}
 
 export const useGoogleRegister = () => {
   const setUser = useAuthStore((state) => state.setUser);
@@ -21,9 +27,9 @@ export const useGoogleRegister = () => {
         throw new Error(errorData.message || "Đăng ký bằng Google thất bại");
       }
 
-      return res.json();
+      return res.json() as Promise<GoogleAuthResponse>;
     },
-    onSuccess: (data) => setUser(data),
+    onSuccess: (data) => setUser(data.user),
   });
 };
 
@@ -47,8 +53,8 @@ export const useGoogleLogin = () => {
         throw new Error(errorData.message || "Đăng nhập bằng Google thất bại");
       }
 
-      return res.json();
+      return res.json() as Promise<GoogleAuthResponse>;
     },
-    onSuccess: (data) => setUser(data),
+    onSuccess: (data) => setUser(data.user),
   });
 };

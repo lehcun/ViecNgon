@@ -115,6 +115,7 @@ export default function AdminCompaniesPage() {
         kybStatus={kybStatus}
         isLoading={isLoading}
         isFetching={isFetching}
+        isSubmitting={isMutating}
         isError={isError}
         errorMessage={error instanceof Error ? error.message : undefined}
         onSearchChange={(val) => {

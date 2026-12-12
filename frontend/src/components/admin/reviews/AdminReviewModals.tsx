@@ -35,7 +35,12 @@ export function AdminReviewDetailModal({
 }: AdminReviewDetailModalProps) {
   if (!review) return null;
 
-  const statusMeta = REVIEW_STATUS_META[review.trangThai];
+  const statusMeta = REVIEW_STATUS_META[review.trangThai] ?? {
+    label: review.trangThai,
+    badgeClass:
+      "bg-surface-muted text-text-secondary border border-border-default",
+    dotClass: "bg-text-muted",
+  };
 
   return (
     <div

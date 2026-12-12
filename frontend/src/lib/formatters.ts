@@ -45,6 +45,14 @@ export function formatVnd(amount: number | string | null | undefined): string {
   return `${num.toLocaleString("en-US")} VNĐ`;
 }
 
+export function getTodayLocalDateString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function formatDateVN(
   dateInput: string | Date | null | undefined,
   fallback = "—",
@@ -78,9 +86,9 @@ export function formatRelativeTimeVN(
   if (Number.isNaN(past.getTime())) return "";
 
   const diffMs = Date.now() - past.getTime();
-  const diffMins = Math.round(diffMs / 60_000);
-  const diffHours = Math.round(diffMs / 3_600_000);
-  const diffDays = Math.round(diffMs / 86_400_000);
+  const diffMins = Math.floor(diffMs / 60_000);
+  const diffHours = Math.floor(diffMs / 3_600_000);
+  const diffDays = Math.floor(diffMs / 86_400_000);
 
   if (diffMins < 1) return "Vừa xong";
   if (diffMins < 60) return `${diffMins} phút trước`;
@@ -117,13 +125,132 @@ export function stripHtmlTags(
   return result.replace(/\s+/g, " ").trim();
 }
 
+const ALLOWED_RICH_TAGS = new Set([
+  "p",
+  "br",
+  "b",
+  "strong",
+  "i",
+  "em",
+  "u",
+  "s",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "code",
+  "pre",
+  "blockquote",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "span",
+  "div",
+]);
+
+const DROP_SUBTREE_TAGS = new Set([
+  "script",
+  "style",
+  "iframe",
+  "object",
+  "embed",
+  "svg",
+  "math",
+  "template",
+]);
+
+function escapeHtmlText(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function isSafeLinkHref(rawHref: string): boolean {
+  const trimmed = rawHref.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === "http:" ||
+      parsed.protocol === "https:" ||
+      parsed.protocol === "mailto:"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function toSafeHttpUrl(
+  rawUrl: string | null | undefined,
+  prependHttpsIfBare = false,
+): string | null {
+  const trimmed = (rawUrl ?? "").trim();
+  if (!trimmed) return null;
+  const candidate =
+    prependHttpsIfBare && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function serializeSafeNode(node: Node): string {
+  if (node.nodeType === 3) {
+    return escapeHtmlText(node.textContent ?? "");
+  }
+  if (node.nodeType !== 1) {
+    return "";
+  }
+  const el = node as Element;
+  const tag = el.tagName.toLowerCase();
+  if (DROP_SUBTREE_TAGS.has(tag)) {
+    return "";
+  }
+
+  let children = "";
+  for (const child of Array.from(el.childNodes)) {
+    children += serializeSafeNode(child);
+  }
+
+  if (!ALLOWED_RICH_TAGS.has(tag)) {
+    return children;
+  }
+  if (tag === "br") {
+    return "<br>";
+  }
+  if (tag === "a") {
+    const href = el.getAttribute("href");
+    if (href && isSafeLinkHref(href)) {
+      return `<a href="${escapeHtmlText(href.trim())}" rel="noopener noreferrer nofollow">${children}</a>`;
+    }
+    return `<a rel="noopener noreferrer nofollow">${children}</a>`;
+  }
+  return `<${tag}>${children}</${tag}>`;
+}
+
 export function sanitizeRichHtml(html: string | null | undefined): string {
   if (!html) return "";
-  return html
-    .replace(/<(script|style|iframe|object|embed)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(script|style|iframe|object|embed)[^>]*\/?>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/javascript:/gi, "");
+  if (typeof DOMParser === "undefined") {
+    return escapeHtmlText(stripHtmlTags(html));
+  }
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  let output = "";
+  for (const child of Array.from(doc.body.childNodes)) {
+    output += serializeSafeNode(child);
+  }
+  return output;
 }
 
 /**

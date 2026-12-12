@@ -21,9 +21,10 @@ import {
 import { formatDateTimeVN } from "@/lib/formatters";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
+import { ErrorState } from "@/components/ui/StateViews";
 
 export default function CandidateCVCard() {
-  const { candidateProfile: profile, isLoading } = useCandidateProfile();
+  const { candidateProfile: profile, isLoading, isError, refetch } = useCandidateProfile();
   const [isHovered, setIsHovered] = useState(false);
 
   const profileCompletion = calculateProfileCompletion(profile);
@@ -37,6 +38,15 @@ export default function CandidateCVCard() {
         <div className="w-48 h-4 bg-surface-subtle rounded mb-2" />
         <div className="w-32 h-3 bg-surface-subtle rounded" />
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message="Không thể tải thông tin CV."
+        onRetry={() => void refetch()}
+      />
     );
   }
 

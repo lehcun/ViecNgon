@@ -23,8 +23,14 @@ export const useSendEmail = () => {
         },
       );
 
-      if (!res?.ok && res) throw new Error("Gửi email thất bại");
-      return res ? res.json() : { success: true };
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        const msg = Array.isArray(errData?.message)
+          ? errData.message[0]
+          : errData?.message;
+        throw new Error(msg || "Gửi email thất bại");
+      }
+      return res.json();
     },
   });
 };

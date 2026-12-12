@@ -79,18 +79,3 @@ export const useUploadGeneratedCv = () => {
     },
   });
 };
-
-export const useUploadDirectCv = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation<UploadCvResponse, Error, FormData>({
-    mutationFn: (formData: FormData) =>
-      postCvFormData("/candidate/cv/upload-file", formData),
-    onSuccess: async (result) => {
-      syncProfileCacheWithNewCv(queryClient, result);
-      await queryClient.invalidateQueries({
-        queryKey: candidateKeys.profile(),
-      });
-    },
-  });
-};

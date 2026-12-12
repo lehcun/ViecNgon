@@ -147,8 +147,17 @@ export default function AdminUsersTable({
             </thead>
             <tbody className="divide-y divide-border-default text-sm">
               {items.map((user) => {
-                const roleInfo = ROLE_META[user.vaiTro];
-                const statusInfo = STATUS_META[user.trangThai];
+                const roleInfo = ROLE_META[user.vaiTro] ?? {
+                  label: user.vaiTro,
+                  badgeClass:
+                    "bg-surface-muted text-text-secondary border border-border-default",
+                };
+                const statusInfo = STATUS_META[user.trangThai] ?? {
+                  label: user.trangThai,
+                  badgeClass:
+                    "bg-surface-muted text-text-secondary border border-border-default",
+                  dotClass: "bg-text-muted",
+                };
                 const isSelf = currentAdminId === user.maTaiKhoan;
 
                 return (

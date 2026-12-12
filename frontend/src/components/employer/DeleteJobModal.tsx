@@ -13,7 +13,12 @@ interface DeleteJobModalProps {
   onConfirm: () => void;
 }
 
-export default function DeleteJobModal({
+export default function DeleteJobModal(props: DeleteJobModalProps) {
+  if (!props.isOpen) return null;
+  return <DeleteJobModalContent key={props.jobId} {...props} />;
+}
+
+function DeleteJobModalContent({
   isOpen,
   jobId,
   jobTitle,
@@ -26,8 +31,6 @@ export default function DeleteJobModal({
     data: deleteCheck,
     isLoading: isCheckingDelete,
   } = useEmployerJobDeleteCheck(jobId, isOpen);
-
-  if (!isOpen) return null;
 
   const isDeleteBlocked = Boolean(deleteCheck && !deleteCheck.canDelete);
 

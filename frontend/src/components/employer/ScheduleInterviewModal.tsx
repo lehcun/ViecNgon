@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/FormField";
 import { useFormValidation } from "@/hooks/useFormValidation";
 import { validateRequiredText } from "@/lib/validation";
+import { getTodayLocalDateString } from "@/lib/formatters";
 
 interface ScheduleInterviewModalProps {
   isOpen: boolean;
@@ -38,13 +39,25 @@ interface ScheduleInterviewValues {
   description: string;
 }
 
-export default function ScheduleInterviewModal({
-  isOpen,
+export default function ScheduleInterviewModal(
+  props: ScheduleInterviewModalProps,
+) {
+  if (!props.isOpen) return null;
+  return (
+    <ScheduleInterviewModalContent
+      key={`${props.applicationId}-${props.jobTitle}`}
+      {...props}
+    />
+  );
+}
+
+function ScheduleInterviewModalContent({
   onClose,
   applicationId,
   candidateName,
   jobTitle,
 }: ScheduleInterviewModalProps) {
+  const todayLocal = getTodayLocalDateString();
   const [values, setValues] = useState<ScheduleInterviewValues>({
     title: `Phỏng vấn vị trí ${jobTitle}`,
     date: "",
@@ -71,8 +84,7 @@ export default function ScheduleInterviewModal({
         validateRequiredText(val, "tiêu đề phỏng vấn", { maxLength: 150 }),
       date: (val) => {
         if (!val) return "Vui lòng chọn ngày phỏng vấn.";
-        const today = new Date().toISOString().split("T")[0];
-        if (val < today) return "Ngày phỏng vấn không được ở quá khứ.";
+        if (val < todayLocal) return "Ngày phỏng vấn không được ở quá khứ.";
         return "";
       },
       time: (val, all) => {
@@ -100,10 +112,9 @@ export default function ScheduleInterviewModal({
     }
   };
 
-  if (!isOpen) return null;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
 
     if (!validateAll(values)) {
       return;
@@ -201,7 +212,7 @@ export default function ScheduleInterviewModal({
                 name="date"
                 type="date"
                 value={values.date}
-                min={new Date().toISOString().split("T")[0]}
+                min={todayLocal}
                 onChange={(e) => updateField("date", e.target.value)}
                 onBlur={() => handleFieldBlur("date", values.date, values)}
                 className={getInputClassName({

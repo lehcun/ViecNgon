@@ -91,7 +91,7 @@ async function setupAdminJobsMockApi(page: import("@playwright/test").Page) {
     expired: list.filter((j) => j.trangThai === "HET_HAN").length,
   });
 
-  await page.route("http://localhost:3001/admin/jobs*", async (route) => {
+  await page.route("http://localhost:3001/admin/jobs**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const pathname = url.pathname;

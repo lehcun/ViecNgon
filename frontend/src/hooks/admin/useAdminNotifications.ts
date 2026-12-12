@@ -15,7 +15,6 @@ import { toast } from "react-hot-toast";
 import { adminNotificationKeys } from "@/queries/queryKeys";
 import {
   classifyAdminNotification,
-  formatRelativeTimeVi,
   requestNotificationApi,
   type AdminNotificationCategory,
   type AdminNotificationFilter,
@@ -23,7 +22,6 @@ import {
 
 export {
   classifyAdminNotification,
-  formatRelativeTimeVi,
   type AdminNotificationCategory,
   type AdminNotificationFilter,
 };

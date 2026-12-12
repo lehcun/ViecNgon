@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
 
 export interface UploadedBinaryFile {
@@ -58,31 +59,42 @@ export class CloudinaryService {
    * Hàm upload file (nhận vào buffer từ Multer và trả về URL)
    */
   async uploadCvPdf(file: UploadedBinaryFile): Promise<string> {
-    try {
-      // Chuyển đổi file buffer (nhị phân) sang định dạng Base64 để đẩy lên Cloudinary
-      const b64 = Buffer.from(file.buffer).toString('base64');
-      const dataURI = `data:${file.mimetype};base64,${b64}`;
+    if (!file || !file.buffer) {
+      throw new BadRequestException('Không tìm thấy tệp CV hợp lệ.');
+    }
 
-      const cleanBaseName = sanitizeCvFileName(file.originalname).replace(
-        /\.pdf$/i,
-        '',
+    if (file.mimetype !== 'application/pdf') {
+      throw new BadRequestException('Chỉ hỗ trợ định dạng PDF cho CV.');
+    }
+
+    if (file.buffer.subarray(0, 4).toString('ascii') !== '%PDF') {
+      throw new BadRequestException(
+        'Nội dung file không đúng định dạng PDF hợp lệ.',
       );
-      const shortSuffix = Date.now().toString(36).slice(-4);
-      const publicId = `${cleanBaseName}_${shortSuffix}`;
+    }
 
-      // Gọi API của Cloudinary để upload với public_id rõ ràng
-      const result = await cloudinary.uploader.upload(dataURI, {
+    if ((file.size ?? file.buffer.length) > 5 * 1024 * 1024) {
+      throw new BadRequestException('Dung lượng tệp CV tối đa là 5MB.');
+    }
+
+    const cleanBaseName = sanitizeCvFileName(file.originalname).replace(
+      /\.pdf$/i,
+      '',
+    );
+    const shortSuffix = randomUUID().slice(0, 8);
+    const publicId = `${cleanBaseName}_${shortSuffix}`;
+
+    return this.uploadBuffer(
+      file,
+      {
         folder: 'viecngon_cvs',
         public_id: publicId,
         resource_type: 'auto',
-      });
-
-      // Trả về đường link bảo mật (HTTPS)
-      return result.secure_url;
-    } catch (error) {
-      console.error('Lỗi khi upload lên Cloudinary:', error);
-      throw new Error('Upload file lên Cloud thất bại!');
-    }
+        overwrite: false,
+      },
+      'Lỗi khi upload lên Cloudinary:',
+      'Upload file lên Cloud thất bại!',
+    );
   }
 
   /**
@@ -113,20 +125,15 @@ export class CloudinaryService {
       throw new BadRequestException('Dung lượng ảnh tối đa là 5MB');
     }
 
-    try {
-      const b64 = Buffer.from(file.buffer).toString('base64');
-      const dataURI = `data:${file.mimetype};base64,${b64}`;
-
-      const result = await cloudinary.uploader.upload(dataURI, {
+    return this.uploadBuffer(
+      file,
+      {
         folder,
         resource_type: 'image',
-      });
-
-      return result.secure_url;
-    } catch (error) {
-      console.error('Lỗi khi upload ảnh lên Cloudinary:', error);
-      throw new Error('Upload ảnh lên Cloud thất bại!');
-    }
+      },
+      'Lỗi khi upload ảnh lên Cloudinary:',
+      'Upload ảnh lên Cloud thất bại!',
+    );
   }
 
   /**
@@ -165,19 +172,36 @@ export class CloudinaryService {
       );
     }
 
-    try {
-      const b64 = Buffer.from(file.buffer).toString('base64');
-      const dataURI = `data:${file.mimetype};base64,${b64}`;
-
-      const result = await cloudinary.uploader.upload(dataURI, {
+    return this.uploadBuffer(
+      file,
+      {
         folder: 'viecngon_business_licenses',
         resource_type: 'auto',
-      });
+      },
+      'Lỗi khi upload GPKD lên Cloudinary:',
+      'Upload Giấy phép kinh doanh lên Cloud thất bại!',
+    );
+  }
 
+  private async uploadBuffer(
+    file: UploadedBinaryFile,
+    options: {
+      folder: string;
+      resource_type: 'auto' | 'image';
+      public_id?: string;
+      overwrite?: boolean;
+    },
+    logPrefix: string,
+    errorMessage: string,
+  ): Promise<string> {
+    try {
+      const b64 = file.buffer.toString('base64');
+      const dataURI = `data:${file.mimetype};base64,${b64}`;
+      const result = await cloudinary.uploader.upload(dataURI, options);
       return result.secure_url;
     } catch (error) {
-      console.error('Lỗi khi upload GPKD lên Cloudinary:', error);
-      throw new Error('Upload Giấy phép kinh doanh lên Cloud thất bại!');
+      console.error(logPrefix, error);
+      throw new Error(errorMessage);
     }
   }
 }

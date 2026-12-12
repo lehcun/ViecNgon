@@ -4,6 +4,7 @@ import { Company } from "@viecngon/types";
 const fetchTopCompanies = async (): Promise<Company[]> => {
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL}/company/top`,
+    { credentials: "include" },
   );
 
   if (!response.ok) {

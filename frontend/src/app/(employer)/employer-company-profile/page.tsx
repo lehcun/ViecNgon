@@ -269,6 +269,7 @@ function CompanyProfileEditor({
           setActiveTab={setActiveTab}
           onSelectBranch={form.setSelectedBranchKey}
           onAddBranch={isRecruiterOnly ? () => {} : form.handleAddBranch}
+          readOnly={isRecruiterOnly}
         />
       </div>
 

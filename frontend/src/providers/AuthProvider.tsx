@@ -27,12 +27,13 @@ const AUTH_PAGES = [
   "/register",
   "/forgot-password",
   "/reset-password",
-  "/employer",
   "/employer/login",
   "/employer/forgot-password",
   "/employer/reset-password",
   "/admin/login",
 ];
+
+const EXACT_AUTH_PAGES = new Set(["/employer"]);
 
 export default function AuthProvider({
   children,
@@ -52,9 +53,11 @@ export default function AuthProvider({
           ? pathname.slice(0, -1)
           : pathname;
 
-      const isAuthPage = AUTH_PAGES.some(
-        (p) => normalized === p || normalized.startsWith(`${p}/`),
-      );
+      const isAuthPage =
+        EXACT_AUTH_PAGES.has(normalized) ||
+        AUTH_PAGES.some(
+          (p) => normalized === p || normalized.startsWith(`${p}/`),
+        );
       if (isAuthPage) {
         return;
       }

@@ -5,8 +5,10 @@ import AuthProvider from "./AuthProvider";
 const replaceMock = vi.fn();
 const setUserMock = vi.fn();
 
+let currentPathname = "/dashboard";
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
+  usePathname: () => currentPathname,
   useRouter: () => ({ replace: replaceMock }),
 }));
 
@@ -24,6 +26,7 @@ vi.mock("@/store/authStore", () => ({
 
 describe("AuthProvider", () => {
   beforeEach(() => {
+    currentPathname = "/dashboard";
     replaceMock.mockReset();
     setUserMock.mockReset();
     process.env.NEXT_PUBLIC_API_URL = "http://localhost:3001";
@@ -67,6 +70,39 @@ describe("AuthProvider", () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     });
     expect(setUserMock).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it("chuyển hướng /employer/applications về /employer/login nhưng không chặn /employer", async () => {
+    currentPathname = "/employer/applications";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 401 })),
+    );
+
+    const { rerender } = render(
+      <AuthProvider>
+        <div>Employer Protected</div>
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith(
+        "/employer/login?callbackUrl=%2Femployer%2Fapplications",
+      );
+    });
+
+    replaceMock.mockReset();
+    currentPathname = "/employer";
+    rerender(
+      <AuthProvider>
+        <div>Employer Landing</div>
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
     expect(replaceMock).not.toHaveBeenCalled();
   });
 });

@@ -7,20 +7,23 @@ import type {
 } from '@viecngon/types';
 import { resolveCandidateJobApplicationStates } from 'src/applications/company-application-lock.helper';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { GetJobsFilterDto } from './dto/get-jobs-filter.dto';
 import { JobSortBy, SearchJobsDto } from './dto/search-jobs.dto';
-import { buildPublicJobsWhere } from './job-public-where.helper';
+import {
+  buildPublicJobsWhere,
+  PUBLIC_ACTIVE_COMPANY_WHERE,
+  PUBLIC_ACTIVE_JOB_STATUSES,
+} from './job-public-where.helper';
 import { formatJobData } from './job.mapper';
 
 export async function getPublicJobs(
   prisma: PrismaService,
-  filters: SearchJobsDto | GetJobsFilterDto,
+  filters: SearchJobsDto,
   userId?: string,
 ) {
   const page = Math.max(1, Number(filters.page) || 1);
-  const limit = Math.max(1, Number((filters as SearchJobsDto).limit) || 10);
+  const limit = Math.min(50, Math.max(1, Number(filters.limit) || 10));
   const skip = (page - 1) * limit;
-  const sortBy = (filters as SearchJobsDto).sortBy ?? JobSortBy.NEWEST;
+  const sortBy = filters.sortBy ?? JobSortBy.NEWEST;
   const whereCondition = buildPublicJobsWhere(filters, new Date());
 
   let orderBy: Prisma.CongViecOrderByWithRelationInput[] = [
@@ -85,7 +88,8 @@ export async function getPublicJobDetail(
   const job = await prisma.congViec.findFirst({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: { in: [...PUBLIC_ACTIVE_JOB_STATUSES] },
+      nhaTuyenDung: PUBLIC_ACTIVE_COMPANY_WHERE,
       OR: [{ slug: slugOrId }, { maCongViec: slugOrId }],
     },
     include: {
@@ -96,10 +100,12 @@ export async function getPublicJobDetail(
   });
   if (!job) throw new NotFoundException('Không tìm thấy tin tuyển dụng này');
 
-  await prisma.congViec.update({
-    where: { maCongViec: job.maCongViec },
-    data: { luotXem: { increment: 1 } },
-  });
+  void prisma.congViec
+    .update({
+      where: { maCongViec: job.maCongViec },
+      data: { luotXem: { increment: 1 } },
+    })
+    .catch(() => undefined);
   job.luotXem += 1;
 
   const appStates = await resolveCandidateJobApplicationStates(prisma, userId, [
@@ -119,7 +125,8 @@ export async function getPublicRelatedJobs(
   const job = await prisma.congViec.findFirst({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: { in: [...PUBLIC_ACTIVE_JOB_STATUSES] },
+      nhaTuyenDung: PUBLIC_ACTIVE_COMPANY_WHERE,
       OR: [{ slug: slugOrId }, { maCongViec: slugOrId }],
     },
     include: { nhaTuyenDung: true, congViecKyNangs: true },
@@ -131,7 +138,8 @@ export async function getPublicRelatedJobs(
     where: {
       maCongViec: { not: job.maCongViec },
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: { in: [...PUBLIC_ACTIVE_JOB_STATUSES] },
+      nhaTuyenDung: PUBLIC_ACTIVE_COMPANY_WHERE,
       AND: [
         { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
         {
@@ -165,7 +173,8 @@ export async function getPublicJobSitemapSlugs(
   const jobs = await prisma.congViec.findMany({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: { in: [...PUBLIC_ACTIVE_JOB_STATUSES] },
+      nhaTuyenDung: PUBLIC_ACTIVE_COMPANY_WHERE,
       OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
     },
     select: { slug: true, ngayCapNhat: true, ngayDang: true },

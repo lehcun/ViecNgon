@@ -16,13 +16,6 @@ import {
   formatEmployerJobListItem,
 } from './job.mapper';
 
-export async function requireEmployerByUserId(
-  prisma: PrismaService,
-  userId: string,
-) {
-  return getEmployerContext(prisma, userId);
-}
-
 export async function requireOwnedEmployerJob(
   prisma: PrismaService,
   userId: string,
@@ -55,42 +48,92 @@ export async function requireOwnedEmployerJob(
   return { nhaTuyenDung: ctx, job };
 }
 
-function buildEmployerStatusCounts(
-  allCompanyJobs: Array<{ trangThai: string; ngayHetHan: Date | null }>,
+async function fetchEmployerStatusCounts(
+  prisma: PrismaService,
+  baseScopeWhere: Prisma.CongViecWhereInput,
   now: Date,
 ) {
-  const countsByStatus = {
-    ALL: allCompanyJobs.length,
-    DA_DUYET: 0,
-    CHO_DUYET: 0,
-    TU_CHOI: 0,
-    TU_CHUOI: 0,
-    NHAP: 0,
-    HET_HAN: 0,
-    DA_AN: 0,
+  const notExpiredWhere: Prisma.CongViecWhereInput = {
+    AND: [
+      { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
+      { trangThai: { notIn: ['HET_HAN', 'Hết hạn'] } },
+    ],
   };
 
-  allCompanyJobs.forEach((j) => {
-    const isExpired = j.ngayHetHan ? new Date(j.ngayHetHan) < now : false;
-    const st = j.trangThai?.trim();
+  const [allCount, hetHanCount, choDuyetCount, daAnCount, tuChoiCount, nhapCount] =
+    await Promise.all([
+      prisma.congViec.count({ where: baseScopeWhere }),
+      prisma.congViec.count({
+        where: {
+          AND: [
+            baseScopeWhere,
+            {
+              OR: [
+                { trangThai: { in: ['HET_HAN', 'Hết hạn'] } },
+                { ngayHetHan: { lt: now } },
+              ],
+            },
+          ],
+        },
+      }),
+      prisma.congViec.count({
+        where: {
+          AND: [
+            baseScopeWhere,
+            notExpiredWhere,
+            { trangThai: { in: ['CHO_DUYET', 'Chờ duyệt'] } },
+          ],
+        },
+      }),
+      prisma.congViec.count({
+        where: {
+          AND: [
+            baseScopeWhere,
+            notExpiredWhere,
+            { trangThai: { in: ['DA_AN', 'Đã ẩn', 'Đã đóng'] } },
+          ],
+        },
+      }),
+      prisma.congViec.count({
+        where: {
+          AND: [
+            baseScopeWhere,
+            notExpiredWhere,
+            { trangThai: { in: ['TU_CHOI', 'TU_CHUOI', 'Từ chối'] } },
+          ],
+        },
+      }),
+      prisma.congViec.count({
+        where: {
+          AND: [
+            baseScopeWhere,
+            notExpiredWhere,
+            { trangThai: { in: ['NHAP', 'Nháp'] } },
+          ],
+        },
+      }),
+    ]);
 
-    if (isExpired || st === 'HET_HAN' || st === 'Hết hạn') {
-      countsByStatus.HET_HAN++;
-    } else if (st === 'CHO_DUYET' || st === 'Chờ duyệt') {
-      countsByStatus.CHO_DUYET++;
-    } else if (st === 'DA_AN' || st === 'Đã ẩn' || st === 'Đã đóng') {
-      countsByStatus.DA_AN++;
-    } else if (st === 'TU_CHOI' || st === 'TU_CHUOI' || st === 'Từ chối') {
-      countsByStatus.TU_CHOI++;
-      countsByStatus.TU_CHUOI++;
-    } else if (st === 'NHAP' || st === 'Nháp') {
-      countsByStatus.NHAP++;
-    } else {
-      countsByStatus.DA_DUYET++;
-    }
-  });
+  const daDuyetCount = Math.max(
+    0,
+    allCount -
+      hetHanCount -
+      choDuyetCount -
+      daAnCount -
+      tuChoiCount -
+      nhapCount,
+  );
 
-  return countsByStatus;
+  return {
+    ALL: allCount,
+    DA_DUYET: daDuyetCount,
+    CHO_DUYET: choDuyetCount,
+    TU_CHOI: tuChoiCount,
+    TU_CHUOI: tuChoiCount,
+    NHAP: nhapCount,
+    HET_HAN: hetHanCount,
+    DA_AN: daAnCount,
+  };
 }
 
 export async function getEmployerJobsList(
@@ -119,12 +162,11 @@ export async function getEmployerJobsList(
         }
       : { maNTD: ctx.maNTD, deletedAt: null };
 
-  const allScopedJobs = await prisma.congViec.findMany({
-    where: baseScopeWhere,
-    select: { maCongViec: true, trangThai: true, ngayHetHan: true },
-  });
-
-  const countsByStatus = buildEmployerStatusCounts(allScopedJobs, now);
+  const countsByStatus = await fetchEmployerStatusCounts(
+    prisma,
+    baseScopeWhere,
+    now,
+  );
   const andFilters: Prisma.CongViecWhereInput[] = [baseScopeWhere];
 
   if (search?.trim()) {

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Auth, google } from 'googleapis';
 
 export interface CalendarEventResult {
@@ -55,36 +56,51 @@ export class GoogleCalendarService {
       auth: this.oauth2Client,
     });
 
-    // Mặc định phỏng vấn kéo dài 1 tiếng
-    const endTime = new Date(
-      new Date(startTime).getTime() + 60 * 60 * 1000,
-    ).toISOString();
-
-    const event: Record<string, unknown> = {
-      summary,
-      description,
-      start: { dateTime: startTime, timeZone: 'Asia/Ho_Chi_Minh' },
-      end: { dateTime: endTime, timeZone: 'Asia/Ho_Chi_Minh' },
-      attendees: [{ email: candidateEmail }, { email: hrEmail }], // Mời cả HR và Ứng viên
-    };
-
-    // Yêu cầu Google tự động sinh link Google Meet
-    if (createMeetLink) {
-      event.conferenceData = {
-        createRequest: {
-          requestId: `interview-${Date.now()}`,
-          conferenceSolutionKey: { type: 'hangoutsMeet' },
-        },
-      };
-    }
-
     try {
-      const res = await calendar.events.insert({
-        calendarId: 'primary',
-        requestBody: event,
-        conferenceDataVersion: createMeetLink ? 1 : 0,
-        sendUpdates: 'all', // Tự động gửi email thông báo từ Google đến Ứng viên
-      });
+      const normalizedStartTime = this.normalizeIsoWithVnOffset(startTime);
+      const startDate = new Date(normalizedStartTime);
+      if (Number.isNaN(startDate.getTime())) {
+        this.logger.warn(
+          'Thời gian phỏng vấn không hợp lệ; tiếp tục lưu lịch không kèm Google Meet.',
+        );
+        return {
+          hangoutLink: null,
+          calendarSynced: false,
+          warning:
+            'Lịch phỏng vấn đã được lưu, nhưng thời gian không hợp lệ để đồng bộ Google Calendar.',
+        };
+      }
+
+      // Mặc định phỏng vấn kéo dài 1 tiếng
+      const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+
+      const event: Record<string, unknown> = {
+        summary,
+        description,
+        start: { dateTime: startDate.toISOString(), timeZone: 'Asia/Ho_Chi_Minh' },
+        end: { dateTime: endDate.toISOString(), timeZone: 'Asia/Ho_Chi_Minh' },
+        attendees: [{ email: candidateEmail }, { email: hrEmail }], // Mời cả HR và Ứng viên
+      };
+
+      // Yêu cầu Google tự động sinh link Google Meet
+      if (createMeetLink) {
+        event.conferenceData = {
+          createRequest: {
+            requestId: `interview-${randomUUID()}`,
+            conferenceSolutionKey: { type: 'hangoutsMeet' },
+          },
+        };
+      }
+
+      const res = await calendar.events.insert(
+        {
+          calendarId: 'primary',
+          requestBody: event,
+          conferenceDataVersion: createMeetLink ? 1 : 0,
+          sendUpdates: 'all', // Tự động gửi email thông báo từ Google đến Ứng viên
+        },
+        { timeout: 10000 },
+      );
 
       return {
         hangoutLink: res.data.hangoutLink || null,
@@ -106,6 +122,20 @@ export class GoogleCalendarService {
           : 'Lịch phỏng vấn đã được lưu, nhưng tạm thời không thể đồng bộ Google Calendar để tạo link Google Meet.',
       };
     }
+  }
+
+  private normalizeIsoWithVnOffset(rawTime: string): string {
+    const trimmed = rawTime.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return `${trimmed}T00:00:00+07:00`;
+    }
+    if (/(Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+      return trimmed;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)) {
+      return `${trimmed.replace(' ', 'T')}+07:00`;
+    }
+    return trimmed;
   }
 
   private extractSafeErrorCode(error: unknown): string {

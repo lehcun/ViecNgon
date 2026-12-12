@@ -42,8 +42,8 @@ export default function GoogleButton({
         googleRegister(
           { accessToken },
           {
-            onSuccess: (user) => {
-              toast.success(`Đăng ký thành công! Chào mừng ${user.name}`);
+            onSuccess: (data) => {
+              toast.success(`Đăng ký thành công! Chào mừng ${data.user.name}`);
               router.push("/dashboard");
             },
             onError: (err) => toast.error(err.message),

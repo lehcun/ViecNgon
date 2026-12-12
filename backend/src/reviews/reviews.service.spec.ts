@@ -69,7 +69,7 @@ describe('Reviews & Admin Moderation Services', () => {
       maCongTy: 'ct-1',
       congTy: { tenCongTy: 'FPT Software' },
     });
-    prisma.donXinViec.findUnique.mockResolvedValue({
+    prisma.donXinViec.findFirst.mockResolvedValue({
       maDon: 'don-1',
       trangThai: 'DANG_XEM_XET',
       maUngVien: 'uv-1',
@@ -115,5 +115,110 @@ describe('Reviews & Admin Moderation Services', () => {
       }),
     );
     expect(prisma.thongBao.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('getCompanyReviews giới hạn take=50 mặc định và trả myPendingReview cho chính tác giả', async () => {
+    const now = new Date('2026-12-01T00:00:00.000Z');
+    prisma.congTy.findUnique.mockResolvedValue({ maCongTy: 'ct-1' });
+    prisma.danhGia.findMany.mockResolvedValue([]);
+    prisma.danhGia.findFirst.mockResolvedValue({
+      maDanhGia: 'dg-own',
+      rating: 4.5,
+      diemLuongPhucLoi: 5,
+      diemDaoTao: 4,
+      diemQuanLy: 5,
+      diemVanHoa: 4,
+      diemVanPhong: 5,
+      khuyenLamViec: true,
+      coOtTot: true,
+      tieuDe: 'Đang chờ duyệt',
+      noiDung: 'Ổn',
+      noiDungUuDiem: null,
+      noiDungCaiThien: null,
+      trangThai: 'CHO_DUYET',
+      biBaoCao: false,
+      ngayDanhGia: now,
+    });
+
+    const res = await companyReviewsService.getCompanyReviews(
+      'ct-1',
+      'tk-uv-1',
+    );
+
+    expect(prisma.danhGia.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 50, skip: 0 }),
+    );
+    expect(res.hasReviewed).toBe(true);
+    expect(res.myPendingReview?.id).toBe('dg-own');
+  });
+
+  it('reportCompanyReview ném ConflictException và không gửi thông báo nếu updateMany.count === 0', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maCongTy: 'ct-1',
+      congTy: { tenCongTy: 'FPT Software' },
+    });
+    prisma.danhGia.findFirst.mockResolvedValue({
+      maDanhGia: 'dg-1',
+      maDoiTuongDuocDanhGia: 'ct-1',
+      trangThai: 'DA_DUYET',
+      tieuDe: 'Review',
+      biBaoCao: false,
+    });
+    prisma.danhGia.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      companyReviewsService.reportCompanyReview('dg-1', 'tk-ntd-1', {
+        lyDoBaoCao: 'Nội dung vi phạm chính sách cộng đồng',
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(prisma.thongBao.createMany).not.toHaveBeenCalled();
+  });
+
+  it('CandidateReviewsService cho phép OWNER xem nhận xét HR khác nhưng chặn tạo mới, và chặn HR thường xem', async () => {
+    prisma.donXinViec.findFirst.mockResolvedValue({
+      maDon: 'don-1',
+      trangThai: 'PHONG_VAN',
+      maUngVien: 'uv-1',
+      congViec: {
+        maNTD: 'ntd-assigned',
+        tenCongViec: 'Backend Dev',
+        nhaTuyenDung: { maCongTy: 'ct-1' },
+      },
+      ungVien: { maTaiKhoan: 'tk-uv-1' },
+    });
+
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'ntd-owner',
+      maCongTy: 'ct-1',
+      vaiTroTrongCongTy: 'OWNER',
+      congTy: { tenCongTy: 'FPT Software' },
+    });
+    prisma.danhGia.findMany.mockResolvedValue([]);
+    await expect(
+      candidateReviewsService.getApplicationEvaluations('don-1', 'tk-owner'),
+    ).resolves.toEqual([]);
+
+    await expect(
+      candidateReviewsService.createApplicationEvaluation('don-1', 'tk-owner', {
+        diemChuyenMon: 5,
+        diemThaiDo: 5,
+        diemGiaiQuyetVanDe: 5,
+        diemPhuHopVanHoa: 5,
+        ketQuaDanhGia: 'DAT',
+        tieuDe: 'Tốt',
+        noiDung: 'Phù hợp',
+        chiaSeUngVien: false,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'ntd-other',
+      maCongTy: 'ct-1',
+      vaiTroTrongCongTy: 'RECRUITER',
+      congTy: { tenCongTy: 'FPT Software' },
+    });
+    await expect(
+      candidateReviewsService.getApplicationEvaluations('don-1', 'tk-other'),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

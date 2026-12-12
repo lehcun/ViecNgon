@@ -25,7 +25,7 @@ describe('NotificationService', () => {
     expect(service).toBeDefined();
   });
 
-  it('lọc danh sách thông báo theo từ khóa q và trạng thái UNREAD', async () => {
+  it('lọc danh sách thông báo theo từ khóa q và trạng thái UNREAD dùng groupBy', async () => {
     prisma.thongBao.findMany.mockResolvedValue([
       {
         maThongBao: 'tb-1',
@@ -35,10 +35,11 @@ describe('NotificationService', () => {
         ngayTao: new Date('2026-04-01T08:00:00.000Z'),
       },
     ]);
-    prisma.thongBao.count
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(2);
+    prisma.thongBao.groupBy.mockResolvedValue([
+      { trangThai: 'CHUA_DOC', _count: { _all: 1 } },
+      { trangThai: 'DA_DOC', _count: { _all: 2 } },
+    ]);
+    prisma.thongBao.count.mockResolvedValueOnce(1);
 
     const res = await service.getNotifications('admin-1', {
       filter: NotificationFilter.UNREAD,
@@ -48,12 +49,35 @@ describe('NotificationService', () => {
     });
 
     expect(res.data).toHaveLength(1);
+    expect(res.total).toBe(1);
     expect(res.unreadCount).toBe(1);
     expect(res.allCount).toBe(3);
   });
 
-  it('chặn xóa thông báo không thuộc sở hữu người dùng hiện tại (chống IDOR)', async () => {
-    prisma.thongBao.findFirst.mockResolvedValue(null);
+  it('kẹp limit tối đa 100 và bỏ qua truy vấn count thừa khi không có từ khóa q', async () => {
+    prisma.thongBao.findMany.mockResolvedValue([]);
+    prisma.thongBao.groupBy.mockResolvedValue([
+      { trangThai: 'CHUA_DOC', _count: { _all: 4 } },
+      { trangThai: 'DA_DOC', _count: { _all: 6 } },
+    ]);
+
+    const res = await service.getNotifications('user-1', {
+      filter: NotificationFilter.UNREAD,
+      page: 1,
+      limit: 999999,
+    });
+
+    expect(res.limit).toBe(100);
+    expect(res.total).toBe(4);
+    expect(res.allCount).toBe(10);
+    expect(prisma.thongBao.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 100 }),
+    );
+    expect(prisma.thongBao.count).not.toHaveBeenCalled();
+  });
+
+  it('chặn xóa thông báo không thuộc sở hữu hoặc xóa trùng bằng deleteMany (anti-IDOR)', async () => {
+    prisma.thongBao.deleteMany.mockResolvedValue({ count: 0 });
 
     await expect(
       service.deleteNotification('tb-other', 'admin-1'),
@@ -61,14 +85,13 @@ describe('NotificationService', () => {
   });
 
   it('xóa thành công 1 thông báo thuộc sở hữu của Admin', async () => {
-    prisma.thongBao.findFirst.mockResolvedValue({ maThongBao: 'tb-1' });
-    prisma.thongBao.delete.mockResolvedValue({ maThongBao: 'tb-1' });
+    prisma.thongBao.deleteMany.mockResolvedValue({ count: 1 });
 
     const res = await service.deleteNotification('tb-1', 'admin-1');
 
     expect(res.deletedCount).toBe(1);
-    expect(prisma.thongBao.delete).toHaveBeenCalledWith({
-      where: { maThongBao: 'tb-1' },
+    expect(prisma.thongBao.deleteMany).toHaveBeenCalledWith({
+      where: { maThongBao: 'tb-1', maTaiKhoan: 'admin-1' },
     });
   });
 
@@ -94,10 +117,10 @@ describe('NotificationService', () => {
         ngayTao: new Date('2026-12-04T06:00:00.000Z'),
       },
     ]);
-    prisma.thongBao.count
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(2);
+    prisma.thongBao.groupBy.mockResolvedValue([
+      { trangThai: 'CHUA_DOC', _count: { _all: 1 } },
+      { trangThai: 'DA_DOC', _count: { _all: 2 } },
+    ]);
 
     const res = await service.getNotifications('hr-1', {
       filter: NotificationFilter.ALL,
@@ -114,7 +137,7 @@ describe('NotificationService', () => {
     expect(res.readCount).toBe(2);
     expect(res.allCount).toBe(3);
 
-    prisma.thongBao.findFirst.mockResolvedValue(null);
+    prisma.thongBao.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.markAsRead('tb-other', 'hr-1')).rejects.toThrow(
       NotFoundException,
     );

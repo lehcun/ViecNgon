@@ -283,7 +283,7 @@ export default function PostJobBasicSection({
                 <Info size={12} /> Doanh nghiệp chưa tạo chi nhánh. Bạn có thể
                 bổ sung trong mục{" "}
                 <Link
-                  href="/company-profile"
+                  href="/employer-company-profile"
                   className="text-primary underline font-medium hover:text-primary-hover"
                 >
                   Hồ sơ công ty
@@ -344,7 +344,7 @@ export default function PostJobBasicSection({
                   key={skill.id}
                   className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border cursor-pointer select-none transition-all duration-200 text-sm ${chipStyle}`}
                 >
-                  <input type="checkbox" className="hidden" checked={isSelected} onChange={() => onToggleSkill(skill.id)} />
+                  <input type="checkbox" className="sr-only" checked={isSelected} onChange={() => onToggleSkill(skill.id)} />
                   <span>{skill.name}</span>
                 </label>
               );

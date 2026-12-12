@@ -13,7 +13,7 @@ export const useFeaturedBanners = () => {
         },
       );
       if (!res.ok) {
-        return [];
+        throw new Error("Không thể tải banner nổi bật");
       }
       return res.json();
     },

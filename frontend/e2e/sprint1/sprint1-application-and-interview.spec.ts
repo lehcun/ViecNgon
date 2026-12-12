@@ -68,12 +68,12 @@ test.describe("Sprint 1 - Module Ứng tuyển việc làm (UTVL)", () => {
 
     // GUI-UTVL01 & GUI-UTVL02: 2 Radio options
     const existingRadio = page.locator('input[type="radio"][value="existing"]');
-    const newRadio = page.locator('input[type="radio"][value="new"]');
+    const uploadRadio = page.locator('input[type="radio"][value="upload"]');
     await expect(existingRadio).toBeVisible();
     await expect(existingRadio).toBeEnabled();
     await expect(existingRadio).toBeChecked();
-    await expect(newRadio).toBeVisible();
-    await expect(newRadio).toBeEnabled();
+    await expect(uploadRadio).toBeVisible();
+    await expect(uploadRadio).toBeEnabled();
 
     // GUI-UTVL03: Thông tin liên hệ hiển thị từ hồ sơ
     await expect(page.getByText("Nguyễn Quang Ý")).toBeVisible();
@@ -142,20 +142,20 @@ test.describe("Sprint 1 - Module Ứng tuyển việc làm (UTVL)", () => {
       .toMatchObject({
         maCongViec: "job-201",
         maCvFile: "cv-file-1",
-        fileCvUrl: "https://cdn.viecngon.vn/cv/nguyen-quang-y.pdf",
         coverLetter: "Tôi có 2 năm kinh nghiệm Next.js và TypeScript.",
       });
     await expect(page.getByText("Nộp đơn ứng tuyển thành công!")).toBeVisible();
     await expect(page).toHaveURL(/\/my-jobs\/applied/, { timeout: 15000 });
   });
 
-  test("[FUNC-UTVL03, FUNC-UTVL04 & FUNC-UTVL05] Chọn liên kết CV khác: kiểm tra validation trống/sai URL và nộp thành công", async ({
+  test("[FUNC-UTVL03, FUNC-UTVL04 & FUNC-UTVL05] Tải lên CV PDF mới: kiểm tra khi chưa có CV và nộp thành công", async ({
     page,
   }) => {
     const profileNoCv = createMockCandidateProfile({
       cvUrl: null,
       defaultCvFileId: null,
       defaultCvFile: null,
+      uploadedCvs: [],
     });
     await setupCandidateSessionWithBaseMocks(page, { profile: profileNoCv });
     await page.route("**/job/nextjs-developer", (route) =>
@@ -166,6 +166,36 @@ test.describe("Sprint 1 - Module Ứng tuyển việc làm (UTVL)", () => {
       }),
     );
 
+    await page.route("**/candidate/cv/upload-file", (route) => {
+      const now = new Date();
+      const uploaded = {
+        id: "cv-uploaded-1",
+        fileName: "resume-new.pdf",
+        fileUrl: "https://cdn.viecngon.vn/cv/resume-new.pdf",
+        source: "UPLOAD" as const,
+        uploadedAt: now,
+      };
+      profileNoCv.uploadedCvs = [uploaded];
+      profileNoCv.defaultCvFileId = uploaded.id;
+      profileNoCv.defaultCvFile = {
+        id: uploaded.id,
+        fileName: uploaded.fileName,
+        fileUrl: uploaded.fileUrl,
+        uploadedAt: now,
+      };
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          fileId: uploaded.id,
+          url: uploaded.fileUrl,
+          cvUrl: uploaded.fileUrl,
+          fileName: uploaded.fileName,
+          file: uploaded,
+        }),
+      });
+    });
+
     let applicationPayload: Record<string, unknown> | null = null;
     await page.route("**/candidate/applications", async (route) => {
       applicationPayload = route.request().postDataJSON() as Record<
@@ -175,42 +205,35 @@ test.describe("Sprint 1 - Module Ứng tuyển việc làm (UTVL)", () => {
       return route.fulfill({
         status: 201,
         contentType: "application/json",
-        body: JSON.stringify({ id: "app-new-url", status: "CHO_DUYET" }),
+        body: JSON.stringify({ id: "app-new-upload", status: "CHO_DUYET" }),
       });
     });
 
     await page.goto("/job-it/nextjs-developer/job_applications");
 
-    const urlInput = page.getByPlaceholder(
-      /https:\/\/drive\.google\.com\/\.\.\. hoặc đường dẫn CV/i,
-    );
     const submitBtn = page.getByRole("button", { name: "Nộp đơn ứng tuyển" });
 
-    // FUNC-UTVL04: Chưa nhập liên kết CV -> bị chặn bởi required, không gọi API
+    // Chưa tải lên CV PDF -> báo toast lỗi, không gọi API
     await submitBtn.click();
-    const isValueMissing = await urlInput.evaluate(
-      (el: HTMLInputElement) => el.validity.valueMissing,
-    );
-    expect(isValueMissing).toBe(true);
+    await expect(
+      page.getByText(/Vui lòng chọn và tải lên file CV PDF/i),
+    ).toBeVisible();
     expect(applicationPayload).toBeNull();
 
-    // FUNC-UTVL05: Nhập sai định dạng URL -> bị chặn bởi type="url"
-    await urlInput.fill("khong-phai-link-hop-le");
-    await submitBtn.click();
-    const isTypeMismatch = await urlInput.evaluate(
-      (el: HTMLInputElement) => el.validity.typeMismatch,
-    );
-    expect(isTypeMismatch).toBe(true);
-    expect(applicationPayload).toBeNull();
+    // Tải file PDF hợp lệ -> tự động chọn từ Thư viện CV -> nộp đơn thành công
+    await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
+      name: "resume-new.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%test"),
+    });
+    await expect(page.getByText("resume-new.pdf")).toBeVisible();
 
-    // FUNC-UTVL03: Nhập liên kết CV hợp lệ -> nộp đơn thành công
-    await urlInput.fill("https://drive.google.com/file/d/cv-quang-y/view");
     await submitBtn.click();
     await expect
       .poll(() => applicationPayload)
       .toMatchObject({
         maCongViec: "job-201",
-        fileCvUrl: "https://drive.google.com/file/d/cv-quang-y/view",
+        maCvFile: "cv-uploaded-1",
       });
     await expect(page.getByText("Nộp đơn ứng tuyển thành công!")).toBeVisible();
   });
@@ -253,15 +276,15 @@ test.describe("Sprint 1 - Module Xem lịch sử ứng tuyển (LSUT) & Xem lị
     await expect(firstCard.getByText("3. Phỏng vấn")).toBeVisible();
     await expect(firstCard.getByText("Đã đặt lịch")).toBeVisible();
 
-    // FUNC-LSUT05: Chuyển tab "Việc làm đã lưu" và "Đã xem gần đây"
+    // FUNC-LSUT05: Chuyển tab "Việc làm đã lưu" và "Công ty theo dõi"
     await page.getByRole("button", { name: /Việc làm đã lưu/i }).click();
     await expect(
       page.getByRole("heading", { name: "Chưa có việc làm đã lưu" }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: /Đã xem gần đây/i }).click();
+    await page.getByRole("button", { name: /Công ty theo dõi/i }).click();
     await expect(
-      page.getByRole("heading", { name: "Chưa có việc làm đã xem gần đây" }),
+      page.getByRole("heading", { name: "Bạn chưa theo dõi công ty nào" }),
     ).toBeVisible();
 
     // FUNC-LSUT04: Quay lại tab Đã ứng tuyển & nhấn tiêu đề công việc để xem chi tiết
@@ -296,8 +319,27 @@ test.describe("Sprint 1 - Module Xem lịch sử ứng tuyển (LSUT) & Xem lị
     context,
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const appliedWithInterview = createMockAppliedJobs().map((item, idx) =>
+      idx === 0
+        ? {
+            ...item,
+            interviews: [
+              {
+                id: "iv-201",
+                round: 1,
+                mode: "ONLINE" as const,
+                status: "Đã lên lịch",
+                scheduledAt: "2027-01-15T09:00:00.000Z",
+                meetingLink: "https://meet.google.com/viecngon-interview",
+                location: null,
+                note: null,
+              },
+            ],
+          }
+        : item,
+    );
     await setupCandidateSessionWithBaseMocks(page, {
-      appliedJobs: createMockAppliedJobs(),
+      appliedJobs: appliedWithInterview,
     });
 
     await page.goto("/my-jobs/applied");
@@ -320,7 +362,7 @@ test.describe("Sprint 1 - Module Xem lịch sử ứng tuyển (LSUT) & Xem lị
     await expect(interviewJobCard.getByText("Google Meet").first()).toBeVisible();
     await expect(interviewJobCard.getByText("meet.google.com")).toBeVisible();
     await expect(
-      interviewJobCard.getByText("Bộ phận Tuyển dụng MoMo"),
+      interviewJobCard.getByText(/Phỏng vấn cùng bộ phận tuyển dụng tại MoMo/i),
     ).toBeVisible();
 
     // GUI-XLPV03 & FUNC-XLPV03: Sao chép link Google Meet
@@ -337,9 +379,9 @@ test.describe("Sprint 1 - Module Xem lịch sử ứng tuyển (LSUT) & Xem lị
     );
     expect(clipboardText).toBe("https://meet.google.com/viecngon-interview");
 
-    // GUI-XLPV04 & FUNC-XLPV02: Nút Mở Google Meet dẫn đúng link phòng họp
+    // GUI-XLPV04 & FUNC-XLPV02: Nút Tham gia Google Meet dẫn đúng link phòng họp
     const meetLink = interviewJobCard.getByRole("link", {
-      name: /Mở Google Meet/i,
+      name: /Tham gia Google Meet/i,
     });
     await expect(meetLink).toBeVisible();
     await expect(meetLink).toHaveAttribute(
