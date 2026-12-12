@@ -104,8 +104,7 @@ export class ApplicationsService {
       throw new NotFoundException('Công việc này không tồn tại.');
     }
 
-    const publicJobStatuses = new Set(['DA_DUYET', 'Đang tuyển', 'ACTIVE']);
-    if (!publicJobStatuses.has(job.trangThai)) {
+    if (job.trangThai !== 'DA_DUYET') {
       throw new BadRequestException(
         'Tin tuyển dụng này hiện không ở trạng thái mở nhận hồ sơ.',
       );

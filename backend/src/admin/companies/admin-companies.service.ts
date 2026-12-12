@@ -55,7 +55,7 @@ export class AdminCompaniesService {
     const jobs = await this.prisma.congViec.findMany({
       where: {
         deletedAt: null,
-        trangThai: { in: ['DA_DUYET', 'Đang tuyển'] },
+        trangThai: 'DA_DUYET',
         nhaTuyenDung: { maCongTy: { in: companyIds } },
       },
       select: {

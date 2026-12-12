@@ -10,7 +10,6 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
-  ValidationPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type {
@@ -65,14 +64,7 @@ export class CompanyProfileController {
   @Patch()
   async updateProfilePatch(
     @CurrentUser('userId') userId: string,
-    @Body(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    )
-    dto: UpdateCompanyProfileDto,
+    @Body() dto: UpdateCompanyProfileDto,
   ): Promise<UpdateCompanyProfileResponse> {
     return this.companyProfileService.updateCompanyProfile(userId, dto);
   }
@@ -84,14 +76,7 @@ export class CompanyProfileController {
   @Put()
   async updateProfilePut(
     @CurrentUser('userId') userId: string,
-    @Body(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    )
-    dto: UpdateCompanyProfileDto,
+    @Body() dto: UpdateCompanyProfileDto,
   ): Promise<UpdateCompanyProfileResponse> {
     return this.companyProfileService.updateCompanyProfile(userId, dto);
   }
@@ -125,14 +110,7 @@ export class CompanyProfileController {
   @Post('posts')
   async createPost(
     @CurrentUser('userId') userId: string,
-    @Body(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    )
-    dto: CreateCompanyPostDto,
+    @Body() dto: CreateCompanyPostDto,
   ): Promise<CompanyProfilePostItem> {
     return this.companyProfileService.createCompanyPost(userId, dto);
   }
@@ -145,14 +123,7 @@ export class CompanyProfileController {
   async updatePost(
     @CurrentUser('userId') userId: string,
     @Param('postId') postId: string,
-    @Body(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    )
-    dto: UpdateCompanyPostDto,
+    @Body() dto: UpdateCompanyPostDto,
   ): Promise<CompanyProfilePostItem> {
     return this.companyProfileService.updateCompanyPost(userId, postId, dto);
   }

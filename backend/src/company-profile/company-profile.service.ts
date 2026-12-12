@@ -328,7 +328,7 @@ export class CompanyProfileService {
         this.prisma.congViec.count({
           where: {
             nhaTuyenDung: { maCongTy: congTy.maCongTy },
-            trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
+            trangThai: 'DA_DUYET',
             deletedAt: null,
             OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
           },

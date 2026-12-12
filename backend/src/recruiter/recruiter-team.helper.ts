@@ -11,16 +11,13 @@ import {
   getEmployerContext,
 } from '../common/utils/employer-scope.helper';
 import type { PrismaService } from '../prisma/prisma.service';
-import { computeCompanySeatQuota } from './recruiter-seat-limit.helper';
+import {
+  computeCompanySeatQuota,
+  getVnStartOfToday,
+} from './recruiter-seat-limit.helper';
 
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ACTIVE_JOB_STATUS_SET = new Set([
-  'DANG_TUYEN',
-  'DA_DUYET',
-  'ĐANG TUYỂN',
-  'ĐANG NHẬN HỒ SƠ',
-]);
+const ACTIVE_JOB_STATUS_SET = new Set(['DA_DUYET']);
 const CLOSED_INTERVIEW_STATUSES = new Set([
   'HUY',
   'DA_HUY',
@@ -31,10 +28,7 @@ const CLOSED_INTERVIEW_STATUSES = new Set([
 ]);
 
 function getVnTodayBounds(now: Date) {
-  const vn = new Date(now.getTime() + VN_OFFSET_MS);
-  const startOfTodayVN = new Date(
-    Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - VN_OFFSET_MS,
-  );
+  const startOfTodayVN = getVnStartOfToday(now);
   return {
     startOfTodayVN,
     endOfTodayVN: new Date(startOfTodayVN.getTime() + DAY_MS - 1),
@@ -102,7 +96,9 @@ export async function buildCompanyTeamOverview(
               select: {
                 trangThai: true,
                 lichPhongVans: {
-                  where: { thoiGian: { gte: startOfTodayVN, lte: endOfTodayVN } },
+                  where: {
+                    thoiGian: { gte: startOfTodayVN, lte: endOfTodayVN },
+                  },
                   select: { trangThaiLich: true },
                 },
               },
@@ -151,7 +147,11 @@ export async function buildCompanyTeamOverview(
             unreviewedApplicationsCount += 1;
           }
           for (const iv of app.lichPhongVans ?? []) {
-            if (!CLOSED_INTERVIEW_STATUSES.has(normalizeInterviewStatus(iv.trangThaiLich))) {
+            if (
+              !CLOSED_INTERVIEW_STATUSES.has(
+                normalizeInterviewStatus(iv.trangThaiLich),
+              )
+            ) {
               todayInterviewsCount += 1;
             }
           }
@@ -203,14 +203,19 @@ export async function buildCompanyTeamOverview(
     companyName: company?.tenCongTy || 'Quý doanh nghiệp',
     summary: {
       totalMembers: members.length,
-      activeMembers: members.filter((m) => m.accountStatus === 'HOATDONG').length,
-      ownersCount: members.filter((m) => m.vaiTroTrongCongTy === 'OWNER').length,
+      activeMembers: members.filter((m) => m.accountStatus === 'HOATDONG')
+        .length,
+      ownersCount: members.filter((m) => m.vaiTroTrongCongTy === 'OWNER')
+        .length,
       totalActiveJobs: members.reduce((s, m) => s + m.activeJobsCount, 0),
       totalUnreviewedApplications: members.reduce(
         (s, m) => s + m.unreviewedApplicationsCount,
         0,
       ),
-      totalTodayInterviews: members.reduce((s, m) => s + m.todayInterviewsCount, 0),
+      totalTodayInterviews: members.reduce(
+        (s, m) => s + m.todayInterviewsCount,
+        0,
+      ),
     },
     members,
     seatQuota,

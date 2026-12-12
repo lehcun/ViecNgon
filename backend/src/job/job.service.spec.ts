@@ -272,7 +272,7 @@ describe('JobService', () => {
         loaiHinh: 'Full-time',
         kyNangs: [],
         ngayDang: new Date().toISOString(),
-        trangThai: 'Đang tuyển',
+        trangThai: 'DA_DUYET',
       } as any),
     ).rejects.toThrow('đã sử dụng hết 2 lượt đăng tin cơ bản miễn phí');
   });

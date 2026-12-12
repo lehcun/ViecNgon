@@ -8,8 +8,6 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { canonicalCityKey, formatCityLabel } from './company.mapper';
 import { QueryCompaniesDto } from './dto/query-companies.dto';
 
-const ACTIVE_JOB_STATUSES = ['DA_DUYET', 'Đang tuyển', 'ACTIVE'];
-
 function buildCityFilter(thanhPho: string): Prisma.CongTyWhereInput {
   const key = canonicalCityKey(thanhPho);
   const patterns =
@@ -39,7 +37,7 @@ export async function getCompanyDirectoryHelper(
   const skip = (page - 1) * limit;
 
   const activeJobWhere: Prisma.CongViecWhereInput = {
-    trangThai: { in: ACTIVE_JOB_STATUSES },
+    trangThai: 'DA_DUYET',
     deletedAt: null,
     OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
   };

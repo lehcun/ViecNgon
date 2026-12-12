@@ -350,7 +350,7 @@ describe('AdminUsersService', () => {
     });
     prismaMock.congViec.findMany.mockResolvedValue([
       {
-        trangThai: 'DANG_TUYEN',
+        trangThai: 'DA_DUYET',
         ngayHetHan: new Date(Date.now() + 86_400_000),
       },
       { trangThai: 'DA_DUYET', ngayHetHan: null },

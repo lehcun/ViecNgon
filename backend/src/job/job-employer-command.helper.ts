@@ -121,11 +121,7 @@ export async function updateEmployerJobRecord(
         Number(existingJob.mucLuongToiDa ?? 0)) ||
     skillsChanged;
 
-  const isCurrentlyLive =
-    existingJob.trangThai === 'DA_DUYET' ||
-    existingJob.trangThai === 'Đang tuyển' ||
-    existingJob.trangThai === 'DANG_TUYEN' ||
-    existingJob.trangThai === 'ACTIVE';
+  const isCurrentlyLive = existingJob.trangThai === 'DA_DUYET';
 
   const isCurrentlyRejected =
     existingJob.trangThai === 'TU_CHOI' ||
@@ -262,11 +258,7 @@ export async function toggleEmployerJobVisibility(
     job.trangThai === 'Đã đóng' ||
     job.trangThai === 'Đã ẩn';
 
-  const isCurrentlyVisible =
-    job.trangThai === 'DA_DUYET' ||
-    job.trangThai === 'Đang tuyển' ||
-    job.trangThai === 'DANG_TUYEN' ||
-    job.trangThai === 'ACTIVE';
+  const isCurrentlyVisible = job.trangThai === 'DA_DUYET';
 
   if (!isCurrentlyHidden && !isCurrentlyVisible) {
     throw new BadRequestException(

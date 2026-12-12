@@ -96,8 +96,8 @@ describe('buildEmployerDashboardOverview', () => {
 
     prisma.donXinViec.findMany
       .mockResolvedValueOnce([
-        { trangThai: 'CHO_DUYET', ngayNop: new Date('2026-12-04T03:00:00.000Z'), aiMatchScore: 90, congViec: { trangThai: 'DANG_TUYEN', ngayHetHan: new Date('2026-12-20T00:00:00.000Z'), deletedAt: null } },
-        { trangThai: 'CHUA_XEM', ngayNop: new Date('2026-12-03T08:00:00.000Z'), aiMatchScore: 72, congViec: { trangThai: 'DANG_TUYEN', ngayHetHan: null, deletedAt: null } },
+        { trangThai: 'CHO_DUYET', ngayNop: new Date('2026-12-04T03:00:00.000Z'), aiMatchScore: 90, congViec: { trangThai: 'DA_DUYET', ngayHetHan: new Date('2026-12-20T00:00:00.000Z'), deletedAt: null } },
+        { trangThai: 'CHUA_XEM', ngayNop: new Date('2026-12-03T08:00:00.000Z'), aiMatchScore: 72, congViec: { trangThai: 'DA_DUYET', ngayHetHan: null, deletedAt: null } },
         { trangThai: 'CHO_DUYET', ngayNop: new Date('2026-12-03T09:00:00.000Z'), aiMatchScore: 95, congViec: { trangThai: 'HET_HAN', ngayHetHan: new Date('2026-11-30T00:00:00.000Z'), deletedAt: null } },
         { trangThai: 'DA_XEM', ngayNop: new Date('2026-12-02T08:00:00.000Z'), aiMatchScore: 81 },
         { trangThai: 'PHONG_VAN', ngayNop: new Date('2026-12-01T08:00:00.000Z'), aiMatchScore: 88 },
@@ -193,7 +193,7 @@ describe('buildEmployerDashboardOverview', () => {
           maCongViec: 'job-1',
           tenCongViec: 'Senior NestJS',
           slug: 'senior-nestjs',
-          trangThai: 'DANG_TUYEN',
+          trangThai: 'DA_DUYET',
           doUuTien: 3,
           nhanQuangCao: 'HOT',
           ngayDang: new Date('2026-12-01T00:00:00.000Z'),

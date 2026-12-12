@@ -85,7 +85,7 @@ export async function getPublicJobDetail(
   const job = await prisma.congViec.findFirst({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: 'DA_DUYET',
       OR: [{ slug: slugOrId }, { maCongViec: slugOrId }],
     },
     include: {
@@ -119,7 +119,7 @@ export async function getPublicRelatedJobs(
   const job = await prisma.congViec.findFirst({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: 'DA_DUYET',
       OR: [{ slug: slugOrId }, { maCongViec: slugOrId }],
     },
     include: { nhaTuyenDung: true, congViecKyNangs: true },
@@ -131,7 +131,7 @@ export async function getPublicRelatedJobs(
     where: {
       maCongViec: { not: job.maCongViec },
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: 'DA_DUYET',
       AND: [
         { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
         {
@@ -165,7 +165,7 @@ export async function getPublicJobSitemapSlugs(
   const jobs = await prisma.congViec.findMany({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: 'DA_DUYET',
       OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
     },
     select: { slug: true, ngayCapNhat: true, ngayDang: true },

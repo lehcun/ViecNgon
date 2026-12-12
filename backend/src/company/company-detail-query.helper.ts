@@ -66,12 +66,17 @@ export async function fetchCompanyDetailRecord(
           ngayDang: true,
         },
       },
-      _count: { select: { nguoiTheoDois: true } },
+      _count: {
+        select: {
+          nguoiTheoDois: true,
+          baiViets: { where: { trangThai: 'HIEN_THI' } },
+        },
+      },
       nhaTuyenDungs: {
         select: {
           congViecs: {
             where: {
-              trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
+              trangThai: 'DA_DUYET',
               deletedAt: null,
               OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
             },

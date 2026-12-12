@@ -144,7 +144,7 @@ describe('CandidateService', () => {
           hinhThucLamViec: 'Hybrid',
           mucLuongToiThieu: 20000000,
           mucLuongToiDa: 35000000,
-          trangThai: 'Đang tuyển',
+          trangThai: 'DA_DUYET',
           ngayHetHan: new Date('2026-12-31'),
           nhaTuyenDung: {
             congTy: {
@@ -168,7 +168,7 @@ describe('CandidateService', () => {
           hinhThucLamViec: 'Remote',
           mucLuongToiThieu: null,
           mucLuongToiDa: null,
-          trangThai: 'Đang tuyển',
+          trangThai: 'DA_DUYET',
           ngayHetHan: null,
           nhaTuyenDung: null,
         },

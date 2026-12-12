@@ -67,7 +67,7 @@ describe('buildCompanyTeamOverview', () => {
         taiKhoan: { email: 'thao@vn.vn', sdt: '0901234567', trangThai: 'HOATDONG' },
         congViecs: [
           {
-            trangThai: 'DANG_TUYEN',
+            trangThai: 'DA_DUYET',
             ngayHetHan: new Date('2026-12-20T00:00:00.000Z'),
             deletedAt: null,
             donXinViecs: [

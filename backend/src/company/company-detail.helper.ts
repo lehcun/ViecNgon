@@ -8,6 +8,7 @@ import type {
 } from '@viecngon/types';
 import { formatSalaryDisplay } from 'src/common/utils/format-salary';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { getVnStartOfToday } from 'src/recruiter/recruiter-seat-limit.helper';
 import { fetchCompanyDetailRecord } from './company-detail-query.helper';
 import {
   buildCitiesDisplay,
@@ -25,24 +26,38 @@ export async function getCompanyDetailBySlugHelper(
   prisma: PrismaService,
   slug: string,
 ): Promise<CompanyDetailResponse> {
-  const now = new Date();
-  const company = await fetchCompanyDetailRecord(prisma, slug, now);
+  const startOfTodayVN = getVnStartOfToday();
+  const company = await fetchCompanyDetailRecord(prisma, slug, startOfTodayVN);
   if (!company) {
     throw new NotFoundException('Không tìm thấy thông tin công ty này');
   }
 
-  const rawReviews =
-    (await prisma.danhGia.findMany({
-      where: {
-        maDoiTuongDuocDanhGia: company.maCongTy,
-        loaiDoiTuong: 'CONGTY',
-        trangThai: 'DA_DUYET',
-        deletedAt: null,
-      },
-      orderBy: { ngayDanhGia: 'desc' },
-      take: 30,
-    })) ?? [];
+  const reviewWhere = {
+    maDoiTuongDuocDanhGia: company.maCongTy,
+    loaiDoiTuong: 'CONGTY',
+    trangThai: 'DA_DUYET',
+    deletedAt: null,
+  };
 
+  const [rawReviewsRes, reviewAggregate, recommendCountRes] = await Promise.all(
+    [
+      prisma.danhGia.findMany({
+        where: reviewWhere,
+        orderBy: { ngayDanhGia: 'desc' },
+        take: 30,
+      }),
+      prisma.danhGia.aggregate({
+        where: reviewWhere,
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+      prisma.danhGia.count({
+        where: { ...reviewWhere, khuyenLamViec: true },
+      }),
+    ],
+  );
+
+  const rawReviews = rawReviewsRes ?? [];
   const reviews: CompanyReviewItem[] = rawReviews.map((review) => ({
     id: review.maDanhGia,
     title: review.tieuDe?.trim() || 'Đánh giá môi trường làm việc',
@@ -54,18 +69,24 @@ export async function getCompanyDetailBySlugHelper(
     createdAt: review.ngayDanhGia,
   }));
 
+  const hasAggregate = typeof reviewAggregate?._count?._all === 'number';
+  const totalReviews = hasAggregate
+    ? reviewAggregate._count._all
+    : reviews.length;
+  const avgRaw = hasAggregate
+    ? reviewAggregate._avg?.rating
+    : reviews.length > 0
+      ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+      : null;
   const averageRating =
-    reviews.length > 0
-      ? Math.round(
-          (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10,
-        ) / 10
+    totalReviews > 0 && avgRaw !== null && avgRaw !== undefined
+      ? Math.round(Number(avgRaw) * 10) / 10
       : 0;
+  const recommendTotal = hasAggregate
+    ? (recommendCountRes ?? 0)
+    : reviews.filter((r) => r.recommend).length;
   const recommendPercent =
-    reviews.length > 0
-      ? Math.round(
-          (reviews.filter((r) => r.recommend).length / reviews.length) * 100,
-        )
-      : 0;
+    totalReviews > 0 ? Math.round((recommendTotal / totalReviews) * 100) : 0;
 
   const allActiveJobs: CompanyActiveJobItem[] = (company.nhaTuyenDungs ?? [])
     .flatMap((hr): CompanyDetailJobRow[] => hr.congViecs ?? [])
@@ -174,11 +195,14 @@ export async function getCompanyDetailBySlugHelper(
     reviewSummary: {
       averageRating,
       recommendPercent,
-      totalReviews: reviews.length,
+      totalReviews,
       latestReview: reviews[0] ?? null,
     },
     reviews,
-    totalPosts: posts.length,
+    totalPosts:
+      typeof company._count?.baiViets === 'number'
+        ? company._count.baiViets
+        : posts.length,
     posts,
     followerCount,
     isVerified: company.trangThaiXacThuc === 'DA_XAC_THUC',

@@ -268,9 +268,7 @@ export class AdminJobsService {
         },
       });
 
-      const wasPublic = ['DA_DUYET', 'Đang tuyển', 'ACTIVE'].includes(
-        target.trangThai,
-      );
+      const wasPublic = target.trangThai === 'DA_DUYET';
       if (
         dto.action === 'APPROVE' &&
         !wasPublic &&

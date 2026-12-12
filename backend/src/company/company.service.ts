@@ -9,6 +9,10 @@ import type {
   SitemapSlugItem,
 } from '@viecngon/types';
 import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  getVnStartOfToday,
+  isPrismaErrorCode,
+} from 'src/recruiter/recruiter-seat-limit.helper';
 import { getCompanyDetailBySlugHelper } from './company-detail.helper';
 import {
   getCompanyDirectoryHelper,
@@ -16,6 +20,8 @@ import {
 } from './company-directory.helper';
 import { parsePackageBenefits, stripCompanyHtml } from './company.mapper';
 import type { QueryCompaniesDto } from './dto/query-companies.dto';
+
+const ACTIVE_JOB_STATUS = 'DA_DUYET';
 
 @Injectable()
 export class CompanyService {
@@ -26,7 +32,12 @@ export class CompanyService {
   }
 
   async getCompaniesWithJobCount() {
-    const now = new Date();
+    const startOfTodayVN = getVnStartOfToday();
+    const activeJobWhere = {
+      trangThai: ACTIVE_JOB_STATUS,
+      deletedAt: null,
+      OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: startOfTodayVN } }],
+    };
     const companies = await this.prisma.congTy.findMany({
       where: {
         deletedAt: null,
@@ -54,16 +65,12 @@ export class CompanyService {
             muaQuangCaos: {
               where: {
                 trangThai: { in: ['Đang chạy', 'DANG_CHAY'] },
-                ngayKetThuc: { gte: now },
+                ngayKetThuc: { gte: startOfTodayVN },
               },
               select: { goiQuangCao: { select: { capDoUuTien: true } } },
             },
             congViecs: {
-              where: {
-                trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-                deletedAt: null,
-                OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
-              },
+              where: activeJobWhere,
               select: {
                 congViecKyNangs: {
                   select: { kyNang: { select: { tenKyNang: true } } },
@@ -73,11 +80,7 @@ export class CompanyService {
             _count: {
               select: {
                 congViecs: {
-                  where: {
-                    trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-                    deletedAt: null,
-                    OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
-                  },
+                  where: activeJobWhere,
                 },
               },
             },
@@ -147,8 +150,12 @@ export class CompanyService {
   }
 
   async getFeaturedBannerEmployers(): Promise<FeaturedEmployerBannerItem[]> {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    const startOfToday = getVnStartOfToday();
+    const activeJobWhere = {
+      trangThai: ACTIVE_JOB_STATUS,
+      deletedAt: null,
+      OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: startOfToday } }],
+    };
 
     const companies = await this.prisma.congTy.findMany({
       where: {
@@ -194,27 +201,11 @@ export class CompanyService {
           select: {
             _count: {
               select: {
-                congViecs: {
-                  where: {
-                    trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-                    deletedAt: null,
-                    OR: [
-                      { ngayHetHan: null },
-                      { ngayHetHan: { gte: startOfToday } },
-                    ],
-                  },
-                },
+                congViecs: { where: activeJobWhere },
               },
             },
             congViecs: {
-              where: {
-                trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-                deletedAt: null,
-                OR: [
-                  { ngayHetHan: null },
-                  { ngayHetHan: { gte: startOfToday } },
-                ],
-              },
+              where: activeJobWhere,
               orderBy: [{ doUuTien: 'desc' }, { ngayDang: 'desc' }],
               take: 20,
               select: { maCongViec: true, tenCongViec: true, slug: true },
@@ -322,8 +313,8 @@ export class CompanyService {
     userId: string,
   ): Promise<CompanyFollowResponse> {
     const [company, candidate] = await Promise.all([
-      this.prisma.congTy.findUnique({
-        where: { maCongTy: companyId },
+      this.prisma.congTy.findFirst({
+        where: { maCongTy: companyId, deletedAt: null },
         select: { maCongTy: true },
       }),
       this.prisma.ungVien.findUnique({
@@ -344,18 +335,28 @@ export class CompanyService {
       where: { maUngVien_maCongTy: key },
     });
 
+    let isFollowing: boolean;
     if (existing) {
-      await this.prisma.theoDoiCongTy.delete({
-        where: { maUngVien_maCongTy: key },
-      });
+      try {
+        await this.prisma.theoDoiCongTy.delete({
+          where: { maUngVien_maCongTy: key },
+        });
+      } catch (error) {
+        if (!isPrismaErrorCode(error, 'P2025')) throw error;
+      }
+      isFollowing = false;
     } else {
-      await this.prisma.theoDoiCongTy.create({ data: key });
+      try {
+        await this.prisma.theoDoiCongTy.create({ data: key });
+      } catch (error) {
+        if (!isPrismaErrorCode(error, 'P2002')) throw error;
+      }
+      isFollowing = true;
     }
 
     const followerCount = await this.prisma.theoDoiCongTy.count({
       where: { maCongTy: companyId },
     });
-    const isFollowing = !existing;
     return {
       isFollowing,
       followerCount,
@@ -366,6 +367,13 @@ export class CompanyService {
   }
 
   async getEmployerLandingData(): Promise<EmployerLandingDataResponse> {
+    const startOfTodayVN = getVnStartOfToday();
+    const activeJobWhere = {
+      trangThai: ACTIVE_JOB_STATUS,
+      deletedAt: null,
+      OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: startOfTodayVN } }],
+    };
+
     const [
       candidatesCount,
       companiesCount,
@@ -376,9 +384,11 @@ export class CompanyService {
       this.prisma.taiKhoan.count({
         where: { vaiTro: 'UNGVIEN', deletedAt: null },
       }),
-      this.prisma.congTy.count({ where: { deletedAt: null } }),
+      this.prisma.congTy.count({
+        where: { deletedAt: null, trangThaiXacThuc: { not: 'BI_DINH_CHI' } },
+      }),
       this.prisma.congViec.count({
-        where: { trangThai: 'DANG_TUYEN', deletedAt: null },
+        where: activeJobWhere,
       }),
       this.prisma.goiQuangCao.findMany({
         where: { trangThai: 'HOATDONG' },
@@ -396,7 +406,11 @@ export class CompanyService {
         },
       }),
       this.prisma.congTy.findMany({
-        where: { deletedAt: null, logoUrl: { not: null } },
+        where: {
+          deletedAt: null,
+          trangThaiXacThuc: { not: 'BI_DINH_CHI' },
+          logoUrl: { not: null },
+        },
         take: 12,
         orderBy: { ngayTao: 'asc' },
         select: {
@@ -410,7 +424,7 @@ export class CompanyService {
               _count: {
                 select: {
                   congViecs: {
-                    where: { trangThai: 'DANG_TUYEN', deletedAt: null },
+                    where: activeJobWhere,
                   },
                 },
               },

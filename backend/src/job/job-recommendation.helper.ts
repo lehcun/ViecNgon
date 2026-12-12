@@ -64,7 +64,7 @@ export async function getRecommendedJobsForCandidate(
   const candidateJobs = await prisma.congViec.findMany({
     where: {
       deletedAt: null,
-      trangThai: { in: ['DA_DUYET', 'Đang tuyển', 'ACTIVE'] },
+      trangThai: 'DA_DUYET',
       AND: [
         { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
         ...(appliedJobIds.length > 0

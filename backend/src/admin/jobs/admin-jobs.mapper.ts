@@ -4,12 +4,7 @@ import { Prisma } from '@prisma/client';
 import type { AdminJobListItem, AdminJobStatus } from '@viecngon/types';
 
 export const PENDING_JOB_STATUSES = ['CHO_DUYET', 'Chờ duyệt'];
-export const APPROVED_JOB_STATUSES = [
-  'DA_DUYET',
-  'Đang tuyển',
-  'DANG_TUYEN',
-  'ACTIVE',
-];
+export const APPROVED_JOB_STATUSES = ['DA_DUYET'];
 export const REJECTED_JOB_STATUSES = ['TU_CHOI', 'TU_CHUOI', 'Từ chối'];
 export const HIDDEN_JOB_STATUSES = ['DA_AN', 'Đã ẩn', 'Đã đóng'];
 export const EXPIRED_JOB_STATUSES = ['HET_HAN', 'Hết hạn'];

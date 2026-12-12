@@ -386,9 +386,7 @@ export class AdminUsersService {
               where: {
                 maNTD: target.nhaTuyenDung.maNTD,
                 deletedAt: null,
-                trangThai: {
-                  in: ['DA_DUYET', 'DANG_TUYEN', 'Đang tuyển', 'ACTIVE'],
-                },
+                trangThai: 'DA_DUYET',
               },
               data: { trangThai: 'DA_AN' },
             });

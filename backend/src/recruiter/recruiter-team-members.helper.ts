@@ -1,4 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { AuditLogService } from '../audit/audit-log.service';
 import {
   assertEmployerOwner,
@@ -9,7 +14,10 @@ import type {
   DeactivateTeamMemberDto,
   UpdateTeamMemberRoleDto,
 } from './dto/team-management.dto';
-import { computeCompanySeatQuota } from './recruiter-seat-limit.helper';
+import {
+  computeCompanySeatQuota,
+  isPrismaErrorCode,
+} from './recruiter-seat-limit.helper';
 
 export async function deactivateTeamMemberHelper(
   prisma: PrismaService,
@@ -104,10 +112,11 @@ export async function deactivateTeamMemberHelper(
         data: {
           maTaiKhoan: recipient.maTaiKhoan,
           tieuDe: 'Nhận chuyển giao tin tuyển dụng từ đồng nghiệp',
-          noiDung: `Bạn vừa được chuyển giao ${moved} tin tuyển dụng (kèm toàn bộ hồ sơ ứng tuyển & lịch phỏng vấn) từ ${target.hoTen || target.taiKhoan.email}.`.slice(
-            0,
-            500,
-          ),
+          noiDung:
+            `Bạn vừa được chuyển giao ${moved} tin tuyển dụng (kèm toàn bộ hồ sơ ứng tuyển & lịch phỏng vấn) từ ${target.hoTen || target.taiKhoan.email}.`.slice(
+              0,
+              500,
+            ),
           trangThai: 'CHUA_DOC',
         },
       });
@@ -162,34 +171,49 @@ export async function reactivateTeamMemberHelper(
   const ctx = await getEmployerContext(prisma, userId);
   assertEmployerOwner(ctx, 'kích hoạt lại nhân sự HR');
 
-  await prisma.$transaction(async (tx) => {
-    const target = await tx.nhaTuyenDung.findFirst({
-      where: {
-        maNTD: memberNtdId,
-        maCongTy: ctx.maCongTy,
-        taiKhoan: { deletedAt: null },
-      },
-      select: { maTaiKhoan: true, taiKhoan: { select: { trangThai: true } } },
-    });
-    if (!target) {
-      throw new NotFoundException('Không tìm thấy nhân sự thuộc công ty.');
-    }
-    if (target.taiKhoan.trangThai === 'HOATDONG') {
-      throw new BadRequestException('Nhân sự này đang hoạt động.');
-    }
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        const target = await tx.nhaTuyenDung.findFirst({
+          where: {
+            maNTD: memberNtdId,
+            maCongTy: ctx.maCongTy,
+            taiKhoan: { deletedAt: null },
+          },
+          select: {
+            maTaiKhoan: true,
+            taiKhoan: { select: { trangThai: true } },
+          },
+        });
+        if (!target) {
+          throw new NotFoundException('Không tìm thấy nhân sự thuộc công ty.');
+        }
+        if (target.taiKhoan.trangThai === 'HOATDONG') {
+          throw new BadRequestException('Nhân sự này đang hoạt động.');
+        }
 
-    const quota = await computeCompanySeatQuota(tx, ctx.maCongTy);
-    if (!quota.canInviteMore) {
-      throw new BadRequestException(
-        `Đã đạt giới hạn ${quota.usedSeats}/${quota.maxSeats} tài khoản HR của gói ${quota.tierName}. Vui lòng nâng cấp gói hoặc thu hồi lời mời đang chờ trước.`,
+        const quota = await computeCompanySeatQuota(tx, ctx.maCongTy);
+        if (!quota.canInviteMore) {
+          throw new BadRequestException(
+            `Đã đạt giới hạn ${quota.usedSeats}/${quota.maxSeats} tài khoản HR của gói ${quota.tierName}. Vui lòng nâng cấp gói hoặc thu hồi lời mời đang chờ trước.`,
+          );
+        }
+
+        await tx.taiKhoan.update({
+          where: { maTaiKhoan: target.maTaiKhoan },
+          data: { trangThai: 'HOATDONG' },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  } catch (error) {
+    if (isPrismaErrorCode(error, 'P2034')) {
+      throw new ConflictException(
+        'Hệ thống đang xử lý cập nhật nhân sự khác, vui lòng thử lại.',
       );
     }
-
-    await tx.taiKhoan.update({
-      where: { maTaiKhoan: target.maTaiKhoan },
-      data: { trangThai: 'HOATDONG' },
-    });
-  });
+    throw error;
+  }
 
   void auditLog?.record({
     action: 'REACTIVATE_TEAM_MEMBER',
@@ -252,7 +276,8 @@ export async function updateTeamMemberRoleHelper(
       await tx.thongBao.create({
         data: {
           maTaiKhoan: target.maTaiKhoan,
-          tieuDe: 'Bạn vừa được chuyển giao quyền Quản trị viên công ty (Owner)',
+          tieuDe:
+            'Bạn vừa được chuyển giao quyền Quản trị viên công ty (Owner)',
           noiDung: `${ctx.hoTen} đã chuyển quyền Owner doanh nghiệp cho bạn. Bạn hiện có toàn quyền quản trị đội ngũ HR và hồ sơ công ty.`,
           trangThai: 'CHUA_DOC',
         },

@@ -39,11 +39,6 @@ function isFinishedApplicationStatus(status?: string | null): boolean {
 
 const ACTIVE_JOB_STATUS_KEYS = new Set([
   'DA_DUYET',
-  'ĐÃ DUYỆT',
-  'APPROVED',
-  'DANG_TUYEN',
-  'ĐANG TUYỂN',
-  'ACTIVE',
   'CHO_DUYET',
   'CHỜ DUYỆT',
 ]);

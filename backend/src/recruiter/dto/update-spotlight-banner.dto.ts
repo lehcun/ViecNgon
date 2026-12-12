@@ -3,13 +3,22 @@ import {
   IsArray,
   IsOptional,
   IsString,
+  IsUrl,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class UpdateSpotlightBannerDto {
-  @IsOptional()
+  @ValidateIf((_o, v) => v !== undefined && v !== null && v !== '')
   @IsString()
   @MaxLength(255)
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    {
+      message:
+        'Đường dẫn ảnh bìa Banner phải bắt đầu bằng http:// hoặc https://',
+    },
+  )
   bannerCoverUrl?: string | null;
 
   @IsOptional()

@@ -126,8 +126,6 @@ export function formatEmployerJobListItem(
   let mappedStatus = job.trangThai;
   if (isExpired) {
     mappedStatus = 'HET_HAN';
-  } else if (job.trangThai === 'Đang tuyển' || job.trangThai === 'DANG_TUYEN') {
-    mappedStatus = 'DA_DUYET';
   } else if (job.trangThai === 'Chờ duyệt') {
     mappedStatus = 'CHO_DUYET';
   } else if (job.trangThai === 'Từ chối' || job.trangThai === 'TU_CHUOI') {

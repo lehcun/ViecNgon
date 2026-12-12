@@ -1,4 +1,10 @@
-import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { MailerService } from '@nestjs-modules/mailer';
 import type { TeamInviteItem } from '@viecngon/types';
 import { randomBytes } from 'crypto';
@@ -10,7 +16,10 @@ import {
 } from '../common/utils/employer-scope.helper';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateTeamInviteDto } from './dto/team-management.dto';
-import { computeCompanySeatQuota } from './recruiter-seat-limit.helper';
+import {
+  computeCompanySeatQuota,
+  isPrismaErrorCode,
+} from './recruiter-seat-limit.helper';
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000; // 24 giờ
 
@@ -39,57 +48,69 @@ export async function createTeamInviteHelper(
   const now = new Date();
   const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
 
-  const created = await prisma.$transaction(async (tx) => {
-    const existingAccount = await tx.taiKhoan.findUnique({
-      where: { email },
-      select: { maTaiKhoan: true },
-    });
-    if (existingAccount) {
-      throw new BadRequestException(
-        'Email này đã được đăng ký tài khoản trên hệ thống ViecNgon.',
-      );
-    }
+  const created = await prisma
+    .$transaction(
+      async (tx) => {
+        const existingAccount = await tx.taiKhoan.findUnique({
+          where: { email },
+          select: { maTaiKhoan: true },
+        });
+        if (existingAccount) {
+          throw new BadRequestException(
+            'Email này đã được đăng ký tài khoản trên hệ thống ViecNgon.',
+          );
+        }
 
-    const existingInvite = await tx.teamInvite.findFirst({
-      where: {
-        maCongTy: ctx.maCongTy,
-        email,
-        trangThai: 'PENDING',
-        expiresAt: { gt: now },
-      },
-      select: { maLoiMoi: true },
-    });
-    if (existingInvite) {
-      throw new BadRequestException(
-        'Email này hiện đã có một lời mời đang chờ xác nhận trong 24 giờ.',
-      );
-    }
+        const existingInvite = await tx.teamInvite.findFirst({
+          where: {
+            maCongTy: ctx.maCongTy,
+            email,
+            trangThai: 'PENDING',
+            expiresAt: { gt: now },
+          },
+          select: { maLoiMoi: true },
+        });
+        if (existingInvite) {
+          throw new BadRequestException(
+            'Email này hiện đã có một lời mời đang chờ xác nhận trong 24 giờ.',
+          );
+        }
 
-    const quota = await computeCompanySeatQuota(tx, ctx.maCongTy);
-    if (!quota.canInviteMore) {
-      throw new BadRequestException(
-        `Doanh nghiệp đã sử dụng ${quota.usedSeats}/${quota.maxSeats} tài khoản HR theo gói ${quota.tierName}. Vui lòng nâng cấp gói để mời thêm nhân sự.`,
-      );
-    }
+        const quota = await computeCompanySeatQuota(tx, ctx.maCongTy);
+        if (!quota.canInviteMore) {
+          throw new BadRequestException(
+            `Doanh nghiệp đã sử dụng ${quota.usedSeats}/${quota.maxSeats} tài khoản HR theo gói ${quota.tierName}. Vui lòng nâng cấp gói để mời thêm nhân sự.`,
+          );
+        }
 
-    return tx.teamInvite.create({
-      data: {
-        maCongTy: ctx.maCongTy,
-        maNtdMoi: ctx.maNTD,
-        email,
-        tokenHash,
-        vaiTro: 'RECRUITER',
-        trangThai: 'PENDING',
-        expiresAt,
+        return tx.teamInvite.create({
+          data: {
+            maCongTy: ctx.maCongTy,
+            maNtdMoi: ctx.maNTD,
+            email,
+            tokenHash,
+            vaiTro: 'RECRUITER',
+            trangThai: 'PENDING',
+            expiresAt,
+          },
+          include: {
+            congTy: { select: { tenCongTy: true } },
+            nguoiMoi: {
+              select: { hoTen: true, taiKhoan: { select: { email: true } } },
+            },
+          },
+        });
       },
-      include: {
-        congTy: { select: { tenCongTy: true } },
-        nguoiMoi: {
-          select: { hoTen: true, taiKhoan: { select: { email: true } } },
-        },
-      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    )
+    .catch((error: unknown) => {
+      if (isPrismaErrorCode(error, 'P2034')) {
+        throw new ConflictException(
+          'Hệ thống đang xử lý lời mời khác của doanh nghiệp, vui lòng thử lại.',
+        );
+      }
+      throw error;
     });
-  });
 
   const inviteUrl = `${getFrontendBaseUrl()}/employer/accept-invite?token=${encodeURIComponent(rawToken)}`;
   const companyName = created.congTy.tenCongTy || 'Quý doanh nghiệp';
@@ -154,16 +175,25 @@ export async function revokeTeamInviteHelper(
     select: { maLoiMoi: true, email: true, trangThai: true },
   });
   if (!invite) {
-    throw new NotFoundException('Không tìm thấy lời mời thuộc công ty của bạn.');
+    throw new NotFoundException(
+      'Không tìm thấy lời mời thuộc công ty của bạn.',
+    );
   }
   if (invite.trangThai !== 'PENDING') {
     throw new BadRequestException('Chỉ có thể thu hồi lời mời đang chờ.');
   }
 
-  await prisma.teamInvite.update({
-    where: { maLoiMoi: invite.maLoiMoi },
+  const res = await prisma.teamInvite.updateMany({
+    where: {
+      maLoiMoi: invite.maLoiMoi,
+      maCongTy: ctx.maCongTy,
+      trangThai: 'PENDING',
+    },
     data: { trangThai: 'REVOKED', revokedAt: new Date() },
   });
+  if (res.count === 0) {
+    throw new BadRequestException('Chỉ có thể thu hồi lời mời đang chờ.');
+  }
 
   void auditLog?.record({
     action: 'REVOKE_TEAM_INVITE',

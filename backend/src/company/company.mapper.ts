@@ -58,7 +58,7 @@ export interface CompanyDetailRecord {
   trangThaiXacThuc?: string;
   chiNhanhs: CompanyDetailBranchRow[];
   baiViets: CompanyDetailPostRow[];
-  _count?: { nguoiTheoDois: number };
+  _count?: { nguoiTheoDois: number; baiViets?: number };
   nhaTuyenDungs: Array<{ congViecs: CompanyDetailJobRow[] }>;
 }
 

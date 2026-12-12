@@ -11,10 +11,7 @@ describe('CompanyService', () => {
     prisma = createPrismaMock();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        CompanyService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [CompanyService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<CompanyService>(CompanyService);
@@ -122,8 +119,12 @@ describe('CompanyService', () => {
       chinhSachOT: 'Nghỉ bù linh hoạt',
       giaiThuong: 'Top IT 2026; Top Fintech 2025',
       hinhAnhCongTyJson: JSON.stringify({
-        introImages: ['https://res.cloudinary.com/demo/image/upload/intro1.jpg'],
-        cultureImages: ['https://res.cloudinary.com/demo/image/upload/cul1.jpg'],
+        introImages: [
+          'https://res.cloudinary.com/demo/image/upload/intro1.jpg',
+        ],
+        cultureImages: [
+          'https://res.cloudinary.com/demo/image/upload/cul1.jpg',
+        ],
       }),
       chiNhanhs: [
         {
@@ -177,7 +178,9 @@ describe('CompanyService', () => {
     expect(detail.sectionImages?.introImages).toHaveLength(1);
     expect(detail.awards).toEqual(['Top IT 2026', 'Top Fintech 2025']);
     expect(detail.reviewSummary?.totalReviews).toBe(1);
-    expect(detail.reviewSummary?.latestReview?.title).toBe('Môi trường tuyệt vời');
+    expect(detail.reviewSummary?.latestReview?.title).toBe(
+      'Môi trường tuyệt vời',
+    );
     expect(detail.totalPosts).toBe(1);
     expect(detail.followerCount).toBe(12);
   });
@@ -218,7 +221,7 @@ describe('CompanyService', () => {
   });
 
   it('toggleFollow thêm mới và xóa theo dõi công ty cho ứng viên', async () => {
-    prisma.congTy.findUnique.mockResolvedValue({ maCongTy: 'ct-1' });
+    prisma.congTy.findFirst.mockResolvedValue({ maCongTy: 'ct-1' });
     prisma.ungVien.findUnique.mockResolvedValue({ maUngVien: 'uv-1' });
     prisma.theoDoiCongTy.findUnique.mockResolvedValue(null);
     prisma.theoDoiCongTy.count.mockResolvedValue(5);
@@ -385,5 +388,105 @@ describe('CompanyService', () => {
     expect(res).toEqual([
       { slug: 'viecngon-corp', updatedAt: '2026-12-02T08:30:00.000Z' },
     ]);
+  });
+
+  it('getCompanyDetailBySlug dùng aggregate cho totalReviews > 30 và _count.baiViets cho totalPosts > 20', async () => {
+    prisma.congTy.findFirst.mockResolvedValue({
+      maCongTy: 'ct-big',
+      tenCongTy: 'Big Corp',
+      logoUrl: null,
+      diaChi: 'Hà Nội',
+      website: null,
+      slug: 'big-corp',
+      moTa: null,
+      phucLoi: null,
+      chuyenMon: null,
+      aboutMe: null,
+      quocGia: 'Việt Nam',
+      thanhPho: 'Hà Nội',
+      moHinhCongTy: null,
+      linhVuc: null,
+      quyMo: null,
+      thoiGianLamViec: null,
+      chinhSachOT: null,
+      giaiThuong: null,
+      hinhAnhCongTyJson: null,
+      trangThaiXacThuc: 'DA_XAC_THUC',
+      chiNhanhs: [],
+      baiViets: [],
+      _count: { nguoiTheoDois: 10, baiViets: 25 },
+      nhaTuyenDungs: [],
+    });
+    prisma.danhGia.findMany.mockResolvedValue([
+      {
+        maDanhGia: 'dg-latest',
+        rating: 5,
+        tieuDe: 'Mới nhất',
+        noiDung: null,
+        noiDungUuDiem: null,
+        noiDungCaiThien: null,
+        khuyenLamViec: true,
+        ngayDanhGia: new Date('2026-12-01T00:00:00Z'),
+      },
+    ]);
+    prisma.danhGia.aggregate.mockResolvedValue({
+      _avg: { rating: 4.34 },
+      _count: { _all: 50 },
+    });
+    prisma.danhGia.count.mockResolvedValue(40);
+
+    const detail = await service.getCompanyDetailBySlug('big-corp');
+
+    expect(detail.reviewSummary?.totalReviews).toBe(50);
+    expect(detail.reviewSummary?.averageRating).toBe(4.3);
+    expect(detail.reviewSummary?.recommendPercent).toBe(80);
+    expect(detail.totalPosts).toBe(25);
+  });
+
+  it('toggleFollow xử lý idempotent khi double-click gặp P2002 hoặc P2025', async () => {
+    prisma.congTy.findFirst.mockResolvedValue({ maCongTy: 'ct-1' });
+    prisma.ungVien.findUnique.mockResolvedValue({ maUngVien: 'uv-1' });
+    prisma.theoDoiCongTy.findUnique.mockResolvedValueOnce(null);
+    prisma.theoDoiCongTy.create.mockRejectedValueOnce({ code: 'P2002' });
+    prisma.theoDoiCongTy.count.mockResolvedValue(1);
+
+    const followRes = await service.toggleFollow('ct-1', 'tk-1');
+    expect(followRes.isFollowing).toBe(true);
+
+    prisma.theoDoiCongTy.findUnique.mockResolvedValueOnce({
+      maUngVien: 'uv-1',
+      maCongTy: 'ct-1',
+    });
+    prisma.theoDoiCongTy.delete.mockRejectedValueOnce({ code: 'P2025' });
+    prisma.theoDoiCongTy.count.mockResolvedValue(0);
+
+    const unfollowRes = await service.toggleFollow('ct-1', 'tk-1');
+    expect(unfollowRes.isFollowing).toBe(false);
+  });
+
+  it('getEmployerLandingData lọc công ty không bị đình chỉ và dùng đủ ACTIVE_JOB_STATUSES', async () => {
+    prisma.taiKhoan.count.mockResolvedValue(10);
+    prisma.congTy.count.mockResolvedValue(2);
+    prisma.congViec.count.mockResolvedValue(5);
+    prisma.goiQuangCao.findMany.mockResolvedValue([]);
+    prisma.congTy.findMany.mockResolvedValue([]);
+
+    await service.getEmployerLandingData();
+
+    expect(prisma.congViec.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          trangThai: 'DA_DUYET',
+          deletedAt: null,
+        }),
+      }),
+    );
+    expect(prisma.congTy.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          trangThaiXacThuc: { not: 'BI_DINH_CHI' },
+        }),
+      }),
+    );
   });
 });

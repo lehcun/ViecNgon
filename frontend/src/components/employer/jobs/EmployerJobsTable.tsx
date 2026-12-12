@@ -64,8 +64,7 @@ export default function EmployerJobsTable({
           </thead>
           <tbody className="divide-y divide-border-subtle text-xs">
             {jobList.map((job) => {
-              const isApproved =
-                job.status === "DA_DUYET" || job.status === "Đang tuyển";
+              const isApproved = job.status === "DA_DUYET";
               const isPending =
                 job.status === "CHO_DUYET" || job.status === "Chờ duyệt";
               const isExpired = job.isExpired || job.status === "HET_HAN";

@@ -198,7 +198,7 @@ export class JobService {
 
   async findAll() {
     return this.prisma.congViec.findMany({
-      where: { trangThai: 'Đang tuyển' },
+      where: { trangThai: 'DA_DUYET' },
       orderBy: { ngayDang: 'desc' },
       include: { nhaTuyenDung: true },
     });

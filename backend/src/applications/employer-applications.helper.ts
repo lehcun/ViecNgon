@@ -13,12 +13,7 @@ import type { PrismaService } from 'src/prisma/prisma.service';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ACTIVE_JOB_STATUS_KEYS = new Set([
-  'DANG_TUYEN',
-  'DA_DUYET',
-  'ĐANG TUYỂN',
-  'ĐANG NHẬN HỒ SƠ',
-]);
+const ACTIVE_JOB_STATUS_KEYS = new Set(['DA_DUYET']);
 const CLOSED_INTERVIEW_STATUSES = new Set([
   'HUY',
   'DA_HUY',

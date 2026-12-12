@@ -7,8 +7,6 @@ import type {
 import { formatJobData } from 'src/job/job.mapper';
 import { PrismaService } from 'src/prisma/prisma.service';
 
-const PUBLIC_JOB_STATUSES = new Set(['DA_DUYET', 'Đang tuyển', 'ACTIVE']);
-
 export async function getSavedJobsHelper(
   prisma: PrismaService,
   maUngVien: string,
@@ -35,7 +33,7 @@ export async function getSavedJobsHelper(
     const job = row.congViec;
     const isNotExpired = !job.ngayHetHan || new Date(job.ngayHetHan) >= now;
     const isActive =
-      !job.deletedAt && PUBLIC_JOB_STATUSES.has(job.trangThai) && isNotExpired;
+      !job.deletedAt && job.trangThai === 'DA_DUYET' && isNotExpired;
 
     return {
       savedAt: row.ngayLuu.toISOString(),

@@ -3,7 +3,10 @@ import type { MailerService } from '@nestjs-modules/mailer';
 import { Logger } from '@nestjs/common';
 import type { PrismaService } from 'src/prisma/prisma.service';
 import { createPrismaMock } from 'src/test/prisma-mock.util';
-import { createTeamInviteHelper } from './recruiter-team-invites.helper';
+import {
+  createTeamInviteHelper,
+  revokeTeamInviteHelper,
+} from './recruiter-team-invites.helper';
 import {
   deactivateTeamMemberHelper,
   updateTeamMemberRoleHelper,
@@ -210,5 +213,31 @@ describe('recruiter team management helpers', () => {
       data: { vaiTroTrongCongTy: 'OWNER' },
     });
     expect(res.message).toContain('Cuong Le');
+  });
+
+  it('revokeTeamInviteHelper kiểm tra nguyên tử trạng thái PENDING qua updateMany', async () => {
+    const prisma = createPrismaMock();
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-owner',
+      maTaiKhoan: 'tk-owner',
+      maCongTy: 'ct-1',
+      hoTen: 'Owner',
+      vaiTroTrongCongTy: 'OWNER',
+    });
+    prisma.teamInvite.findFirst.mockResolvedValue({
+      maLoiMoi: 'inv-1',
+      email: 'hr@acme.vn',
+      trangThai: 'PENDING',
+    });
+    prisma.teamInvite.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      revokeTeamInviteHelper(
+        prisma as unknown as PrismaService,
+        undefined,
+        'tk-owner',
+        'inv-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 });

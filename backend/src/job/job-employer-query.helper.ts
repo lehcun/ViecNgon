@@ -147,9 +147,9 @@ export async function getEmployerJobsList(
           { ngayHetHan: { lt: now } },
         ],
       });
-    } else if (upperStatus === 'DA_DUYET' || upperStatus === 'DANG_TUYEN') {
+    } else if (upperStatus === 'DA_DUYET') {
       andFilters.push({
-        trangThai: { in: ['DA_DUYET', 'DANG_TUYEN', 'Đang tuyển'] },
+        trangThai: 'DA_DUYET',
       });
       andFilters.push({
         OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],

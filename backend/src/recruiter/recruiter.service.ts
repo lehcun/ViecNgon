@@ -1,6 +1,4 @@
 import {
-  BadRequestException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -14,7 +12,7 @@ import {
   assertEmployerOwner,
   getEmployerContext,
 } from '../common/utils/employer-scope.helper';
-import { stripHtmlTags } from '../common/utils/html.util';
+import { sanitizeRichText } from '../common/utils/sanitize-html.util';
 import { ResubmitKybDto } from './dto/resubmit-kyb.dto';
 import {
   CreateTeamInviteDto,
@@ -39,6 +37,12 @@ import {
   resubmitEmployerKybHelper,
   updateRecruiterAccountHelper,
 } from './recruiter-kyb.helper';
+import { getVnStartOfToday } from './recruiter-seat-limit.helper';
+import {
+  getSpotlightBannerConfigHelper,
+  updateSpotlightBannerHelper,
+  uploadSpotlightBannerCoverHelper,
+} from './recruiter-spotlight.helper';
 import {
   createTeamInviteHelper,
   revokeTeamInviteHelper,
@@ -53,6 +57,9 @@ import {
   CloudinaryService,
   type UploadedBinaryFile,
 } from 'src/cloudinary/cloudinary.service';
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class RecruiterService {
@@ -78,12 +85,11 @@ export class RecruiterService {
           },
         },
         congTy: true, // Lấy toàn bộ thông tin công ty
-        // Lấy danh sách công việc
         congViecs: {
-          // Lấy thêm số lượng hồ sơ nộp vào từng công việc
+          where: { deletedAt: null },
           include: {
             _count: {
-              select: { donXinViecs: true },
+              select: { donXinViecs: { where: { deletedAt: null } } },
             },
             congViecKyNangs: {
               select: {
@@ -91,18 +97,6 @@ export class RecruiterService {
                   select: {
                     maKyNang: true,
                     tenKyNang: true,
-                  },
-                },
-              },
-            },
-            donXinViecs: {
-              include: {
-                ungVien: {
-                  select: {
-                    maUngVien: true,
-                    tenUngVien: true,
-                    avatarUrl: true,
-                    chuyenMon: true,
                   },
                 },
               },
@@ -116,43 +110,53 @@ export class RecruiterService {
       throw new NotFoundException('Không tìm thấy thông tin nhà tuyển dụng.');
     }
 
-    // 1. Dùng reduce để tính tổng số lượt xem của tất cả công việc
     const totalViews = recruiter.congViecs.reduce(
       (sum, job) => sum + (job.luotXem || 0),
       0,
     );
-
-    // 2. Dùng reduce để tính tổng số hồ sơ đã nộp vào tất cả công việc
     const totalApplications = recruiter.congViecs.reduce(
       (sum, job) => sum + job._count.donXinViecs,
       0,
     );
 
-    // 3. MỚI: Lấy danh sách ID ứng viên duy nhất (trường hợp 1 ứng viên nộp nhiều job cho cùng 1 công ty)
-    const uniqueCandidateIds = new Set(
-      recruiter.congViecs.flatMap((job) =>
-        job.donXinViecs.map((dxv) => dxv.maUngVien),
-      ),
-    );
+    const appScopeWhere = {
+      deletedAt: null,
+      congViec: { maNTD: recruiter.maNTD, deletedAt: null },
+    };
+    const [recentApplicantsRaw, uniqueCandidateGroups] = await Promise.all([
+      this.prisma.donXinViec.findMany({
+        where: appScopeWhere,
+        orderBy: { ngayNop: 'desc' },
+        take: 4,
+        select: {
+          maDon: true,
+          trangThai: true,
+          ngayNop: true,
+          congViec: { select: { tenCongViec: true } },
+          ungVien: {
+            select: {
+              maUngVien: true,
+              tenUngVien: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      }),
+      this.prisma.donXinViec.groupBy({
+        by: ['maUngVien'],
+        where: appScopeWhere,
+      }),
+    ]);
 
-    const allApplicants = recruiter.congViecs.flatMap((job) =>
-      job.donXinViecs.map((dxv) => ({
-        applicationId: dxv.maDon, // Hoặc ID của bảng DonXinViec trong schema của bạn
-        candidateId: dxv.ungVien.maUngVien,
-        candidateName: dxv.ungVien.tenUngVien,
-        avatarUrl: dxv.ungVien.avatarUrl,
-        status: dxv.trangThai,
-        appliedAt: dxv.ngayNop,
-        jobTitle: job.tenCongViec, // Đính kèm tên Job
-      })),
-    );
-
-    const recentApplicants = allApplicants
-      .sort(
-        (a, b) =>
-          new Date(b.appliedAt).getTime() - new Date(a.appliedAt).getTime(),
-      )
-      .slice(0, 4);
+    const recentApplicants = (recentApplicantsRaw ?? []).map((dxv) => ({
+      applicationId: dxv.maDon,
+      candidateId: dxv.ungVien.maUngVien,
+      candidateName: dxv.ungVien.tenUngVien,
+      avatarUrl: dxv.ungVien.avatarUrl,
+      status: dxv.trangThai,
+      appliedAt: dxv.ngayNop,
+      jobTitle: dxv.congViec.tenCongViec,
+    }));
 
     return {
       recruiterId: recruiter.maNTD,
@@ -185,7 +189,7 @@ export class RecruiterService {
         totalJobs: recruiter.congViecs.length,
         totalViews: totalViews,
         totalApplications: totalApplications,
-        totalCandidates: uniqueCandidateIds.size,
+        totalCandidates: uniqueCandidateGroups?.length ?? 0,
       },
       //Danh sách các ứng viên mới nhất
       recentApplicants: recentApplicants,
@@ -232,29 +236,46 @@ export class RecruiterService {
       );
     }
 
+    const safeUserName = data.userName?.trim().slice(0, 100);
+    const safePhoneNumber = data.phoneNumber?.trim().slice(0, 20);
+    const cleanDescription =
+      data.description !== undefined
+        ? sanitizeRichText(data.description)
+        : undefined;
+
     return await this.prisma.$transaction(async (tx) => {
-      // Cập nhật bảng TaiKhoan
-      if (data.userName || data.phoneNumber) {
+      if (safeUserName || safePhoneNumber) {
         await tx.taiKhoan.update({
           where: { maTaiKhoan: userId },
           data: {
-            tenNguoiDung: data.userName,
-            sdt: data.phoneNumber,
+            ...(safeUserName ? { tenNguoiDung: safeUserName } : {}),
+            ...(safePhoneNumber ? { sdt: safePhoneNumber } : {}),
           },
         });
       }
 
-      // Cập nhật bảng CongTy
       if (hasCompanyFields) {
         await tx.congTy.update({
           where: { maCongTy: recruiter.maCongTy },
           data: {
-            tenCongTy: data.companyName,
-            moTa: data.description,
-            website: data.website,
-            diaChi: data.address,
-            thanhPho: data.city,
-            logoUrl: data.logoUrl,
+            ...(data.companyName !== undefined
+              ? { tenCongTy: data.companyName.trim().slice(0, 150) }
+              : {}),
+            ...(cleanDescription !== undefined
+              ? { moTa: cleanDescription }
+              : {}),
+            ...(data.website !== undefined
+              ? { website: data.website.trim().slice(0, 100) || null }
+              : {}),
+            ...(data.address !== undefined
+              ? { diaChi: data.address.trim().slice(0, 255) || null }
+              : {}),
+            ...(data.city !== undefined
+              ? { thanhPho: data.city.trim().slice(0, 100) || null }
+              : {}),
+            ...(data.logoUrl !== undefined
+              ? { logoUrl: data.logoUrl.trim().slice(0, 255) || null }
+              : {}),
           },
         });
       }
@@ -269,16 +290,19 @@ export class RecruiterService {
       ? { nhaTuyenDung: { maCongTy: ctx.maCongTy }, deletedAt: null }
       : { maNTD: ctx.maNTD, deletedAt: null };
 
-    // Các mốc thời gian để so sánh tăng trưởng
+    // Các mốc thời gian tính chuẩn theo múi giờ Việt Nam (UTC+7)
     const now = new Date();
-    const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const startOfCurrentWeek = new Date(now);
-    startOfCurrentWeek.setDate(now.getDate() - now.getDay()); // Đầu tuần này (Chủ nhật/Thứ 2)
-    startOfCurrentWeek.setHours(0, 0, 0, 0);
-
-    const startOfLastWeek = new Date(startOfCurrentWeek);
-    startOfLastWeek.setDate(startOfLastWeek.getDate() - 7); // Đầu tuần trước
+    const startOfTodayVN = getVnStartOfToday(now);
+    const vn = new Date(now.getTime() + VN_OFFSET_MS);
+    const startOfCurrentMonth = new Date(
+      Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), 1) - VN_OFFSET_MS,
+    );
+    const dow = vn.getUTCDay();
+    const mondayOffset = dow === 0 ? 6 : dow - 1;
+    const startOfCurrentWeek = new Date(
+      startOfTodayVN.getTime() - mondayOffset * DAY_MS,
+    );
+    const startOfLastWeek = new Date(startOfCurrentWeek.getTime() - 7 * DAY_MS);
 
     // 2. Chạy truy vấn song song (Parallel Execution) để tối ưu hiệu năng
     const [
@@ -307,7 +331,7 @@ export class RecruiterService {
       this.prisma.congViec.count({
         where: {
           ...jobScopeWhere,
-          trangThai: { in: ['DANG_TUYEN', 'Đang tuyển', 'DA_DUYET'] },
+          trangThai: 'DA_DUYET',
         },
       }),
 
@@ -380,235 +404,26 @@ export class RecruiterService {
     };
   }
 
-  private stripHtmlText(value?: string | null): string {
-    if (!value) return '';
-    const withoutBreaks = value.replace(/<\/(li|p|div|br|h[1-6])>/gi, ' ');
-    return stripHtmlTags(withoutBreaks, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;/gi, "'")
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  private async getRecruiterCompanyAndDiamondAccess(userId: string) {
-    const recruiter = await this.prisma.nhaTuyenDung.findUnique({
-      where: { maTaiKhoan: userId },
-      include: { congTy: true },
-    });
-
-    if (!recruiter) {
-      throw new NotFoundException('Không tìm thấy thông tin nhà tuyển dụng.');
-    }
-
-    if (!recruiter.maCongTy || !recruiter.congTy) {
-      throw new BadRequestException(
-        'Tài khoản chưa liên kết thông tin công ty.',
-      );
-    }
-
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-
-    const activeDiamond = await this.prisma.muaQuangCao.findFirst({
-      where: {
-        nhaTuyenDung: { maCongTy: recruiter.maCongTy },
-        trangThai: { in: ['Đang chạy', 'DANG_CHAY'] },
-        ngayKetThuc: { gte: startOfToday },
-        goiQuangCao: {
-          capDoUuTien: { gte: 4 },
-        },
-      },
-      select: { maMua: true },
-    });
-
-    return {
-      recruiter,
-      company: recruiter.congTy,
-      hasDiamondAccess: Boolean(activeDiamond),
-    };
-  }
-
   async getSpotlightBannerConfig(
     userId: string,
   ): Promise<SpotlightBannerConfigResponse> {
-    const { company, hasDiamondAccess } =
-      await this.getRecruiterCompanyAndDiamondAccess(userId);
-
-    const activeJobs = await this.prisma.congViec.findMany({
-      where: {
-        nhaTuyenDung: { maCongTy: company.maCongTy },
-        trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-      },
-      orderBy: [{ doUuTien: 'desc' }, { ngayDang: 'desc' }],
-      select: {
-        maCongViec: true,
-        tenCongViec: true,
-        slug: true,
-        thanhPho: true,
-      },
-    });
-
-    const availableJobs = activeJobs.map((job) => ({
-      id: job.maCongViec,
-      title: job.tenCongViec,
-      slug: job.slug,
-      city: job.thanhPho,
-    }));
-
-    const availableIdSet = new Set(availableJobs.map((j) => j.id));
-    let selectedJobIds = availableJobs.slice(0, 3).map((j) => j.id);
-
-    if (
-      company.bannerJobIdsJson !== null &&
-      company.bannerJobIdsJson !== undefined
-    ) {
-      try {
-        const parsed: unknown = JSON.parse(company.bannerJobIdsJson);
-        if (Array.isArray(parsed)) {
-          selectedJobIds = parsed
-            .filter(
-              (id): id is string =>
-                typeof id === 'string' && availableIdSet.has(id),
-            )
-            .slice(0, 5);
-        }
-      } catch {
-        selectedJobIds = availableJobs.slice(0, 3).map((j) => j.id);
-      }
-    }
-
-    const defaultTagline =
-      this.stripHtmlText(company.linhVuc) ||
-      this.stripHtmlText(company.chuyenMon) ||
-      'Doanh nghiệp công nghệ nổi bật đang mở tuyển kỹ sư IT';
-
-    return {
-      hasDiamondAccess,
-      companyId: company.maCongTy,
-      companyName: company.tenCongTy,
-      slug: company.slug,
-      logo: company.logoUrl,
-      defaultCity: company.thanhPho,
-      defaultTagline,
-      bannerCoverUrl: company.bannerCoverUrl || null,
-      bannerCity: company.bannerCity || company.thanhPho || '',
-      bannerTagline: company.bannerTagline || defaultTagline,
-      bannerBadgeText: company.bannerBadgeText || 'TOP HIRING',
-      selectedJobIds,
-      availableJobs,
-      activeJobsCount: availableJobs.length,
-    };
+    return getSpotlightBannerConfigHelper(this.prisma, userId);
   }
 
   async updateSpotlightBanner(
     userId: string,
     dto: UpdateSpotlightBannerDto,
   ): Promise<SpotlightBannerConfigResponse> {
-    assertEmployerOwner(
-      await getEmployerContext(this.prisma, userId),
-      'cấu hình Banner Nhà Tuyển Dụng Nổi Bật',
-    );
-    const { company, hasDiamondAccess } =
-      await this.getRecruiterCompanyAndDiamondAccess(userId);
-
-    if (!hasDiamondAccess) {
-      throw new ForbiddenException(
-        'Chỉ doanh nghiệp đang sử dụng Gói Kim Cương mới được tùy chỉnh Banner Nhà Tuyển Dụng Nổi Bật.',
-      );
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      const updateData: {
-        bannerCoverUrl?: string | null;
-        bannerCity?: string | null;
-        bannerTagline?: string | null;
-        bannerBadgeText?: string | null;
-        bannerJobIdsJson?: string | null;
-      } = {};
-
-      if (dto.bannerCoverUrl !== undefined) {
-        const cleanUrl = dto.bannerCoverUrl?.trim() || null;
-        updateData.bannerCoverUrl = cleanUrl ? cleanUrl.slice(0, 255) : null;
-      }
-
-      if (dto.bannerCity !== undefined) {
-        const cleanCity = dto.bannerCity?.trim() || null;
-        updateData.bannerCity = cleanCity ? cleanCity.slice(0, 100) : null;
-      }
-
-      if (dto.bannerTagline !== undefined) {
-        const cleanTagline = this.stripHtmlText(dto.bannerTagline);
-        updateData.bannerTagline = cleanTagline
-          ? cleanTagline.slice(0, 200)
-          : null;
-      }
-
-      if (dto.bannerBadgeText !== undefined) {
-        const cleanBadge = this.stripHtmlText(dto.bannerBadgeText);
-        updateData.bannerBadgeText = cleanBadge
-          ? cleanBadge.slice(0, 40)
-          : null;
-      }
-
-      if (dto.selectedJobIds !== undefined) {
-        const dedupedIds = Array.from(
-          new Set(
-            dto.selectedJobIds
-              .map((id) => (typeof id === 'string' ? id.trim() : ''))
-              .filter(Boolean),
-          ),
-        ).slice(0, 5);
-
-        if (dedupedIds.length === 0) {
-          updateData.bannerJobIdsJson = JSON.stringify([]);
-        } else {
-          const ownedJobs = await tx.congViec.findMany({
-            where: {
-              maCongViec: { in: dedupedIds },
-              nhaTuyenDung: { maCongTy: company.maCongTy },
-              trangThai: { in: ['Đang tuyển', 'DA_DUYET'] },
-            },
-            select: { maCongViec: true },
-          });
-
-          const ownedSet = new Set(ownedJobs.map((j) => j.maCongViec));
-          const orderedValidIds = dedupedIds.filter((id) => ownedSet.has(id));
-          updateData.bannerJobIdsJson = JSON.stringify(orderedValidIds);
-        }
-      }
-
-      await tx.congTy.update({
-        where: { maCongTy: company.maCongTy },
-        data: updateData,
-      });
-    });
-
-    return this.getSpotlightBannerConfig(userId);
+    return updateSpotlightBannerHelper(this.prisma, userId, dto);
   }
 
   async uploadSpotlightBannerCover(userId: string, file: UploadedBinaryFile) {
-    assertEmployerOwner(
-      await getEmployerContext(this.prisma, userId),
-      'cấu hình Banner Nhà Tuyển Dụng Nổi Bật',
-    );
-    const { hasDiamondAccess } =
-      await this.getRecruiterCompanyAndDiamondAccess(userId);
-
-    if (!hasDiamondAccess) {
-      throw new ForbiddenException(
-        'Chỉ doanh nghiệp đang sử dụng Gói Kim Cương mới được tải ảnh Banner.',
-      );
-    }
-
-    const url = await this.cloudinaryService.uploadImage(
+    return uploadSpotlightBannerCoverHelper(
+      this.prisma,
+      this.cloudinaryService,
+      userId,
       file,
-      'viecngon_banners',
     );
-    return { url };
   }
 
   async getDashboardOverview(
@@ -635,10 +450,7 @@ export class RecruiterService {
     return resubmitEmployerKybHelper(this.prisma, userId, dto);
   }
 
-  async updateRecruiterAccount(
-    userId: string,
-    dto: UpdateRecruiterAccountDto,
-  ) {
+  async updateRecruiterAccount(userId: string, dto: UpdateRecruiterAccountDto) {
     return updateRecruiterAccountHelper(this.prisma, userId, dto);
   }
 

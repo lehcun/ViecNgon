@@ -138,13 +138,7 @@ export function buildPublicJobsWhere(
 
   const andConditions: Prisma.CongViecWhereInput[] = [
     { deletedAt: null },
-    {
-      OR: [
-        { trangThai: 'DA_DUYET' },
-        { trangThai: 'Đang tuyển' },
-        { trangThai: 'ACTIVE' },
-      ],
-    },
+    { trangThai: 'DA_DUYET' },
     { OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }] },
   ];
 

@@ -51,7 +51,7 @@ describe('fetchCandidatesForEmployer', () => {
         congViec: {
           maCongViec: 'job-1',
           tenCongViec: 'Backend NestJS',
-          trangThai: 'DANG_TUYEN',
+          trangThai: 'DA_DUYET',
           ngayHetHan: new Date('2026-12-20T00:00:00.000Z'),
           deletedAt: null,
           maNTD: 'hr-1',

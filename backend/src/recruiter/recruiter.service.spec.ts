@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import * as sanitizeHtmlUtil from 'src/common/utils/sanitize-html.util';
 import { createPrismaMock } from 'src/test/prisma-mock.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { RecruiterService } from './recruiter.service';
@@ -152,5 +153,157 @@ describe('RecruiterService', () => {
       chucVu: 'Talent Lead',
       soDienThoai: '0909888777',
     });
+  });
+
+  it('chặn resubmitKyb khi công ty đang bị Admin đình chỉ (BI_DINH_CHI)', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      vaiTroTrongCongTy: 'OWNER',
+      maCongTy: 'ct-suspended',
+      taiKhoan: { email: 'owner@acme.vn' },
+      congTy: {
+        maCongTy: 'ct-suspended',
+        tenCongTy: 'Suspended Co',
+        trangThaiXacThuc: 'BI_DINH_CHI',
+      },
+    });
+
+    await expect(
+      service.resubmitKyb('user-owner', {
+        taxCode: '0123456789',
+        businessLicenseUrl: 'https://res.cloudinary.com/demo/gpkd.pdf',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.congTy.update).not.toHaveBeenCalled();
+  });
+
+  it('updateProfile làm sạch HTML ở description (chống Stored XSS)', async () => {
+    const sanitizeSpy = jest
+      .spyOn(sanitizeHtmlUtil, 'sanitizeRichText')
+      .mockReturnValue('<p>Giới thiệu</p>');
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maTaiKhoan: 'user-owner',
+      maCongTy: 'ct-1',
+      vaiTroTrongCongTy: 'OWNER',
+    });
+
+    await service.updateProfile('user-owner', {
+      description: '<p>Giới thiệu</p><script>alert(1)</script>',
+    });
+
+    expect(sanitizeSpy).toHaveBeenCalledWith(
+      '<p>Giới thiệu</p><script>alert(1)</script>',
+    );
+    expect(prisma.congTy.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          moTa: '<p>Giới thiệu</p>',
+        }),
+      }),
+    );
+    sanitizeSpy.mockRestore();
+  });
+
+  it('getSpotlightBannerConfig lọc bỏ tin đã xóa mềm (deletedAt: null) và tin hết hạn', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maCongTy: 'ct-1',
+      congTy: {
+        maCongTy: 'ct-1',
+        tenCongTy: 'Tech VN',
+        slug: 'tech-vn',
+        logoUrl: null,
+        thanhPho: 'Hà Nội',
+        linhVuc: 'IT',
+        chuyenMon: 'NodeJS',
+        bannerCoverUrl: null,
+        bannerCity: null,
+        bannerTagline: null,
+        bannerBadgeText: null,
+        bannerJobIdsJson: null,
+      },
+    });
+    prisma.muaQuangCao.findFirst.mockResolvedValue({ maMua: 'mua-1' });
+    prisma.congViec.findMany.mockResolvedValue([]);
+
+    await service.getSpotlightBannerConfig('user-hr');
+
+    expect(prisma.congViec.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          deletedAt: null,
+          trangThai: 'DA_DUYET',
+        }),
+      }),
+    );
+  });
+
+  it('getProfile lọc deletedAt: null và dùng donXinViec.findMany(take: 4) + groupBy thay vì tải toàn bộ đơn', async () => {
+    prisma.nhaTuyenDung.findUnique.mockResolvedValue({
+      maNTD: 'hr-1',
+      maTaiKhoan: 'user-hr',
+      maCongTy: 'ct-1',
+      hoTen: 'HR Lead',
+      chucVu: 'Lead',
+      soDienThoai: '0901234567',
+      vaiTroTrongCongTy: 'OWNER',
+      taiKhoan: { email: 'hr@acme.vn', tenNguoiDung: 'HR Lead', sdt: null },
+      congTy: {
+        maCongTy: 'ct-1',
+        tenCongTy: 'Acme',
+        tenPhapLy: null,
+        slug: 'acme',
+        moTa: null,
+        logoUrl: null,
+        website: null,
+        diaChi: null,
+        thanhPho: null,
+        linhVuc: null,
+        quyMo: null,
+      },
+      congViecs: [
+        {
+          maCongViec: 'job-1',
+          tenCongViec: 'Backend Dev',
+          slug: 'backend-dev',
+          thanhPho: 'Hà Nội',
+          loaiHinh: 'Full-time',
+          luotXem: 10,
+          trangThai: 'DA_DUYET',
+          ngayDang: new Date('2026-12-01'),
+          ngayHetHan: null,
+          _count: { donXinViecs: 3 },
+          congViecKyNangs: [],
+        },
+      ],
+    });
+    prisma.donXinViec.findMany.mockResolvedValue([
+      {
+        maDon: 'don-1',
+        trangThai: 'CHO_DUYET',
+        ngayNop: new Date('2026-12-02'),
+        congViec: { tenCongViec: 'Backend Dev' },
+        ungVien: {
+          maUngVien: 'uv-1',
+          tenUngVien: 'Nguyễn Văn A',
+          avatarUrl: null,
+        },
+      },
+    ]);
+    prisma.donXinViec.groupBy.mockResolvedValue([
+      { maUngVien: 'uv-1' },
+      { maUngVien: 'uv-2' },
+    ]);
+
+    const res = await service.getProfile('user-hr');
+
+    expect(res.statistics.totalCandidates).toBe(2);
+    expect(res.recentApplicants).toHaveLength(1);
+    expect(prisma.donXinViec.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 4 }),
+    );
+    expect(prisma.donXinViec.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ by: ['maUngVien'] }),
+    );
   });
 });

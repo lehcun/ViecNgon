@@ -8,7 +8,7 @@ import {
   UpdateLanguageDto,
 } from './dto/skills-languages.dto';
 
-const ACTIVE_JOB_STATUSES = ['DA_DUYET', 'Đang tuyển', 'ACTIVE'];
+const ACTIVE_JOB_STATUS = 'DA_DUYET';
 
 export async function replaceCandidateSkillsHelper(
   prisma: PrismaService,
@@ -225,7 +225,7 @@ export async function getFollowedCompaniesHelper(
                 select: {
                   congViecs: {
                     where: {
-                      trangThai: { in: ACTIVE_JOB_STATUSES },
+                      trangThai: ACTIVE_JOB_STATUS,
                       deletedAt: null,
                       OR: [{ ngayHetHan: null }, { ngayHetHan: { gte: now } }],
                     },

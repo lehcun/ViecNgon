@@ -6,6 +6,15 @@ type PrismaClientLike = PrismaService | Prisma.TransactionClient;
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+export function isPrismaErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === code
+  );
+}
+
 export function getVnStartOfToday(now = new Date()): Date {
   const vn = new Date(now.getTime() + VN_OFFSET_MS);
   return new Date(

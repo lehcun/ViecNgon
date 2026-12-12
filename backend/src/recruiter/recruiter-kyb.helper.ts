@@ -3,14 +3,19 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import type { CompanyKybStatus, EmployerKybStatusResponse } from '@viecngon/types';
+import type {
+  CompanyKybStatus,
+  EmployerKybStatusResponse,
+} from '@viecngon/types';
 import { isCorporateEmail } from '../common/utils/email-domain.util';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ResubmitKybDto } from './dto/resubmit-kyb.dto';
 import type { UpdateRecruiterAccountDto } from './dto/update-recruiter-account.dto';
 
 function normalizeKybStatus(raw?: string | null): CompanyKybStatus {
-  if (raw === 'DA_XAC_THUC' || raw === 'TU_CHOI') return raw;
+  if (raw === 'DA_XAC_THUC' || raw === 'TU_CHOI' || raw === 'BI_DINH_CHI') {
+    return raw;
+  }
   return 'CHO_XAC_THUC';
 }
 
@@ -105,6 +110,11 @@ export async function resubmitEmployerKybHelper(
   }
   if (recruiter.congTy.trangThaiXacThuc === 'DA_XAC_THUC') {
     throw new BadRequestException('Doanh nghiệp của bạn đã được xác thực.');
+  }
+  if (recruiter.congTy.trangThaiXacThuc === 'BI_DINH_CHI') {
+    throw new ForbiddenException(
+      'Doanh nghiệp đang bị đình chỉ hoạt động. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
+    );
   }
 
   const taxCode = dto.taxCode.trim().slice(0, 20);

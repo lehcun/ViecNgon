@@ -118,7 +118,7 @@ export async function seedAuditLogs(
         requestId: 'req-seed-005',
         metadataJson: JSON.stringify({
           before: 'CHO_DUYET',
-          after: 'Đang tuyển',
+          after: 'DA_DUYET',
         }),
         ngayTao: minutesAgo(75),
       },

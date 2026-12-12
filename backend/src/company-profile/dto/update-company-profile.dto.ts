@@ -75,9 +75,12 @@ export class UpsertCompanyBranchDto implements UpsertCompanyBranchPayload {
   @MaxLength(255, { message: 'Địa chỉ chi nhánh tối đa 255 ký tự' })
   diaChi!: string;
 
-  @IsOptional()
+  @ValidateIf((_o, v) => v !== undefined && v !== null && v !== '')
   @TrimToNull()
   @IsString({ message: 'Đường dẫn bản đồ phải là chuỗi ký tự' })
+  @IsUrl(VALID_URL_OPTIONS, {
+    message: 'Đường dẫn bản đồ không đúng định dạng HTTP/HTTPS',
+  })
   @MaxLength(500, { message: 'Đường dẫn bản đồ tối đa 500 ký tự' })
   mapUrl?: string | null;
 
